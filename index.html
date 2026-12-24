@@ -193,9 +193,19 @@
           <span class="section-meta">Series directas</span>
         </div>
 
+        <div id="log-mode-tabs" class="log-mode-tabs" role="tablist" aria-label="Modo de registro">
+          <button type="button" class="log-mode-btn is-active" data-log-mode="exercises" role="tab" aria-selected="true">Por ejercicios</button>
+          <button type="button" class="log-mode-btn" data-log-mode="quick" role="tab" aria-selected="false">Modo rápido (por músculo)</button>
+        </div>
+
         <div id="rest-day-card" class="rest-day-card" hidden>Día marcado como descanso. Recuperación y crecimiento.</div>
 
         <div id="exercise-list" class="exercise-list" aria-live="polite"></div>
+
+        <div id="quick-sets-panel" class="quick-sets-panel" hidden aria-label="Registro rápido de series por músculo">
+          <p class="section-meta quick-sets-hint">Apunta directamente las series directas de hoy por grupo muscular (sin añadir ejercicios). Suma igual en la semana, los gráficos y el historial.</p>
+          <div id="quick-sets-list" class="quick-sets-list"></div>
+        </div>
 
         <button type="button" id="btn-add-exercise" class="btn btn-ghost btn-block add-exercise-btn">
           + Añadir ejercicio
@@ -381,6 +391,26 @@
           </div>
           <p id="rank-next-hint" class="rank-next-hint">Suma series directas para subir de rango.</p>
         </article>
+
+        <section class="charts-grid" aria-label="Gráficos de volumen semanal">
+          <article class="chart-card">
+            <div class="section-head">
+              <h3 class="chart-title">Distribución del volumen</h3>
+              <span class="section-meta" id="pie-total-label">0 series</span>
+            </div>
+            <div class="pie-layout">
+              <div id="volume-pie-chart" class="pie-svg-wrap" role="img" aria-label="Gráfico circular de series por grupo muscular"></div>
+              <ul id="volume-pie-legend" class="pie-legend"></ul>
+            </div>
+          </article>
+          <article class="chart-card">
+            <div class="section-head">
+              <h3 class="chart-title">Cumplimiento de objetivos</h3>
+              <span class="section-meta" id="compliance-pct">0%</span>
+            </div>
+            <div id="volume-status-chart" class="compliance-chart"></div>
+          </article>
+        </section>
 
         <div id="weekly-muscles" class="weekly-muscles"></div>
       </section>
