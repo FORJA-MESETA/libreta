@@ -2744,3 +2744,389 @@ dialog#auth-dialog h3 {
   gap: 0.55rem;
   margin-top: 0.9rem;
 }
+
+
+/* --------------------------------------------------------------------------
+   16. Auth Hero, Sound Toggle Header, Onboarding & Calendario Mensual
+   -------------------------------------------------------------------------- */
+.auth-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  padding: 1.35rem 1rem 1.15rem;
+  margin: -1.2rem -1.2rem 1rem;
+  border-bottom: 2px solid var(--accent);
+  background-color: #0B0B0E;
+  background-image:
+    linear-gradient(180deg, rgba(11, 11, 14, 0.72) 0%, rgba(11, 11, 14, 0.90) 100%),
+    url('./assets/hero-iron.jpg');
+  background-size: cover;
+  background-position: center;
+  text-align: center;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+}
+
+.auth-hero svg,
+.auth-hero img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  margin-bottom: 0.15rem;
+  filter: drop-shadow(0 0 12px var(--accent-glow));
+}
+
+.auth-hero-title {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #F3F0EA;
+  line-height: 1.05;
+}
+
+.auth-hero-sub {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+
+/* Header Sound Button */
+.header-sound-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--gold);
+  box-shadow: var(--shadow-xs);
+  transition: all 0.14s var(--ease);
+}
+
+.header-sound-btn:hover {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.header-sound-btn.is-muted {
+  color: var(--ink-muted);
+  border-color: var(--border);
+  background: var(--surface-sunken);
+  opacity: 0.72;
+}
+
+.header-sound-btn.is-muted:hover {
+  opacity: 1;
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+/* Onboarding Wizard */
+dialog#onboarding-dialog {
+  width: min(94vw, 480px);
+  border-top: 3px solid var(--gold);
+}
+
+.onboarding-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.onboarding-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.onboarding-label {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+#onboarding-priority-count {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.onboarding-muscles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+}
+
+@media (min-width: 460px) {
+  .onboarding-muscles-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.onboarding-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-sunken);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+  transition: all 0.14s var(--ease);
+}
+
+.onboarding-chip:hover {
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.onboarding-chip:active {
+  transform: scale(0.95);
+}
+
+.onboarding-chip.is-selected {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, var(--gold-soft), var(--accent-soft));
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 0 0 12px var(--gold-glow), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.onboarding-days-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+}
+
+.onboarding-days-grid [data-cycle-days] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-sunken);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.96rem;
+  font-weight: 700;
+  transition: all 0.13s var(--ease);
+}
+
+.onboarding-days-grid [data-cycle-days]:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.onboarding-days-grid [data-cycle-days].is-selected {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  color: var(--accent-contrast);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.onboarding-note {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  text-align: center;
+  margin-bottom: 0.85rem;
+}
+
+.onboarding-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 0.55rem;
+}
+
+/* Rolling 7-day vs Calendar Week Switcher */
+.window-mode-tabs,
+#window-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  padding: 0.28rem;
+  margin-bottom: 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-sunken);
+}
+
+.window-mode-btn,
+[data-window-mode] {
+  min-height: 36px;
+  padding: 0.32rem 0.65rem;
+  border-radius: var(--radius-xs);
+  color: var(--ink-secondary);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: all 0.13s var(--ease);
+}
+
+.window-mode-btn:hover,
+[data-window-mode]:hover {
+  color: var(--ink);
+}
+
+.window-mode-btn.is-active,
+[data-window-mode].is-active {
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  color: var(--accent-contrast);
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+/* Interactive Monthly Calendar Card */
+.month-cal-card {
+  padding: 0.9rem 0.85rem;
+  margin-bottom: 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.month-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+#month-label,
+.month-label {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.month-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+  margin-bottom: 0.3rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.month-grid,
+#month-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.28rem;
+}
+
+.cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08rem;
+  aspect-ratio: 1 / 1;
+  min-height: 40px;
+  padding: 0.2rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 0.12s var(--ease), border-color 0.14s var(--ease), background-color 0.14s var(--ease), box-shadow 0.14s var(--ease);
+}
+
+.cal-day:hover:not(.is-empty) {
+  border-color: var(--accent);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.cal-day:active:not(.is-empty) {
+  transform: scale(0.92);
+}
+
+.cal-day.is-empty {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
+.cal-day.is-in-window {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-sunken));
+}
+
+.cal-day.has-session {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #FBF9F5;
+  box-shadow: 0 2px 8px var(--sage-glow);
+}
+
+.cal-day.is-rest {
+  border: 1.5px dashed var(--gold);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--surface-sunken),
+    var(--surface-sunken) 4px,
+    var(--gold-soft) 4px,
+    var(--gold-soft) 8px
+  );
+  color: var(--gold);
+}
+
+.cal-day.is-today {
+  border-color: var(--gold);
+  border-width: 2px;
+  box-shadow: 0 0 10px var(--gold-glow);
+}
+
+.cal-day.is-selected {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent), 0 0 12px var(--accent-glow);
+  z-index: 2;
+}
+
+.cal-day-badge,
+.cal-day small {
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
