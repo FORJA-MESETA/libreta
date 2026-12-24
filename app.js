@@ -49,6 +49,75 @@
   const MONTH_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const WEEKDAY_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
+  const PALETTES = ['hierro', 'bronce', 'titanio', 'oro', 'tiza'];
+  const PALETTE_ACCENTS = {
+    hierro: ['#E63B2E', '#E0A838', '#FF8C42', '#F2EFE9'],
+    bronce: ['#E06D2B', '#E8B84B', '#FFB347', '#F5E6CC'],
+    titanio: ['#22B8CF', '#74E3F7', '#63E6BE', '#E3FAFC'],
+    oro: ['#F5C542', '#FF6B2B', '#FFD966', '#FFF8E1'],
+    tiza: ['#C03221', '#D97706', '#E0A838', '#141416'],
+  };
+
+  const LEGENDS = [
+    {
+      monogram: 'AS',
+      name: 'Arnold Schwarzenegger',
+      era: 'Era Dorada',
+      style: 'Alto volumen & Split Arnold',
+      quote: 'Aplica el volumen con intención y disfruta del hierro.',
+    },
+    {
+      monogram: 'DY',
+      name: 'Dorian Yates',
+      era: '90s',
+      style: 'Alta intensidad / Blood & Guts',
+      quote: 'Una serie de verdad pesa más que diez hechas con miedo.',
+    },
+    {
+      monogram: 'MM',
+      name: 'Mike Mentzer',
+      era: '70s–80s',
+      style: 'Heavy Duty',
+      quote: 'Gestiona la fatiga: entrena duro y deja que el músculo crezca.',
+    },
+    {
+      monogram: 'TP',
+      name: 'Tom Platz',
+      era: 'Era Dorada',
+      style: 'Pierna & Esfuerzo máximo',
+      quote: 'Las últimas repeticiones son las que escriben el cambio.',
+    },
+    {
+      monogram: 'RC',
+      name: 'Ronnie Coleman',
+      era: '2000s',
+      style: 'Potencia & Sobrecarga',
+      quote: 'Progresa en cada bloque, kilo a kilo y repetición a repetición.',
+    },
+    {
+      monogram: 'FZ',
+      name: 'Frank Zane',
+      era: 'Era Dorada',
+      style: 'Estética & Técnica',
+      quote: 'Control, simetría y técnica impecable antes que ego.',
+    },
+    {
+      monogram: 'LH',
+      name: 'Lee Haney',
+      era: '80s–90s',
+      style: 'Estimular, no aniquilar',
+      quote: 'Estimula el músculo con inteligencia; la recuperación manda.',
+    },
+  ];
+
+  const FORGE_RANKS = [
+    { badge: 'I', title: 'Novato de Hierro', min: 0, max: 14, nextMin: 15 },
+    { badge: 'II', title: 'Aspirante del Acero', min: 15, max: 34, nextMin: 35 },
+    { badge: 'III', title: 'Guerrero del Templo', min: 35, max: 59, nextMin: 60 },
+    { badge: 'IV', title: 'Bestia Olímpica', min: 60, max: 84, nextMin: 85 },
+    { badge: 'V', title: 'Leyenda del Hierro', min: 85, max: Infinity, nextMin: null },
+  ];
+
   // ---------------------------------------------------------------------------
   // State & Persistence
   // ---------------------------------------------------------------------------
@@ -60,6 +129,9 @@
     return {
       version: 1,
       theme: 'dark',
+      palette: 'hierro',
+      lastDarkPalette: 'hierro',
+      soundEnabled: true,
       targets,
       sessions: [], // { id, date: 'YYYY-MM-DD', split: 'A'|'B'|'C', notes, exercises: [], updatedAt }
       drafts: {},   // key `${date}_${split}` -> { date, split, notes, exercises: [] }
@@ -74,7 +146,22 @@
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return base;
 
-      base.theme = parsed.theme === 'light' ? 'light' : 'dark';
+      if (PALETTES.includes(parsed.palette)) {
+        base.palette = parsed.palette;
+      } else if (parsed.theme === 'light') {
+        base.palette = 'tiza';
+      } else {
+        base.palette = 'hierro';
+      }
+
+      if (PALETTES.includes(parsed.lastDarkPalette) && parsed.lastDarkPalette !== 'tiza') {
+        base.lastDarkPalette = parsed.lastDarkPalette;
+      } else if (base.palette !== 'tiza') {
+        base.lastDarkPalette = base.palette;
+      }
+
+      base.theme = base.palette === 'tiza' ? 'light' : 'dark';
+      base.soundEnabled = parsed.soundEnabled !== false;
 
       if (parsed.targets && typeof parsed.targets === 'object') {
         for (const m of DEFAULT_MUSCLES) {
@@ -275,6 +362,12 @@
 
   let selectedWeekMonday = getMondayOfWeek(parseLocalISO(currentDate));
   let historyFilter = 'all';
+  let currentLegendIdx = Math.floor(Math.random() * LEGENDS.length);
+
+  // Spark canvas state
+  let sparkParticles = [];
+  let sparkRafId = null;
+  let sparkLastTime = 0;
 
   // Timer state
   let timerDuration = 90;
@@ -295,8 +388,18 @@
     headerTodayLabel: $('#header-today-label'),
     headerWeekBadge: $('#header-week-badge'),
     themeToggle: $('#theme-toggle'),
+    paletteBtns: $$('[data-palette]'),
+    sparkCanvas: $('#spark-canvas'),
     tabBtns: $$('[data-tab]'),
     views: $$('.view'),
+    // Legend Banner
+    legendCard: $('#legend-card'),
+    legendMonogram: $('#legend-monogram'),
+    legendName: $('#legend-name'),
+    legendEra: $('#legend-era'),
+    legendStyle: $('#legend-style'),
+    legendQuote: $('#legend-quote'),
+    btnNextLegend: $('#btn-next-legend'),
     // Hoy
     splitBtns: $$('[data-split]'),
     sessionDate: $('#session-date'),
@@ -333,12 +436,18 @@
     kpiTotalSets: $('#kpi-total-sets'),
     kpiSessions: $('#kpi-sessions'),
     kpiPrioritySets: $('#kpi-priority-sets'),
+    rankBadge: $('#rank-badge'),
+    rankTitle: $('#rank-title'),
+    rankXpLabel: $('#rank-xp-label'),
+    rankProgressFill: $('#rank-progress-fill'),
+    rankNextHint: $('#rank-next-hint'),
     weekDaysStrip: $('#week-days-strip'),
     weeklyMuscles: $('#weekly-muscles'),
     // Historial
     historyFilters: $$('[data-history-filter]'),
     historyList: $('#history-list'),
     // Ajustes
+    soundToggle: $('#sound-toggle'),
     targetsEditor: $('#targets-editor'),
     plateTarget: $('#plate-target'),
     plateBar: $('#plate-bar'),
@@ -369,22 +478,229 @@
     }, 2600);
   }
 
-  function applyTheme(theme) {
+  function applyPalette(palette) {
+    const safePalette = PALETTES.includes(palette) ? palette : 'hierro';
+    state.palette = safePalette;
+    if (safePalette !== 'tiza') {
+      state.lastDarkPalette = safePalette;
+    }
+    const theme = safePalette === 'tiza' ? 'light' : 'dark';
+    state.theme = theme;
+
+    document.documentElement.setAttribute('data-palette', safePalette);
+    document.documentElement.setAttribute('data-theme', theme);
+
+    for (const btn of els.paletteBtns) {
+      const active = btn.dataset.palette === safePalette;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
     const isDark = theme === 'dark';
-    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
     if (els.themeToggle) {
       els.themeToggle.setAttribute('aria-pressed', String(isDark));
-      els.themeToggle.setAttribute('title', isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+      els.themeToggle.setAttribute('title', isDark ? 'Cambiar a modo tiza claro' : 'Volver a paleta oscura');
       els.themeToggle.innerHTML = isDark
         ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>'
         : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
     }
   }
 
+  function applyTheme(theme) {
+    if (theme === 'light') {
+      applyPalette('tiza');
+    } else {
+      applyPalette(state.lastDarkPalette && state.lastDarkPalette !== 'tiza' ? state.lastDarkPalette : 'hierro');
+    }
+  }
+
   function toggleTheme() {
-    state.theme = state.theme === 'dark' ? 'light' : 'dark';
-    applyTheme(state.theme);
+    if (state.palette === 'tiza') {
+      applyPalette(state.lastDarkPalette && state.lastDarkPalette !== 'tiza' ? state.lastDarkPalette : 'hierro');
+    } else {
+      applyPalette('tiza');
+    }
     saveState();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Metallic Sound Effects (Web Audio API)
+  // ---------------------------------------------------------------------------
+  function getAudioContext() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playMetallicClick(isUp = true) {
+    if (!state.soundEnabled) return;
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const baseFreq = isUp ? 520 : 390;
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.4, now + 0.035);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } catch {
+      // ignore audio errors
+    }
+  }
+
+  function playSaveChord() {
+    if (!state.soundEnabled) return;
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const freqs = [293.66, 440, 587.33]; // D4 - A4 - D5 metallic fifth
+      freqs.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        const start = now + i * 0.045;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.075, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.45);
+      });
+    } catch {
+      // ignore audio errors
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Metallic Sparks Particle System (#spark-canvas)
+  // ---------------------------------------------------------------------------
+  function spawnSparks(originX = null, originY = null, count = 40) {
+    const canvas = els.sparkCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+    }
+
+    const cx = originX !== null ? originX : width / 2;
+    const cy = originY !== null ? originY : height * 0.65;
+    const colors = PALETTE_ACCENTS[state.palette] || PALETTE_ACCENTS.hierro;
+
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 110 + Math.random() * 290;
+      const life = 0.55 + Math.random() * 0.35; // <= ~0.9s
+      sparkParticles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (60 + Math.random() * 140),
+        size: 2 + Math.random() * 3,
+        color: colors[i % colors.length],
+        life,
+        maxLife: life,
+      });
+    }
+
+    if (!sparkRafId) {
+      sparkLastTime = performance.now();
+      sparkRafId = requestAnimationFrame(stepSparks);
+    }
+  }
+
+  function stepSparks(now) {
+    const canvas = els.sparkCanvas;
+    if (!canvas) {
+      sparkRafId = null;
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      sparkRafId = null;
+      return;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dt = Math.min(0.05, Math.max(0.008, (now - sparkLastTime) / 1000));
+    sparkLastTime = now;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    const alive = [];
+    for (const p of sparkParticles) {
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      p.vy += 460 * dt; // gravity
+      p.vx *= 0.98;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+      ctx.fill();
+      alive.push(p);
+    }
+    ctx.globalAlpha = 1;
+    sparkParticles = alive;
+
+    if (sparkParticles.length > 0) {
+      sparkRafId = requestAnimationFrame(stepSparks);
+    } else {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      sparkRafId = null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bodybuilding Legends Banner
+  // ---------------------------------------------------------------------------
+  function renderLegend(animate = false) {
+    const legend = LEGENDS[currentLegendIdx % LEGENDS.length];
+    if (!legend) return;
+    if (els.legendMonogram) els.legendMonogram.textContent = legend.monogram;
+    if (els.legendName) els.legendName.textContent = legend.name;
+    if (els.legendEra) els.legendEra.textContent = legend.era;
+    if (els.legendStyle) els.legendStyle.textContent = legend.style;
+    if (els.legendQuote) els.legendQuote.textContent = `“${legend.quote}”`;
+
+    if (animate && els.legendCard) {
+      els.legendCard.classList.remove('is-swapping');
+      void els.legendCard.offsetWidth;
+      els.legendCard.classList.add('is-swapping');
+    }
+  }
+
+  function nextLegend() {
+    currentLegendIdx = (currentLegendIdx + 1) % LEGENDS.length;
+    playMetallicClick(true);
+    renderLegend(true);
   }
 
   // ---------------------------------------------------------------------------
@@ -532,6 +848,13 @@
     renderLastSessionHint();
     renderWeekView();
     renderHistoryView();
+    playSaveChord();
+    const saveRect = els.btnSaveSession?.getBoundingClientRect();
+    spawnSparks(
+      saveRect ? saveRect.left + saveRect.width / 2 : null,
+      saveRect ? saveRect.top + saveRect.height / 2 : null,
+      44
+    );
     showToast(`Sesión guardada · ${total} series directas`);
   }
 
@@ -779,31 +1102,30 @@
   }
 
   function playGentleBeep() {
+    if (!state.soundEnabled) return;
     try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      if (!audioCtx) audioCtx = new AudioContextClass();
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
+      const ctx = getAudioContext();
+      if (!ctx) return;
 
-      const now = audioCtx.currentTime;
-      const playTone = (freq, start, duration) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+      const now = ctx.currentTime;
+      const playTone = (freq, start, duration, gainPeak = 0.14) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, start);
         gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, start + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(ctx.destination);
         osc.start(start);
         osc.stop(start + duration + 0.02);
       };
 
-      playTone(660, now, 0.16);
-      playTone(880, now + 0.22, 0.24);
+      // Gym bell double chime
+      playTone(880, now, 0.55, 0.14);
+      playTone(1318.5, now, 0.32, 0.07);
+      playTone(880, now + 0.28, 0.65, 0.13);
     } catch {
       // Audio blocked or unsupported
     }
@@ -926,6 +1248,23 @@
     if (els.kpiTotalSets) els.kpiTotalSets.textContent = String(stats.totalSets);
     if (els.kpiSessions) els.kpiSessions.textContent = String(stats.sessionCount);
     if (els.kpiPrioritySets) els.kpiPrioritySets.textContent = String(stats.prioritySets);
+
+    // Rango de Forja (XP weekly rank)
+    const rank = FORGE_RANKS.find((r) => stats.totalSets >= r.min && stats.totalSets <= r.max) || FORGE_RANKS[0];
+    if (els.rankBadge) els.rankBadge.textContent = rank.badge;
+    if (els.rankTitle) els.rankTitle.textContent = rank.title;
+    if (rank.nextMin !== null) {
+      const span = Math.max(1, rank.nextMin - rank.min);
+      const pct = Math.min(100, Math.round(((stats.totalSets - rank.min) / span) * 100));
+      const remaining = Math.max(0, rank.nextMin - stats.totalSets);
+      if (els.rankXpLabel) els.rankXpLabel.textContent = `${stats.totalSets} / ${rank.nextMin} series`;
+      if (els.rankProgressFill) els.rankProgressFill.style.width = `${pct}%`;
+      if (els.rankNextHint) els.rankNextHint.textContent = `Faltan ${remaining} series directas para subir de rango`;
+    } else {
+      if (els.rankXpLabel) els.rankXpLabel.textContent = `${stats.totalSets} series · MAX`;
+      if (els.rankProgressFill) els.rankProgressFill.style.width = '100%';
+      if (els.rankNextHint) els.rankNextHint.textContent = 'Rango máximo alcanzado esta semana. Mantén la sobrecarga.';
+    }
 
     if (els.weekDaysStrip) {
       const todayISO = getTodayLocalISO();
@@ -1210,7 +1549,18 @@
           return;
         }
         const next = defaultState();
-        next.theme = parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : state.theme;
+        next.palette = PALETTES.includes(parsed.palette)
+          ? parsed.palette
+          : parsed.theme === 'light'
+          ? 'tiza'
+          : state.palette;
+        next.lastDarkPalette = PALETTES.includes(parsed.lastDarkPalette) && parsed.lastDarkPalette !== 'tiza'
+          ? parsed.lastDarkPalette
+          : next.palette !== 'tiza'
+          ? next.palette
+          : state.lastDarkPalette;
+        next.theme = next.palette === 'tiza' ? 'light' : 'dark';
+        next.soundEnabled = parsed.soundEnabled !== undefined ? Boolean(parsed.soundEnabled) : state.soundEnabled;
         if (parsed.targets && typeof parsed.targets === 'object') {
           for (const m of DEFAULT_MUSCLES) {
             const t = parsed.targets[m.id];
@@ -1224,7 +1574,8 @@
         next.sessions = parsed.sessions.filter(isValidSession).map(normalizeSession);
         state = next;
         saveState();
-        applyTheme(state.theme);
+        applyPalette(state.palette);
+        if (els.soundToggle) els.soundToggle.checked = state.soundEnabled;
         loadSessionForContext(currentDate, currentSplit);
         renderHeader();
         renderWeekView();
@@ -1388,8 +1739,14 @@
       return;
     }
     const theme = state.theme;
+    const palette = state.palette;
+    const lastDarkPalette = state.lastDarkPalette;
+    const soundEnabled = state.soundEnabled;
     state = defaultState();
     state.theme = theme;
+    state.palette = palette;
+    state.lastDarkPalette = lastDarkPalette;
+    state.soundEnabled = soundEnabled;
     saveState();
     selectedWeekMonday = getMondayOfWeek(parseLocalISO(currentDate));
     loadSessionForContext(currentDate, currentSplit);
@@ -1404,8 +1761,28 @@
   // Event Binding
   // ---------------------------------------------------------------------------
   function bindEvents() {
-    // Theme toggle
+    // Theme & Palette switcher
     els.themeToggle?.addEventListener('click', toggleTheme);
+    for (const btn of els.paletteBtns) {
+      btn.addEventListener('click', () => {
+        const nextPalette = btn.dataset.palette;
+        if (!PALETTES.includes(nextPalette)) return;
+        applyPalette(nextPalette);
+        playMetallicClick(true);
+        saveState();
+      });
+    }
+
+    // Legend banner
+    els.btnNextLegend?.addEventListener('click', nextLegend);
+
+    // Sound toggle
+    els.soundToggle?.addEventListener('change', (e) => {
+      state.soundEnabled = Boolean(e.target.checked);
+      saveState();
+      if (state.soundEnabled) playMetallicClick(true);
+      showToast(state.soundEnabled ? 'Sonidos metálicos activados' : 'Sonidos silenciados');
+    });
 
     // Tab navigation
     for (const btn of els.tabBtns) {
@@ -1446,15 +1823,30 @@
 
       const action = btn.dataset.action;
       if (action === 'inc-sets') {
+        const prevStats = computeWeekStats(getMondayOfWeek(parseLocalISO(currentDate)));
+        const prevMuscleTotal = prevStats.byMuscle[ex.muscle] || 0;
+        const target = getMuscleTarget(ex.muscle);
+
         ex.sets = Math.min(20, ex.sets + 1);
         const valEl = card.querySelector('[data-role="sets-value"]');
         if (valEl) valEl.textContent = String(ex.sets);
+        playMetallicClick(true);
         updateSessionTotalSets();
         persistCurrentEdits();
+
+        // Spark celebration if this bump lands the muscle into optimal range
+        const nextStats = computeWeekStats(getMondayOfWeek(parseLocalISO(currentDate)));
+        const nextMuscleTotal = nextStats.byMuscle[ex.muscle] || 0;
+        if (prevMuscleTotal < target.min && nextMuscleTotal >= target.min && nextMuscleTotal <= target.max) {
+          const rect = btn.getBoundingClientRect();
+          spawnSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, 28);
+          showToast(`${getMuscleById(ex.muscle).name} en rango óptimo`);
+        }
       } else if (action === 'dec-sets') {
         ex.sets = Math.max(0, ex.sets - 1);
         const valEl = card.querySelector('[data-role="sets-value"]');
         if (valEl) valEl.textContent = String(ex.sets);
+        playMetallicClick(false);
         updateSessionTotalSets();
         persistCurrentEdits();
       } else if (action === 'edit') {
@@ -1605,8 +1997,10 @@
   // Init
   // ---------------------------------------------------------------------------
   function init() {
-    applyTheme(state.theme);
+    applyPalette(state.palette);
+    if (els.soundToggle) els.soundToggle.checked = state.soundEnabled;
     populateMuscleSelect();
+    renderLegend(false);
     renderHeader();
     renderTimer();
     loadSessionForContext(currentDate, currentSplit);
