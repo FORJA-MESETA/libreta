@@ -203,11 +203,40 @@
       palette: 'hierro',
       lastDarkPalette: 'hierro',
       soundEnabled: true,
+      windowMode: 'rolling', // 'rolling' (últimos 7 días) | 'calendar' (L-D)
+      profile: {
+        onboardingDone: false,
+        priorityIds: ['espalda', 'biceps'],
+        cycleDays: 4,
+      },
       targets,
       sessions: [], // { id, date: 'YYYY-MM-DD', split: 'A'|'B'|'C', notes, exercises: [], updatedAt }
       drafts: {},   // key `${date}_${split}` -> { date, split, notes, exercises: [] }
       restDays: {}, // key 'YYYY-MM-DD' -> true
     };
+  }
+
+  function normalizeProfile(raw) {
+    const validIds = DEFAULT_MUSCLES.map((m) => m.id);
+    const defaultPriorities = ['espalda', 'biceps'];
+    if (!raw || typeof raw !== 'object') {
+      return { onboardingDone: false, priorityIds: defaultPriorities, cycleDays: 4 };
+    }
+    const priorityIds = Array.isArray(raw.priorityIds)
+      ? raw.priorityIds.filter((id, idx, arr) => validIds.includes(id) && arr.indexOf(id) === idx).slice(0, 3)
+      : defaultPriorities;
+    return {
+      onboardingDone: Boolean(raw.onboardingDone),
+      priorityIds,
+      cycleDays: clampInt(raw.cycleDays, 2, 7, 4),
+    };
+  }
+
+  function isPriorityMuscle(muscleId) {
+    if (state?.profile && Array.isArray(state.profile.priorityIds)) {
+      return state.profile.priorityIds.includes(muscleId);
+    }
+    return getMuscleById(muscleId).priority;
   }
 
   function loadState() {
@@ -234,6 +263,8 @@
 
       base.theme = base.palette === 'tiza' ? 'light' : 'dark';
       base.soundEnabled = parsed.soundEnabled !== false;
+      base.windowMode = parsed.windowMode === 'calendar' ? 'calendar' : 'rolling';
+      base.profile = normalizeProfile(parsed.profile);
 
       if (parsed.restDays && typeof parsed.restDays === 'object') {
         for (const [iso, val] of Object.entries(parsed.restDays)) {
@@ -442,8 +473,12 @@
   let editingExerciseId = null;
 
   let selectedWeekMonday = getMondayOfWeek(parseLocalISO(currentDate));
+  let weekAnchorDate = parseLocalISO(currentDate);
+  let calendarMonthDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), 1);
   let historyFilter = 'all';
   let currentLegendIdx = Math.floor(Math.random() * LEGENDS.length);
+  let onboardingDraftPriorities = [];
+  let onboardingDraftCycleDays = 4;
 
   // Spark canvas state
   let sparkParticles = [];
@@ -468,6 +503,7 @@
   const els = {
     headerTodayLabel: $('#header-today-label'),
     headerWeekBadge: $('#header-week-badge'),
+    headerSoundBtn: $('#header-sound-btn'),
     themeToggle: $('#theme-toggle'),
     paletteBtns: $$('[data-palette]'),
     sparkCanvas: $('#spark-canvas'),
@@ -517,6 +553,7 @@
     btnCancelExercise: $('#btn-cancel-exercise'),
     btnSaveExercise: $('#btn-save-exercise'),
     // Semana
+    windowModeBtns: $$('[data-window-mode]'),
     btnPrevWeek: $('#btn-prev-week'),
     weekRangeLabel: $('#week-range-label'),
     btnNextWeek: $('#btn-next-week'),
@@ -529,13 +566,25 @@
     rankProgressFill: $('#rank-progress-fill'),
     rankNextHint: $('#rank-next-hint'),
     weekDaysStrip: $('#week-days-strip'),
+    btnPrevMonth: $('#btn-prev-month'),
+    monthLabel: $('#month-label'),
+    btnNextMonth: $('#btn-next-month'),
+    monthCalendar: $('#month-calendar'),
     weeklyMuscles: $('#weekly-muscles'),
     // Historial
     historyFilters: $$('[data-history-filter]'),
     historyList: $('#history-list'),
     // Ajustes
     soundToggle: $('#sound-toggle'),
+    btnOpenOnboarding: $('#btn-open-onboarding'),
     targetsEditor: $('#targets-editor'),
+    // Onboarding dialog
+    onboardingDialog: $('#onboarding-dialog'),
+    onboardingMuscles: $('#onboarding-muscles'),
+    onboardingPriorityCount: $('#onboarding-priority-count'),
+    onboardingDayBtns: $$('[data-cycle-days]'),
+    btnOnboardingSkip: $('#btn-onboarding-skip'),
+    btnOnboardingSave: $('#btn-onboarding-save'),
     plateTarget: $('#plate-target'),
     plateBar: $('#plate-bar'),
     plateResult: $('#plate-result'),
@@ -608,6 +657,118 @@
       applyPalette('tiza');
     }
     saveState();
+  }
+
+  function renderSoundControls() {
+    const enabled = Boolean(state.soundEnabled);
+    if (els.soundToggle) {
+      els.soundToggle.checked = enabled;
+    }
+    if (els.headerSoundBtn) {
+      els.headerSoundBtn.classList.toggle('is-muted', !enabled);
+      els.headerSoundBtn.setAttribute('aria-pressed', String(enabled));
+      els.headerSoundBtn.setAttribute('title', enabled ? 'Silenciar sonidos' : 'Activar sonidos');
+      els.headerSoundBtn.innerHTML = enabled
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
+        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+    }
+  }
+
+  function toggleSound() {
+    state.soundEnabled = !state.soundEnabled;
+    renderSoundControls();
+    saveState();
+    if (state.soundEnabled) playMetallicClick(true);
+    showToast(state.soundEnabled ? 'Sonidos metálicos activados' : 'Sonidos silenciados');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Onboarding Wizard (#onboarding-dialog)
+  // ---------------------------------------------------------------------------
+  function renderOnboardingChoices() {
+    if (els.onboardingMuscles) {
+      els.onboardingMuscles.innerHTML = DEFAULT_MUSCLES.map((m) => {
+        const selected = onboardingDraftPriorities.includes(m.id);
+        return `
+          <button type="button" class="onboarding-chip ${selected ? 'is-selected' : ''}" data-onb-muscle="${m.id}" aria-pressed="${selected}">
+            ${selected ? '⭐ ' : ''}${escapeHtml(m.name)}
+          </button>
+        `;
+      }).join('');
+    }
+    if (els.onboardingPriorityCount) {
+      els.onboardingPriorityCount.textContent = `${onboardingDraftPriorities.length} / 3`;
+    }
+    for (const btn of els.onboardingDayBtns) {
+      const days = parseInt(btn.dataset.cycleDays, 10);
+      const selected = days === onboardingDraftCycleDays;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+    }
+  }
+
+  function openOnboardingDialog() {
+    if (!els.onboardingDialog) return;
+    onboardingDraftPriorities = [...(state.profile?.priorityIds || [])];
+    onboardingDraftCycleDays = clampInt(state.profile?.cycleDays, 2, 7, 4);
+    renderOnboardingChoices();
+    if (typeof els.onboardingDialog.showModal === 'function') {
+      if (!els.onboardingDialog.open) els.onboardingDialog.showModal();
+    } else {
+      els.onboardingDialog.setAttribute('open', '');
+    }
+  }
+
+  function closeOnboardingDialog() {
+    if (!els.onboardingDialog) return;
+    if (typeof els.onboardingDialog.close === 'function') {
+      if (els.onboardingDialog.open) els.onboardingDialog.close();
+    } else {
+      els.onboardingDialog.removeAttribute('open');
+    }
+  }
+
+  function saveOnboarding() {
+    const prevPriorities = new Set(state.profile?.priorityIds || []);
+    const nextPriorities = onboardingDraftPriorities.slice(0, 3);
+    state.profile = {
+      onboardingDone: true,
+      priorityIds: nextPriorities,
+      cycleDays: clampInt(onboardingDraftCycleDays, 2, 7, 4),
+    };
+
+    // Gently bump weekly targets if a newly prioritized muscle has a low ceiling
+    for (const id of nextPriorities) {
+      if (!prevPriorities.has(id)) {
+        const cur = getMuscleTarget(id);
+        if (cur.max < 12) {
+          state.targets[id] = {
+            min: Math.max(cur.min, 10),
+            max: Math.max(cur.max, 14),
+          };
+        }
+      }
+    }
+
+    saveState();
+    closeOnboardingDialog();
+    populateMuscleSelect();
+    populateExercisePresetSelect();
+    renderHeader();
+    renderExercises();
+    renderWeekView();
+    renderTargetsEditor();
+    playSaveChord();
+    showToast(`Ciclo guardado · ${state.profile.cycleDays} días · ${nextPriorities.length} prioridad${nextPriorities.length === 1 ? '' : 'es'}`);
+  }
+
+  function skipOnboarding() {
+    state.profile = {
+      ...(state.profile || { priorityIds: ['espalda', 'biceps'], cycleDays: 4 }),
+      onboardingDone: true,
+    };
+    saveState();
+    closeOnboardingDialog();
   }
 
   // ---------------------------------------------------------------------------
@@ -1049,8 +1210,9 @@
     els.exerciseList.innerHTML = currentExercises
       .map((ex) => {
         const muscle = getMuscleById(ex.muscle);
+        const isPriority = isPriorityMuscle(ex.muscle);
         const classes = ['exercise-card'];
-        if (muscle.priority) classes.push('is-priority');
+        if (isPriority) classes.push('is-priority');
         if (ex.superset) classes.push('is-superset');
 
         const rirOptionsHtml = RIR_OPTIONS.map(
@@ -1063,7 +1225,7 @@
               <div class="exercise-info">
                 <h3 class="exercise-name">${escapeHtml(ex.name)}</h3>
                 <div class="exercise-badges">
-                  <span class="muscle-badge">${muscle.priority ? '⭐ ' : ''}${escapeHtml(muscle.name)}</span>
+                  <span class="muscle-badge">${isPriority ? '⭐ ' : ''}${escapeHtml(muscle.name)}</span>
                   ${ex.superset ? '<span class="superset-badge">Biserie</span>' : ''}
                 </div>
               </div>
@@ -1109,7 +1271,7 @@
   function populateMuscleSelect() {
     if (!els.exMuscle) return;
     els.exMuscle.innerHTML = DEFAULT_MUSCLES.map(
-      (m) => `<option value="${m.id}">${m.priority ? '⭐ ' : ''}${escapeHtml(m.name)}</option>`
+      (m) => `<option value="${m.id}">${isPriorityMuscle(m.id) ? '⭐ ' : ''}${escapeHtml(m.name)}</option>`
     ).join('');
   }
 
@@ -1121,7 +1283,7 @@
       const opts = items
         .map((name) => `<option value="${escapeHtml(m.id)}::${escapeHtml(name)}">${escapeHtml(name)}</option>`)
         .join('');
-      return `<optgroup label="${m.priority ? '⭐ ' : ''}${escapeHtml(m.name)}">${opts}</optgroup>`;
+      return `<optgroup label="${isPriorityMuscle(m.id) ? '⭐ ' : ''}${escapeHtml(m.name)}">${opts}</optgroup>`;
     }).join('');
     els.exPresetSelect.innerHTML = `<option value="">— Elegir de la biblioteca (o escribe abajo) —</option>${groups}`;
   }
@@ -1337,11 +1499,53 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Weekly Calculation & View (Semana)
+  // Weekly Calculation & View (Rolling 7d / Calendar L-D + Monthly Calendar)
   // ---------------------------------------------------------------------------
-  function computeWeekStats(monday) {
-    const startISO = toLocalISO(monday);
-    const endISO = toLocalISO(addDays(monday, 6));
+  const MONTH_LONG = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
+  const WEEKDAY_LETTER_BY_JS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+
+  function formatDateRange(startDate, endDate) {
+    const mDay = startDate.getDate();
+    const sDay = endDate.getDate();
+    const mMonth = MONTH_SHORT[startDate.getMonth()];
+    const sMonth = MONTH_SHORT[endDate.getMonth()];
+    if (startDate.getMonth() === endDate.getMonth() && startDate.getFullYear() === endDate.getFullYear()) {
+      return `${mDay} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
+    }
+    if (startDate.getFullYear() === endDate.getFullYear()) {
+      return `${mDay} ${mMonth} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
+    }
+    return `${mDay} ${mMonth} ${startDate.getFullYear()} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
+  }
+
+  function getActiveWindowRange() {
+    if (state.windowMode === 'calendar') {
+      const startDate = getMondayOfWeek(weekAnchorDate);
+      const endDate = addDays(startDate, 6);
+      return {
+        startDate,
+        endDate,
+        startISO: toLocalISO(startDate),
+        endISO: toLocalISO(endDate),
+      };
+    }
+    // rolling 7 days ending on weekAnchorDate
+    const endDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), weekAnchorDate.getDate());
+    const startDate = addDays(endDate, -6);
+    return {
+      startDate,
+      endDate,
+      startISO: toLocalISO(startDate),
+      endISO: toLocalISO(endDate),
+    };
+  }
+
+  function computeRangeStats(startDate, endDate) {
+    const startISO = toLocalISO(startDate);
+    const endISO = toLocalISO(endDate);
 
     const weekSessions = state.sessions.filter(
       (s) => s.date >= startISO && s.date <= endISO
@@ -1363,8 +1567,7 @@
           byMuscle[ex.muscle] += sets;
         }
         totalSets += sets;
-        const m = getMuscleById(ex.muscle);
-        if (m.priority) prioritySets += sets;
+        if (isPriorityMuscle(ex.muscle)) prioritySets += sets;
       }
     }
 
@@ -1380,15 +1583,90 @@
     };
   }
 
-  function renderWeekView() {
-    if (els.weekRangeLabel) {
-      els.weekRangeLabel.textContent = formatWeekRange(selectedWeekMonday);
+  function computeWeekStats(monday) {
+    return computeRangeStats(monday, addDays(monday, 6));
+  }
+
+  function renderMonthCalendar(win) {
+    if (!els.monthCalendar) return;
+    const year = calendarMonthDate.getFullYear();
+    const month = calendarMonthDate.getMonth();
+    if (els.monthLabel) {
+      els.monthLabel.textContent = `${MONTH_LONG[month]} ${year}`;
     }
 
-    const stats = computeWeekStats(selectedWeekMonday);
+    const firstDay = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const startOffset = (firstDay.getDay() + 6) % 7; // Monday-first
+    const todayISO = getTodayLocalISO();
+
+    const sessionsByDate = {};
+    for (const s of state.sessions) {
+      if (!sessionsByDate[s.date]) sessionsByDate[s.date] = [];
+      sessionsByDate[s.date].push(s);
+    }
+
+    const cells = [];
+    for (let i = 0; i < startOffset; i++) {
+      cells.push('<span class="cal-day is-empty" aria-hidden="true"></span>');
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month, day);
+      const iso = toLocalISO(d);
+      const daySessions = sessionsByDate[iso] || [];
+      const hasSession = daySessions.length > 0;
+      const isRest = Boolean(state.restDays[iso]);
+      const isInWindow = win && iso >= win.startISO && iso <= win.endISO;
+
+      const classes = ['cal-day'];
+      if (isInWindow) classes.push('is-in-window');
+      if (hasSession) classes.push('has-session');
+      if (isRest) classes.push('is-rest');
+      if (iso === todayISO) classes.push('is-today');
+      if (iso === currentDate) classes.push('is-selected');
+
+      let badge = '';
+      if (hasSession) {
+        const splitCode = daySessions[0].split === 'C' ? 'E' : daySessions[0].split;
+        badge = `<span class="cal-badge mono">${daySessions.length > 1 ? `${daySessions.length}x` : splitCode}</span>`;
+      } else if (isRest) {
+        badge = '<span class="cal-badge mono">D</span>';
+      }
+
+      const title = hasSession
+        ? `${formatShortDate(iso)}: ${daySessions.length} sesión(es)`
+        : isRest
+        ? `${formatShortDate(iso)}: descanso`
+        : `${formatShortDate(iso)}: sin registro`;
+
+      cells.push(
+        `<button type="button" class="${classes.join(' ')}" data-cal-iso="${iso}" title="${escapeHtml(title)} · Toca para abrir" aria-label="${escapeHtml(title)}"><span class="cal-num mono">${day}</span>${badge}</button>`
+      );
+    }
+
+    els.monthCalendar.innerHTML = cells.join('');
+  }
+
+  function renderWeekView() {
+    for (const btn of els.windowModeBtns) {
+      const active = btn.dataset.windowMode === state.windowMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
+    const win = getActiveWindowRange();
+    selectedWeekMonday = getMondayOfWeek(weekAnchorDate);
+
+    if (els.weekRangeLabel) {
+      els.weekRangeLabel.textContent = formatDateRange(win.startDate, win.endDate);
+    }
+
+    const stats = computeRangeStats(win.startDate, win.endDate);
+    const cycleDaysGoal = clampInt(state.profile?.cycleDays, 2, 7, 4);
 
     if (els.kpiTotalSets) els.kpiTotalSets.textContent = String(stats.totalSets);
-    if (els.kpiSessions) els.kpiSessions.textContent = String(stats.sessionCount);
+    if (els.kpiSessions) els.kpiSessions.textContent = `${stats.sessionCount} / ${cycleDaysGoal}`;
     if (els.kpiPrioritySets) els.kpiPrioritySets.textContent = String(stats.prioritySets);
 
     // Rango de Forja (XP weekly rank)
@@ -1405,13 +1683,14 @@
     } else {
       if (els.rankXpLabel) els.rankXpLabel.textContent = `${stats.totalSets} series · MAX`;
       if (els.rankProgressFill) els.rankProgressFill.style.width = '100%';
-      if (els.rankNextHint) els.rankNextHint.textContent = 'Rango máximo alcanzado esta semana. Mantén la sobrecarga.';
+      if (els.rankNextHint) els.rankNextHint.textContent = 'Rango máximo alcanzado en estos 7 días. Mantén la sobrecarga.';
     }
 
     if (els.weekDaysStrip) {
       const todayISO = getTodayLocalISO();
-      els.weekDaysStrip.innerHTML = DAY_LETTERS.map((letter, idx) => {
-        const d = addDays(selectedWeekMonday, idx);
+      els.weekDaysStrip.innerHTML = Array.from({ length: 7 }, (_, idx) => {
+        const d = addDays(win.startDate, idx);
+        const letter = WEEKDAY_LETTER_BY_JS[d.getDay()];
         const iso = toLocalISO(d);
         const sets = stats.daysWithSession[iso] || 0;
         const isRest = Boolean(state.restDays[iso]);
@@ -1433,10 +1712,13 @@
       }).join('');
     }
 
+    renderMonthCalendar(win);
+
     if (els.weeklyMuscles) {
       els.weeklyMuscles.innerHTML = DEFAULT_MUSCLES.map((m) => {
         const actual = stats.byMuscle[m.id] || 0;
         const target = getMuscleTarget(m.id);
+        const isPriority = isPriorityMuscle(m.id);
         let statusClass = 'is-ok';
         let statusLabel = 'En rango';
 
@@ -1452,10 +1734,10 @@
         const pct = Math.min(100, Math.round((actual / scaleMax) * 100));
 
         return `
-          <article class="muscle-card ${m.priority ? 'is-priority' : ''}">
+          <article class="muscle-card ${isPriority ? 'is-priority' : ''}">
             <div class="muscle-card-head">
               <div class="muscle-title">
-                ${m.priority ? '<span class="priority-star" aria-label="Prioridad">⭐</span>' : ''}
+                ${isPriority ? '<span class="priority-star" aria-label="Prioridad">⭐</span>' : ''}
                 <span>${escapeHtml(m.name)}</span>
               </div>
               <div class="muscle-meta">
@@ -1543,7 +1825,7 @@
       return `
         <div class="target-row" data-muscle-id="${m.id}">
           <div class="target-label">
-            ${m.priority ? '<span class="priority-star">⭐</span>' : ''}
+            ${isPriorityMuscle(m.id) ? '<span class="priority-star">⭐</span>' : ''}
             <span>${escapeHtml(m.name)}</span>
           </div>
           <div class="target-inputs">
@@ -1710,6 +1992,8 @@
           : state.lastDarkPalette;
         next.theme = next.palette === 'tiza' ? 'light' : 'dark';
         next.soundEnabled = parsed.soundEnabled !== undefined ? Boolean(parsed.soundEnabled) : state.soundEnabled;
+        next.windowMode = parsed.windowMode === 'calendar' ? 'calendar' : 'rolling';
+        next.profile = normalizeProfile(parsed.profile);
         if (parsed.targets && typeof parsed.targets === 'object') {
           for (const m of DEFAULT_MUSCLES) {
             const t = parsed.targets[m.id];
@@ -1732,7 +2016,7 @@
         state = next;
         saveState();
         applyPalette(state.palette);
-        if (els.soundToggle) els.soundToggle.checked = state.soundEnabled;
+        renderSoundControls();
         loadSessionForContext(currentDate, currentSplit);
         renderHeader();
         renderWeekView();
@@ -1933,13 +2217,47 @@
     // Legend banner
     els.btnNextLegend?.addEventListener('click', nextLegend);
 
-    // Sound toggle
+    // Sound toggles (header + Ajustes synced)
+    els.headerSoundBtn?.addEventListener('click', toggleSound);
     els.soundToggle?.addEventListener('change', (e) => {
       state.soundEnabled = Boolean(e.target.checked);
+      renderSoundControls();
       saveState();
       if (state.soundEnabled) playMetallicClick(true);
       showToast(state.soundEnabled ? 'Sonidos metálicos activados' : 'Sonidos silenciados');
     });
+
+    // Onboarding wizard
+    els.btnOpenOnboarding?.addEventListener('click', openOnboardingDialog);
+    els.btnOnboardingSkip?.addEventListener('click', skipOnboarding);
+    els.btnOnboardingSave?.addEventListener('click', saveOnboarding);
+    els.onboardingDialog?.addEventListener('click', (e) => {
+      if (e.target === els.onboardingDialog) closeOnboardingDialog();
+    });
+    els.onboardingMuscles?.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-onb-muscle]');
+      if (!chip) return;
+      const id = chip.dataset.onbMuscle;
+      const idx = onboardingDraftPriorities.indexOf(id);
+      if (idx !== -1) {
+        onboardingDraftPriorities.splice(idx, 1);
+      } else {
+        if (onboardingDraftPriorities.length >= 3) {
+          showToast('Máximo 3 músculos prioritarios');
+          return;
+        }
+        onboardingDraftPriorities.push(id);
+      }
+      playMetallicClick(true);
+      renderOnboardingChoices();
+    });
+    for (const btn of els.onboardingDayBtns) {
+      btn.addEventListener('click', () => {
+        onboardingDraftCycleDays = clampInt(btn.dataset.cycleDays, 2, 7, 4);
+        playMetallicClick(true);
+        renderOnboardingChoices();
+      });
+    }
 
     // Tab navigation
     for (const btn of els.tabBtns) {
@@ -2077,14 +2395,52 @@
     els.timerToggle?.addEventListener('click', toggleTimer);
     els.timerReset?.addEventListener('click', resetTimer);
 
+    // Window mode switcher (Últimos 7 días / Semana L-D)
+    for (const btn of els.windowModeBtns) {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.windowMode === 'calendar' ? 'calendar' : 'rolling';
+        if (state.windowMode === mode) return;
+        state.windowMode = mode;
+        saveState();
+        playMetallicClick(true);
+        renderWeekView();
+      });
+    }
+
     // Week navigation
     els.btnPrevWeek?.addEventListener('click', () => {
-      selectedWeekMonday = addDays(selectedWeekMonday, -7);
+      weekAnchorDate = addDays(weekAnchorDate, -7);
+      selectedWeekMonday = getMondayOfWeek(weekAnchorDate);
+      calendarMonthDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), 1);
       renderWeekView();
     });
     els.btnNextWeek?.addEventListener('click', () => {
-      selectedWeekMonday = addDays(selectedWeekMonday, 7);
+      weekAnchorDate = addDays(weekAnchorDate, 7);
+      selectedWeekMonday = getMondayOfWeek(weekAnchorDate);
+      calendarMonthDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), 1);
       renderWeekView();
+    });
+
+    // Monthly calendar navigation & day clicks
+    els.btnPrevMonth?.addEventListener('click', () => {
+      calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() - 1, 1);
+      renderMonthCalendar(getActiveWindowRange());
+    });
+    els.btnNextMonth?.addEventListener('click', () => {
+      calendarMonthDate = new Date(calendarMonthDate.getFullYear(), calendarMonthDate.getMonth() + 1, 1);
+      renderMonthCalendar(getActiveWindowRange());
+    });
+    els.monthCalendar?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cal-iso]');
+      if (!btn) return;
+      const iso = btn.dataset.calIso;
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+      const savedOnDay = state.sessions.find((s) => s.date === iso);
+      const targetSplit = savedOnDay ? savedOnDay.split : currentSplit;
+      loadSessionForContext(iso, targetSplit);
+      switchTab('hoy');
+      playMetallicClick(true);
+      showToast(`${formatLongDate(iso)}`);
     });
 
     // Clickable L-D strip: jump to any day in Hoy
@@ -2188,7 +2544,7 @@
   // ---------------------------------------------------------------------------
   function init() {
     applyPalette(state.palette);
-    if (els.soundToggle) els.soundToggle.checked = state.soundEnabled;
+    renderSoundControls();
     populateMuscleSelect();
     populateExercisePresetSelect();
     renderLegend(false);
@@ -2205,7 +2561,9 @@
     window.addEventListener('forja:cloud-loaded', () => {
       state = loadState();
       applyPalette(state.palette);
-      if (els.soundToggle) els.soundToggle.checked = state.soundEnabled;
+      renderSoundControls();
+      populateMuscleSelect();
+      populateExercisePresetSelect();
       renderHeader();
       loadSessionForContext(currentDate, currentSplit);
       renderWeekView();
@@ -2213,6 +2571,9 @@
       renderTargetsEditor();
       renderPlateCalculator();
       renderRmEstimator();
+      if (!state.profile?.onboardingDone) {
+        openOnboardingDialog();
+      }
     });
   }
 
