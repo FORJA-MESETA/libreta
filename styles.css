@@ -2491,3 +2491,227 @@ dialog#add-exercise-dialog::backdrop {
   box-shadow: 0 0 0 3px var(--accent-soft);
   background: var(--surface);
 }
+
+
+/* --------------------------------------------------------------------------
+   15. Cuenta & Nube (Supabase Auth + Sync)
+   -------------------------------------------------------------------------- */
+.btn-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 38px;
+  padding: 0 0.72rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, var(--surface-alt), var(--surface));
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease), color 0.14s var(--ease), transform 0.1s var(--ease);
+}
+
+.btn-account:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-account:active {
+  transform: scale(0.95);
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ink-muted);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.06);
+  transition: background-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.sync-dot.is-online {
+  background: var(--sage);
+  box-shadow: 0 0 8px var(--sage-glow);
+}
+
+.sync-dot.is-syncing {
+  background: var(--gold);
+  box-shadow: 0 0 8px var(--gold-glow);
+  animation: syncPulse 0.9s ease-in-out infinite alternate;
+}
+
+.sync-dot.is-error {
+  background: var(--danger);
+  box-shadow: 0 0 8px rgba(240, 82, 69, 0.45);
+}
+
+@keyframes syncPulse {
+  from { opacity: 0.45; transform: scale(0.88); }
+  to { opacity: 1; transform: scale(1.18); }
+}
+
+dialog#auth-dialog,
+.modal-dialog {
+  width: min(92vw, 430px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 1.2rem;
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 100% 0%, var(--accent-soft), transparent 55%),
+    var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
+  overflow-y: auto;
+}
+
+dialog#auth-dialog::backdrop,
+.modal-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+dialog#auth-dialog .dialog-head,
+.modal-dialog .dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+
+dialog#auth-dialog h3 {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+#auth-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--ink-secondary);
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: all 0.12s var(--ease);
+}
+
+#auth-close-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.auth-tabs,
+#auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  padding: 0.28rem;
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-sunken);
+}
+
+.auth-tab-btn,
+[data-auth-mode] {
+  min-height: 36px;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-xs);
+  color: var(--ink-secondary);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transition: all 0.13s var(--ease);
+}
+
+.auth-tab-btn:hover,
+[data-auth-mode]:hover {
+  color: var(--ink);
+}
+
+.auth-tab-btn.is-active,
+[data-auth-mode].is-active {
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  color: var(--accent-contrast);
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+#auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.auth-message {
+  min-height: 1.15em;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.auth-message:empty {
+  display: none;
+}
+
+.auth-message.is-error {
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.auth-message.is-ok {
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in srgb, var(--sage) 42%, transparent);
+  background: var(--sage-soft);
+  color: var(--sage);
+}
+
+.auth-note {
+  margin-top: 0.75rem;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+  text-align: center;
+}
+
+.auth-user-label {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  margin-bottom: 0.2rem;
+}
+
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+}
