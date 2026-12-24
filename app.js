@@ -279,6 +279,7 @@
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.dispatchEvent(new CustomEvent('forja:state-saved'));
     } catch {
       showToast('No se pudo guardar en el dispositivo');
     }
@@ -2200,6 +2201,19 @@
     renderPlateCalculator();
     renderRmEstimator();
     bindEvents();
+
+    window.addEventListener('forja:cloud-loaded', () => {
+      state = loadState();
+      applyPalette(state.palette);
+      if (els.soundToggle) els.soundToggle.checked = state.soundEnabled;
+      renderHeader();
+      loadSessionForContext(currentDate, currentSplit);
+      renderWeekView();
+      renderHistoryView();
+      renderTargetsEditor();
+      renderPlateCalculator();
+      renderRmEstimator();
+    });
   }
 
   if (document.readyState === 'loading') {
