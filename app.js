@@ -108,6 +108,13 @@
       style: 'Estimular, no aniquilar',
       quote: 'Estimula el músculo con inteligencia; la recuperación manda.',
     },
+    {
+      monogram: 'TT',
+      name: 'The Tren Twins',
+      era: 'Era Actual',
+      style: 'Intensidad & Energía de hierro',
+      quote: 'Entra al templo con foco, aprieta las series efectivas y disfruta el proceso.',
+    },
   ];
 
   const FORGE_RANKS = [
