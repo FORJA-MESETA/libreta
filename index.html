@@ -19,7 +19,9 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./cloud.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -58,6 +60,10 @@
             <circle cx="12" cy="12" r="4"/>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
           </svg>
+        </button>
+        <button type="button" class="btn-account" id="auth-open-btn" aria-label="Abrir cuenta y sincronización en la nube">
+          <span class="sync-dot" id="sync-dot" aria-hidden="true"></span>
+          <span id="auth-btn-label">Cuenta</span>
         </button>
       </div>
     </header>
@@ -474,6 +480,59 @@
       </section>
     </main>
   </div>
+
+  <dialog id="auth-dialog" class="modal-dialog" aria-labelledby="auth-dialog-title">
+    <div class="dialog-form">
+      <div class="dialog-head">
+        <h3 id="auth-dialog-title" class="dialog-title">Cuenta en la nube</h3>
+        <button type="button" id="auth-close-btn" class="icon-btn" aria-label="Cerrar ventana de cuenta">×</button>
+      </div>
+
+      <div id="auth-logged-out">
+        <div id="auth-mode-tabs" class="auth-tabs" role="tablist" aria-label="Modo de acceso">
+          <button type="button" class="auth-tab-btn is-active" data-auth-mode="login" role="tab" aria-selected="true">Entrar</button>
+          <button type="button" class="auth-tab-btn" data-auth-mode="signup" role="tab" aria-selected="false">Registrarse</button>
+        </div>
+
+        <form id="auth-form" class="form-grid" novalidate>
+          <div id="auth-name-wrap" class="form-field form-field-full" hidden>
+            <label for="auth-name" class="field-label">Nombre</label>
+            <input type="text" id="auth-name" class="text-input" placeholder="Tu nombre (ej. David)" autocomplete="name">
+          </div>
+
+          <div class="form-field form-field-full">
+            <label for="auth-email" class="field-label">Correo electrónico</label>
+            <input type="email" id="auth-email" class="text-input" placeholder="tu@correo.com" autocomplete="email" required>
+          </div>
+
+          <div class="form-field form-field-full">
+            <label for="auth-password" class="field-label">Contraseña</label>
+            <input type="password" id="auth-password" class="text-input" placeholder="Mínimo 6 caracteres" minlength="6" autocomplete="current-password" required>
+          </div>
+
+          <div class="form-field form-field-full">
+            <p id="auth-message" class="auth-message" role="alert"></p>
+          </div>
+
+          <div class="form-field form-field-full">
+            <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">Entrar</button>
+          </div>
+        </form>
+
+        <p class="section-meta auth-note">Gratis y privado: cada usuario solo ve sus propias series. También puedes usar la app sin registrarte (guardado local).</p>
+      </div>
+
+      <div id="auth-logged-in" hidden>
+        <p id="auth-user-label" class="auth-user-label"></p>
+        <p id="auth-sync-status" class="section-meta"></p>
+        <div class="auth-actions">
+          <button type="button" id="btn-sync-now" class="btn btn-primary">Subir cambios ahora</button>
+          <button type="button" id="btn-pull-cloud" class="btn btn-ghost">Descargar de la nube</button>
+          <button type="button" id="btn-logout" class="btn btn-danger">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <canvas id="spark-canvas" aria-hidden="true"></canvas>
