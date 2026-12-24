@@ -2348,3 +2348,146 @@ dialog#add-exercise-dialog::backdrop {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   14. Edición manual de días, descansos y biblioteca rápida
+   -------------------------------------------------------------------------- */
+.legend-card.is-swapping {
+  opacity: 0.35;
+  transform: translateY(2px);
+}
+
+.editing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--border-strong));
+  border-left: 4px solid var(--gold);
+  background: linear-gradient(90deg, var(--gold-soft), var(--surface));
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.editing-banner .btn-sm {
+  min-height: 32px;
+  padding: 0.25rem 0.68rem;
+  font-size: 0.72rem;
+}
+
+.btn-rest-day {
+  min-height: 38px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.75rem;
+  border-color: var(--border-strong);
+  color: var(--ink-secondary);
+}
+
+.btn-rest-day:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.btn-rest-day.is-rest {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, var(--gold-soft), var(--slate-soft));
+  color: var(--gold);
+  box-shadow: 0 0 12px var(--gold-glow);
+}
+
+.rest-day-card {
+  padding: 1.35rem 1.1rem;
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--gold);
+  background:
+    radial-gradient(circle at 50% 0%, var(--gold-soft), transparent 70%),
+    var(--surface);
+  color: var(--ink);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-xs);
+}
+
+.week-strip-hint {
+  text-align: center;
+  margin: 0 0 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+#week-days-strip .day-dot {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  transition: transform 0.12s var(--ease), border-color 0.15s var(--ease), background-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+#week-days-strip .day-dot:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+#week-days-strip .day-dot:active {
+  transform: scale(0.92);
+}
+
+#week-days-strip .day-dot.has-session {
+  border-color: var(--sage);
+}
+
+#week-days-strip .day-dot.is-rest {
+  border: 1.5px dashed var(--gold);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--surface-sunken),
+    var(--surface-sunken) 4px,
+    var(--gold-soft) 4px,
+    var(--gold-soft) 8px
+  );
+  color: var(--gold);
+  opacity: 0.9;
+}
+
+#week-days-strip .day-dot.is-today {
+  border-color: var(--accent);
+  border-width: 2px;
+}
+
+#week-days-strip .day-dot.is-selected {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 0 12px var(--accent-glow);
+  transform: scale(1.06);
+}
+
+#ex-preset-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 0.9rem;
+  transition: all 0.14s var(--ease);
+}
+
+#ex-preset-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: var(--surface);
+}
