@@ -4,8 +4,10 @@
   const SUPABASE_URL = 'https://oueulhtanrkdhhldiusj.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_48JxIBSFE1uVYABTSMDZSg_t16BOdAD';
   const STORAGE_KEY = 'libreta_meseta_v1';
+  const REMEMBER_KEY = 'forja_remember_me';
   const TABLE_NAME = 'user_notebooks';
   const SYNC_DEBOUNCE_MS = 1200;
+  const REQUIRE_AUTH = true;
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -24,6 +26,7 @@
     nameInput: $('#auth-name'),
     emailInput: $('#auth-email'),
     passwordInput: $('#auth-password'),
+    rememberInput: $('#auth-remember'),
     message: $('#auth-message'),
     submitBtn: $('#auth-submit-btn'),
     userLabel: $('#auth-user-label'),
@@ -97,6 +100,15 @@
     setMessage('');
   }
 
+  function updateGateState() {
+    const locked = Boolean(REQUIRE_AUTH && sb && !currentUser);
+    document.body.classList.toggle('auth-locked', locked);
+    if (els.closeBtn) els.closeBtn.hidden = locked;
+    if (locked) {
+      openDialog();
+    }
+  }
+
   function renderAuthState() {
     if (currentUser) {
       const name = getDisplayName(currentUser);
@@ -109,12 +121,15 @@
       if (els.loggedOutView) els.loggedOutView.hidden = true;
       if (els.loggedInView) els.loggedInView.hidden = false;
       setSyncDot('online');
+      document.body.classList.remove('auth-locked');
+      if (els.closeBtn) els.closeBtn.hidden = false;
     } else {
-      if (els.btnLabel) els.btnLabel.textContent = 'Cuenta';
+      if (els.btnLabel) els.btnLabel.textContent = 'Entrar';
       if (els.loggedOutView) els.loggedOutView.hidden = false;
       if (els.loggedInView) els.loggedInView.hidden = true;
       setSyncStatus('');
       setSyncDot('offline');
+      updateGateState();
     }
   }
 
@@ -349,13 +364,31 @@
   // ---------------------------------------------------------------------------
   function bindEvents() {
     els.openBtn?.addEventListener('click', openDialog);
-    els.closeBtn?.addEventListener('click', closeDialog);
+    els.closeBtn?.addEventListener('click', () => {
+      if (document.body.classList.contains('auth-locked')) return;
+      closeDialog();
+    });
+    els.dialog?.addEventListener('cancel', (e) => {
+      if (document.body.classList.contains('auth-locked')) e.preventDefault();
+    });
     els.dialog?.addEventListener('click', (e) => {
+      if (document.body.classList.contains('auth-locked')) return;
       if (e.target === els.dialog) closeDialog();
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && els.dialog?.hasAttribute('open')) {
+        if (document.body.classList.contains('auth-locked')) {
+          e.preventDefault();
+          return;
+        }
         closeDialog();
+      }
+    });
+    els.rememberInput?.addEventListener('change', () => {
+      try {
+        localStorage.setItem(REMEMBER_KEY, els.rememberInput.checked ? '1' : '0');
+      } catch {
+        // ignore
       }
     });
 
@@ -381,7 +414,18 @@
     }
 
     try {
-      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const rememberSaved = localStorage.getItem(REMEMBER_KEY);
+      const shouldRemember = rememberSaved !== '0';
+      if (els.rememberInput) els.rememberInput.checked = shouldRemember;
+      const authStorage = shouldRemember ? window.localStorage : window.sessionStorage;
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          storage: authStorage,
+        },
+      });
     } catch {
       sb = null;
       setSyncDot('offline');
