@@ -388,6 +388,35 @@ body::before {
   color: rgba(243, 240, 234, 0.82);
 }
 
+/* Mandatory Login Gate */
+body.auth-locked .app-shell {
+  filter: blur(8px) brightness(0.45);
+  pointer-events: none;
+  user-select: none;
+}
+
+body.auth-locked #auth-dialog::backdrop {
+  background:
+    linear-gradient(135deg, rgba(11, 11, 14, 0.90), rgba(11, 11, 14, 0.82)),
+    url('./assets/hero-iron.jpg') center / cover no-repeat;
+  backdrop-filter: blur(4px);
+}
+
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.remember-row input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
 h1, h2, h3, h4 {
   margin: 0;
   font-family: var(--font-display);
