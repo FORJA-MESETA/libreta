@@ -125,6 +125,70 @@
     { badge: 'V', title: 'Leyenda del Hierro', min: 85, max: Infinity, nextMin: null },
   ];
 
+  const EXERCISE_LIBRARY = {
+    espalda: [
+      'Jalón al pecho',
+      'Jalón agarre neutro',
+      'Remo con apoyo de pecho',
+      'Remo con barra',
+      'Remo en polea baja',
+      'Pull-over en polea',
+      'Dominadas',
+    ],
+    biceps: [
+      'Curl en banco inclinado',
+      'Curl barra EZ',
+      'Curl predicador',
+      'Curl martillo',
+      'Curl en polea baja',
+    ],
+    pecho: [
+      'Press inclinado mancuernas',
+      'Press plano barra/máquina',
+      'Press inclinado máquina',
+      'Cruces en polea',
+      'Fondos en paralelas',
+    ],
+    deltoide_lat: [
+      'Elevaciones laterales polea',
+      'Elevaciones laterales mancuernas',
+      'Elevaciones laterales máquina',
+    ],
+    deltoide_post: [
+      'Pájaros / Face pull',
+      'Pájaros en máquina (peck deck inverso)',
+      'Pájaros con mancuernas',
+    ],
+    deltoide_ant: [
+      'Press militar mancuernas',
+      'Press militar barra/máquina',
+      'Elevaciones frontales',
+    ],
+    triceps: [
+      'Extensión tríceps polea',
+      'Extensión sobre la cabeza en polea',
+      'Press francés',
+      'Fondos en banco / máquina',
+    ],
+    cuadriceps: [
+      'Prensa o Sentadilla',
+      'Sentadilla hack',
+      'Extensiones de cuádriceps',
+      'Zancadas / Búlgaras',
+    ],
+    isquios: [
+      'Peso muerto rumano',
+      'Curl femoral tumbado',
+      'Curl femoral sentado',
+      'Hip thrust',
+    ],
+    gemelo: [
+      'Elevación de gemelos de pie',
+      'Elevación de gemelos sentado',
+      'Gemelos en prensa',
+    ],
+  };
+
   // ---------------------------------------------------------------------------
   // State & Persistence
   // ---------------------------------------------------------------------------
@@ -142,6 +206,7 @@
       targets,
       sessions: [], // { id, date: 'YYYY-MM-DD', split: 'A'|'B'|'C', notes, exercises: [], updatedAt }
       drafts: {},   // key `${date}_${split}` -> { date, split, notes, exercises: [] }
+      restDays: {}, // key 'YYYY-MM-DD' -> true
     };
   }
 
@@ -169,6 +234,14 @@
 
       base.theme = base.palette === 'tiza' ? 'light' : 'dark';
       base.soundEnabled = parsed.soundEnabled !== false;
+
+      if (parsed.restDays && typeof parsed.restDays === 'object') {
+        for (const [iso, val] of Object.entries(parsed.restDays)) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && val) {
+            base.restDays[iso] = true;
+          }
+        }
+      }
 
       if (parsed.targets && typeof parsed.targets === 'object') {
         for (const m of DEFAULT_MUSCLES) {
@@ -408,8 +481,13 @@
     legendQuote: $('#legend-quote'),
     btnNextLegend: $('#btn-next-legend'),
     // Hoy
+    editingDateBanner: $('#editing-date-banner'),
+    editingDateLabel: $('#editing-date-label'),
+    btnBackToday: $('#btn-back-today'),
     splitBtns: $$('[data-split]'),
     sessionDate: $('#session-date'),
+    btnToggleRestDay: $('#btn-toggle-rest-day'),
+    restDayCard: $('#rest-day-card'),
     lastSessionHint: $('#last-session-hint'),
     timerBar: $('.timer-bar'),
     timerDisplay: $('#timer-display'),
@@ -426,6 +504,7 @@
     dialog: $('#add-exercise-dialog'),
     exerciseForm: $('#exercise-form'),
     dialogTitle: $('#dialog-title'),
+    exPresetSelect: $('#ex-preset-select'),
     exName: $('#ex-name'),
     exMuscle: $('#ex-muscle'),
     exSets: $('#ex-sets'),
@@ -785,9 +864,49 @@
       els.sessionNotes.value = currentSessionNotes;
     }
 
+    renderEditingBanner();
+    renderRestDayState();
     renderLastSessionHint();
     renderExercises();
     updateSessionTotalSets();
+  }
+
+  function renderEditingBanner() {
+    if (!els.editingDateBanner || !els.editingDateLabel) return;
+    const todayISO = getTodayLocalISO();
+    const isToday = currentDate === todayISO;
+    els.editingDateBanner.hidden = isToday;
+    if (!isToday) {
+      const prefix = currentDate < todayISO ? 'Editando' : 'Planificando';
+      els.editingDateLabel.textContent = `${prefix}: ${formatLongDate(currentDate)}`;
+    }
+  }
+
+  function renderRestDayState() {
+    const isRest = Boolean(state.restDays[currentDate]);
+    if (els.btnToggleRestDay) {
+      els.btnToggleRestDay.textContent = isRest ? 'Quitar descanso' : 'Marcar descanso';
+      els.btnToggleRestDay.classList.toggle('is-rest', isRest);
+      els.btnToggleRestDay.setAttribute('aria-pressed', String(isRest));
+    }
+    if (els.restDayCard) {
+      els.restDayCard.hidden = !isRest;
+    }
+  }
+
+  function toggleRestDay() {
+    if (state.restDays[currentDate]) {
+      delete state.restDays[currentDate];
+      showToast(`Descanso quitado (${formatShortDate(currentDate)})`);
+    } else {
+      state.restDays[currentDate] = true;
+      showToast(`Descanso marcado (${formatShortDate(currentDate)})`);
+    }
+    playMetallicClick(true);
+    saveState();
+    renderRestDayState();
+    renderWeekView();
+    renderHistoryView();
   }
 
   function persistCurrentEdits() {
@@ -993,9 +1112,24 @@
     ).join('');
   }
 
+  function populateExercisePresetSelect() {
+    if (!els.exPresetSelect) return;
+    const groups = DEFAULT_MUSCLES.map((m) => {
+      const items = EXERCISE_LIBRARY[m.id] || [];
+      if (items.length === 0) return '';
+      const opts = items
+        .map((name) => `<option value="${escapeHtml(m.id)}::${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+        .join('');
+      return `<optgroup label="${m.priority ? '⭐ ' : ''}${escapeHtml(m.name)}">${opts}</optgroup>`;
+    }).join('');
+    els.exPresetSelect.innerHTML = `<option value="">— Elegir de la biblioteca (o escribe abajo) —</option>${groups}`;
+  }
+
   function openExerciseDialog(exercise = null) {
     if (!els.dialog) return;
     populateMuscleSelect();
+    populateExercisePresetSelect();
+    if (els.exPresetSelect) els.exPresetSelect.value = '';
 
     if (exercise) {
       editingExerciseId = exercise.id;
@@ -1279,14 +1413,21 @@
         const d = addDays(selectedWeekMonday, idx);
         const iso = toLocalISO(d);
         const sets = stats.daysWithSession[iso] || 0;
+        const isRest = Boolean(state.restDays[iso]);
         const classes = ['day-dot'];
         if (sets > 0) classes.push('has-session');
+        if (isRest) classes.push('is-rest');
         if (iso === todayISO) classes.push('is-today');
+        if (iso === currentDate) classes.push('is-selected');
+        const subText = isRest && sets === 0 ? 'D' : sets > 0 ? `${sets}s` : String(d.getDate());
+        const titleNote = isRest
+          ? `${formatShortDate(iso)}: descanso${sets > 0 ? ` (${sets} series)` : ''}`
+          : `${formatShortDate(iso)}: ${sets} series`;
         return `
-          <div class="${classes.join(' ')}" title="${escapeHtml(formatShortDate(iso))}: ${sets} series">
+          <button type="button" class="${classes.join(' ')}" data-day-iso="${iso}" title="${escapeHtml(titleNote)} · Toca para editar" aria-label="${escapeHtml(titleNote)}">
             <span class="day-letter">${letter}</span>
-            <span class="day-num mono">${d.getDate()}</span>
-          </div>
+            <span class="day-num mono">${subText}</span>
+          </button>
         `;
       }).join('');
     }
@@ -1579,6 +1720,14 @@
           }
         }
         next.sessions = parsed.sessions.filter(isValidSession).map(normalizeSession);
+        next.restDays = {};
+        if (parsed.restDays && typeof parsed.restDays === 'object') {
+          for (const [iso, val] of Object.entries(parsed.restDays)) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && val) {
+              next.restDays[iso] = true;
+            }
+          }
+        }
         state = next;
         saveState();
         applyPalette(state.palette);
@@ -1805,11 +1954,31 @@
       });
     }
 
-    // Date change
+    // Date change, Back to today & Rest day toggle
     els.sessionDate?.addEventListener('change', (e) => {
       const val = e.target.value;
       if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return;
       loadSessionForContext(val, currentSplit);
+    });
+    els.btnBackToday?.addEventListener('click', () => {
+      const todayISO = getTodayLocalISO();
+      loadSessionForContext(todayISO, currentSplit);
+      showToast('De vuelta al día de hoy');
+    });
+    els.btnToggleRestDay?.addEventListener('click', toggleRestDay);
+
+    // Quick exercise preset library
+    els.exPresetSelect?.addEventListener('change', (e) => {
+      const raw = e.target.value;
+      if (!raw || !raw.includes('::')) return;
+      const [muscleId, ...nameParts] = raw.split('::');
+      const exName = nameParts.join('::');
+      if (els.exMuscle && DEFAULT_MUSCLES.some((m) => m.id === muscleId)) {
+        els.exMuscle.value = muscleId;
+      }
+      if (els.exName && exName) {
+        els.exName.value = exName;
+      }
     });
 
     // Session notes
@@ -1917,6 +2086,20 @@
       renderWeekView();
     });
 
+    // Clickable L-D strip: jump to any day in Hoy
+    els.weekDaysStrip?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-day-iso]');
+      if (!btn) return;
+      const iso = btn.dataset.dayIso;
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+      const savedOnDay = state.sessions.find((s) => s.date === iso);
+      const targetSplit = savedOnDay ? savedOnDay.split : currentSplit;
+      loadSessionForContext(iso, targetSplit);
+      switchTab('hoy');
+      playMetallicClick(true);
+      showToast(`${formatLongDate(iso)}`);
+    });
+
     // History filters & actions
     for (const btn of els.historyFilters) {
       btn.addEventListener('click', () => {
@@ -1926,15 +2109,14 @@
     }
 
     els.historyList?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-history-action]');
-      if (!btn) return;
-      const card = btn.closest('[data-session-id]');
+      const card = e.target.closest('[data-session-id]');
       if (!card) return;
       const sid = card.dataset.sessionId;
       const session = state.sessions.find((s) => s.id === sid);
       if (!session) return;
 
-      const action = btn.dataset.historyAction;
+      const btn = e.target.closest('[data-history-action]');
+      const action = btn ? btn.dataset.historyAction : 'load';
       if (action === 'load') {
         loadSessionForContext(session.date, session.split);
         switchTab('hoy');
@@ -2007,6 +2189,7 @@
     applyPalette(state.palette);
     if (els.soundToggle) els.soundToggle.checked = state.soundEnabled;
     populateMuscleSelect();
+    populateExercisePresetSelect();
     renderLegend(false);
     renderHeader();
     renderTimer();
