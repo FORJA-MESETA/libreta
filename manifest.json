@@ -1,0 +1,20 @@
+{
+  "name": "Forja Meseta",
+  "short_name": "Forja",
+  "description": "Cuaderno de entrenamiento de hierro y conteo estricto de series directas · Forja Meseta.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0D0D0E",
+  "background_color": "#0D0D0E",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
