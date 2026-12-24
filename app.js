@@ -64,7 +64,14 @@
       name: 'Arnold Schwarzenegger',
       era: 'Era Dorada',
       style: 'Alto volumen & Split Arnold',
-      quote: 'Aplica el volumen con intención y disfruta del hierro.',
+      quote: 'Aplica el volumen con intención y conquista cada serie como si fuera la última.',
+    },
+    {
+      monogram: 'AS',
+      name: 'Arnold Schwarzenegger',
+      era: 'Era Dorada',
+      style: 'Mente & Hierro',
+      quote: 'Las últimas tres o cuatro repeticiones son las que hacen crecer el músculo.',
     },
     {
       monogram: 'DY',
@@ -74,25 +81,39 @@
       quote: 'Una serie de verdad pesa más que diez hechas con miedo.',
     },
     {
+      monogram: 'DY',
+      name: 'Dorian Yates',
+      era: '90s',
+      style: 'Intensidad absoluta',
+      quote: 'Entra, rompe el hierro con foco brutal y sal a recuperarte.',
+    },
+    {
       monogram: 'MM',
       name: 'Mike Mentzer',
       era: '70s–80s',
       style: 'Heavy Duty',
-      quote: 'Gestiona la fatiga: entrena duro y deja que el músculo crezca.',
+      quote: 'Gestiona la fatiga: estimula al máximo y deja que el músculo crezca.',
     },
     {
       monogram: 'TP',
       name: 'Tom Platz',
       era: 'Era Dorada',
       style: 'Pierna & Esfuerzo máximo',
-      quote: 'Las últimas repeticiones son las que escriben el cambio.',
+      quote: 'Cuando tu cabeza dice basta, es ahí donde empieza el hierro de verdad.',
     },
     {
       monogram: 'RC',
       name: 'Ronnie Coleman',
       era: '2000s',
       style: 'Potencia & Sobrecarga',
-      quote: 'Progresa en cada bloque, kilo a kilo y repetición a repetición.',
+      quote: 'Lightweight, baby! Progresa kilo a kilo y repetición a repetición.',
+    },
+    {
+      monogram: 'RC',
+      name: 'Ronnie Coleman',
+      era: '2000s',
+      style: 'Mentalidad de campeón',
+      quote: 'Todos quieren estar grandes, pero pocos quieren levantar peso pesado.',
     },
     {
       monogram: 'FZ',
@@ -109,11 +130,39 @@
       quote: 'Estimula el músculo con inteligencia; la recuperación manda.',
     },
     {
+      monogram: 'FC',
+      name: 'Franco Columbu',
+      era: 'Era Dorada',
+      style: 'Fuerza bruta & Estética',
+      quote: 'La base de la estética se forja moviendo hierro pesado con técnica limpia.',
+    },
+    {
+      monogram: 'JC',
+      name: 'Jay Cutler',
+      era: '2000s',
+      style: 'Volumen & Constancia',
+      quote: 'No falles al plan: la disciplina semanal aplasta cualquier excusa.',
+    },
+    {
+      monogram: 'CB',
+      name: 'Chris Bumstead',
+      era: 'Era Actual',
+      style: 'Classic Physique',
+      quote: 'Obsesión por el detalle, control en la excéntrica y sobrecarga constante.',
+    },
+    {
       monogram: 'TT',
       name: 'The Tren Twins',
       era: 'Era Actual',
-      style: 'Intensidad & Energía de hierro',
-      quote: 'Entra al templo con foco, aprieta las series efectivas y disfruta el proceso.',
+      style: 'Raw Iron & Full Intensity',
+      quote: 'Step into the temple, load the bar heavy, and earn every single rep.',
+    },
+    {
+      monogram: 'SS',
+      name: 'Sam Sulek',
+      era: 'Era Actual',
+      style: 'Old-School Effort',
+      quote: 'Keep it simple: lift hard, control the eccentric, eat, sleep, repeat.',
     },
   ];
 
@@ -2571,10 +2620,22 @@
       renderTargetsEditor();
       renderPlateCalculator();
       renderRmEstimator();
-      if (!state.profile?.onboardingDone) {
+      if (!state.profile?.onboardingDone && !document.body.classList.contains('auth-locked')) {
         openOnboardingDialog();
       }
     });
+
+    const maybeShowOnboarding = () => {
+      if (!state.profile?.onboardingDone && !document.body.classList.contains('auth-locked')) {
+        openOnboardingDialog();
+      }
+    };
+
+    window.addEventListener('forja:auth-unlocked', () => {
+      setTimeout(maybeShowOnboarding, 250);
+    });
+
+    setTimeout(maybeShowOnboarding, 400);
   }
 
   if (document.readyState === 'loading') {
