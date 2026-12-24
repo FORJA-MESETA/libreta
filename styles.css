@@ -3130,3 +3130,413 @@ dialog#onboarding-dialog {
   text-transform: uppercase;
   opacity: 0.92;
 }
+
+
+/* --------------------------------------------------------------------------
+   17. Gráficos SVG de Volumen Semanal (Torta / Donut + Cumplimiento)
+   -------------------------------------------------------------------------- */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.95rem;
+}
+
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  border-top: 2.5px solid var(--accent);
+  background:
+    radial-gradient(circle at 100% 0%, var(--accent-soft), transparent 58%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.chart-card .section-head {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.chart-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--ink);
+}
+
+.pie-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.pie-svg-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 168px;
+  height: 168px;
+  flex-shrink: 0;
+}
+
+.pie-svg-wrap svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.28));
+}
+
+.pie-center-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.55rem;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.pie-center-sub {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  fill: var(--ink-muted);
+}
+
+.pie-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.35rem 0.65rem;
+}
+
+.pie-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.pie-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.pie-legend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pie-legend-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+/* Compliance Stacked Bar Card */
+.compliance-chart {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.9rem;
+  flex: 1;
+}
+
+.compliance-bar {
+  display: flex;
+  width: 100%;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  gap: 1.5px;
+}
+
+.compliance-seg {
+  height: 100%;
+  min-width: 0;
+  transition: width 0.45s var(--ease);
+}
+
+.compliance-seg.is-ok {
+  background: var(--sage);
+  box-shadow: 0 0 8px var(--sage-glow);
+}
+
+.compliance-seg.is-low {
+  background: var(--gold);
+  box-shadow: 0 0 8px var(--gold-glow);
+}
+
+.compliance-seg.is-high {
+  background: var(--slate);
+  box-shadow: 0 0 8px var(--slate-glow);
+}
+
+.compliance-seg.is-zero {
+  background: var(--border-strong);
+}
+
+.compliance-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+}
+
+.compliance-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.52rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.compliance-stat strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.compliance-stat.is-ok { border-left: 3px solid var(--sage); }
+.compliance-stat.is-low { border-left: 3px solid var(--gold); }
+.compliance-stat.is-high { border-left: 3px solid var(--slate); }
+.compliance-stat.is-zero { border-left: 3px solid var(--border-strong); }
+
+@media (min-width: 720px) {
+  .charts-grid {
+    grid-template-columns: 1.15fr 0.85fr;
+    align-items: stretch;
+  }
+
+  .pie-layout {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .pie-legend {
+    grid-template-columns: 1fr;
+    gap: 0.34rem;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+   18. Modo rápido por músculo (series directas sin añadir ejercicios)
+   -------------------------------------------------------------------------- */
+.log-mode-tabs,
+#log-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 0.35rem;
+  padding: 0.28rem;
+  margin-bottom: 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-sunken);
+}
+
+.log-mode-btn,
+[data-log-mode] {
+  min-height: 38px;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-xs);
+  color: var(--ink-secondary);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  transition: all 0.13s var(--ease);
+}
+
+.log-mode-btn:hover,
+[data-log-mode]:hover {
+  color: var(--ink);
+}
+
+.log-mode-btn.is-active,
+[data-log-mode].is-active {
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  color: var(--accent-contrast);
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+.quick-sets-panel {
+  margin-bottom: 1rem;
+}
+
+.quick-sets-hint {
+  margin: 0 0 0.7rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+.quick-sets-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 520px) {
+  .quick-sets-list {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem;
+  }
+}
+
+.quick-muscle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.68rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  border-left: 3.5px solid var(--border-strong);
+  background: linear-gradient(180deg, var(--surface-alt) 0%, var(--surface) 48%);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.quick-muscle-row.is-priority {
+  border-left-color: var(--gold);
+}
+
+.quick-muscle-row.has-sets {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--border-strong));
+  border-left-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-soft), var(--shadow-xs);
+}
+
+.quick-muscle-row.is-priority.has-sets {
+  border-left-color: var(--gold);
+  box-shadow: 0 0 12px var(--gold-soft), var(--shadow-xs);
+}
+
+.quick-muscle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.quick-muscle-name {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-muscle-meta,
+.quick-muscle-target {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-muscle-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.quick-muscle-stepper button,
+.quick-muscle-row .stepper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, var(--surface-alt), var(--surface));
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: all 0.1s var(--ease);
+}
+
+.quick-muscle-stepper button:hover,
+.quick-muscle-row .stepper-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+.quick-muscle-stepper button:active,
+.quick-muscle-row .stepper-btn:active {
+  transform: scale(0.9);
+}
+
+.quick-muscle-count,
+.quick-muscle-row .sets-value {
+  min-width: 2.1rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.quick-muscle-row.has-sets .quick-muscle-count,
+.quick-muscle-row.has-sets .sets-value {
+  color: var(--accent);
+}
