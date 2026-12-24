@@ -123,6 +123,7 @@
       setSyncDot('online');
       document.body.classList.remove('auth-locked');
       if (els.closeBtn) els.closeBtn.hidden = false;
+      window.dispatchEvent(new CustomEvent('forja:auth-unlocked'));
     } else {
       if (els.btnLabel) els.btnLabel.textContent = 'Entrar';
       if (els.loggedOutView) els.loggedOutView.hidden = false;
