@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="dark" data-palette="hierro">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -46,6 +46,13 @@
 
       <div class="header-actions">
         <span id="header-week-badge" class="week-badge" title="Resumen semanal">0 series</span>
+        <div id="palette-switcher" class="palette-switcher" role="group" aria-label="Selector rápido de paleta férrica">
+          <button type="button" class="palette-dot is-active" data-palette="hierro" aria-label="Paleta Hierro" title="Hierro"></button>
+          <button type="button" class="palette-dot" data-palette="bronce" aria-label="Paleta Bronce" title="Bronce"></button>
+          <button type="button" class="palette-dot" data-palette="titanio" aria-label="Paleta Titanio" title="Titanio"></button>
+          <button type="button" class="palette-dot" data-palette="oro" aria-label="Paleta Oro" title="Oro"></button>
+          <button type="button" class="palette-dot" data-palette="tiza" aria-label="Paleta Tiza" title="Tiza"></button>
+        </div>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Cambiar tema hierro o tiza" title="Cambiar tema">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
@@ -113,6 +120,19 @@
               <span class="split-sub">Libre</span>
             </button>
           </div>
+
+          <article id="legend-card" class="legend-card" aria-label="Leyenda del culturismo">
+            <div class="legend-top">
+              <span id="legend-monogram" class="legend-monogram" aria-hidden="true">AS</span>
+              <div class="legend-meta">
+                <strong id="legend-name" class="legend-name">Arnold Schwarzenegger</strong>
+                <span id="legend-era" class="legend-era">Era Dorada</span>
+                <span id="legend-style" class="legend-style">Alto volumen &amp; Split Arnold</span>
+              </div>
+              <button type="button" id="btn-next-legend" class="btn btn-ghost btn-sm legend-next-btn">Siguiente leyenda →</button>
+            </div>
+            <blockquote id="legend-quote" class="legend-quote">«Aplica el volumen con intención y disfruta del hierro.»</blockquote>
+          </article>
 
           <div class="date-row">
             <label for="session-date" class="field-label">Fecha de la sesión</label>
@@ -285,6 +305,21 @@
           <span class="section-meta">Objetivo semanal</span>
         </div>
 
+        <article id="rank-card" class="rank-card" aria-label="Rango de Forja">
+          <div class="rank-head">
+            <span id="rank-badge" class="rank-badge">I</span>
+            <div class="rank-meta">
+              <span class="rank-kicker">Rango de Forja</span>
+              <strong id="rank-title" class="rank-title">Novato de Hierro</strong>
+            </div>
+            <span id="rank-xp-label" class="rank-xp-label">0 / 15</span>
+          </div>
+          <div class="progress-track rank-progress-track">
+            <div id="rank-progress-fill" class="progress-fill rank-progress-fill" style="width: 0%;"></div>
+          </div>
+          <p id="rank-next-hint" class="rank-next-hint">Suma series directas para subir de rango.</p>
+        </article>
+
         <div id="weekly-muscles" class="weekly-muscles"></div>
       </section>
 
@@ -307,6 +342,39 @@
 
       <!-- ==================== AJUSTES ==================== -->
       <section class="view" id="view-ajustes" aria-label="Ajustes y respaldo">
+        <section class="settings-block">
+          <div class="section-head">
+            <h2 class="section-title">Paleta Férrica</h2>
+            <span class="section-meta">Acabado y sonido</span>
+          </div>
+          <div class="palette-grid" role="group" aria-label="Elegir paleta férrica">
+            <button type="button" class="palette-btn is-active" data-palette="hierro">
+              <span class="palette-swatch" data-swatch="hierro" aria-hidden="true"></span>
+              <span>Hierro</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="bronce">
+              <span class="palette-swatch" data-swatch="bronce" aria-hidden="true"></span>
+              <span>Bronce</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="titanio">
+              <span class="palette-swatch" data-swatch="titanio" aria-hidden="true"></span>
+              <span>Titanio</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="oro">
+              <span class="palette-swatch" data-swatch="oro" aria-hidden="true"></span>
+              <span>Oro</span>
+            </button>
+            <button type="button" class="palette-btn" data-palette="tiza">
+              <span class="palette-swatch" data-swatch="tiza" aria-hidden="true"></span>
+              <span>Tiza</span>
+            </button>
+          </div>
+          <label class="checkbox-row sound-toggle-row" for="sound-toggle">
+            <input type="checkbox" id="sound-toggle" checked>
+            <span>Efectos de sonido metálico</span>
+          </label>
+        </section>
+
         <section class="settings-block">
           <div class="section-head">
             <h2 class="section-title">Objetivos semanales</h2>
@@ -384,5 +452,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <canvas id="spark-canvas" aria-hidden="true"></canvas>
 </body>
 </html>
