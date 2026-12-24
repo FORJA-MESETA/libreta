@@ -112,6 +112,10 @@
             <p class="hero-sub">1,0 directa · 0,0 indirecta · Sobrecarga progresiva</p>
           </div>
         </div>
+        <div id="editing-date-banner" class="editing-banner" hidden>
+          <span id="editing-date-label"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-back-today">Volver a hoy</button>
+        </div>
         <div class="session-controls">
           <div class="split-switcher" role="group" aria-label="Seleccionar día de rutina">
             <button type="button" class="split-btn is-active" data-split="A">
@@ -143,7 +147,10 @@
 
           <div class="date-row">
             <label for="session-date" class="field-label">Fecha de la sesión</label>
-            <input type="date" id="session-date" class="date-input">
+            <div class="date-row-controls">
+              <input type="date" id="session-date" class="date-input">
+              <button type="button" class="btn btn-ghost btn-rest-day" id="btn-toggle-rest-day">Marcar descanso</button>
+            </div>
           </div>
         </div>
 
@@ -172,6 +179,8 @@
           <h2 class="section-title">Ejercicios</h2>
           <span class="section-meta">Series directas</span>
         </div>
+
+        <div id="rest-day-card" class="rest-day-card" hidden>Día marcado como descanso. Recuperación y crecimiento.</div>
 
         <div id="exercise-list" class="exercise-list" aria-live="polite"></div>
 
@@ -204,6 +213,13 @@
             </div>
 
             <div class="form-grid">
+              <div class="form-field form-field-full">
+                <label for="ex-preset-select" class="field-label">Biblioteca rápida</label>
+                <select id="ex-preset-select" class="select-input">
+                  <option value="">— Elegir de la biblioteca (o escribe abajo) —</option>
+                </select>
+              </div>
+
               <div class="form-field form-field-full">
                 <label for="ex-name" class="field-label">Nombre del ejercicio</label>
                 <input type="text" id="ex-name" class="text-input" placeholder="Ej. Jalón al pecho neutro" required>
@@ -303,6 +319,7 @@
           </article>
         </div>
 
+        <p class="section-meta week-strip-hint">Toca cualquier día (L–D) para editar sus ejercicios o marcar descanso.</p>
         <div id="week-days-strip" class="days-strip" aria-label="Días entrenados en la semana"></div>
 
         <p class="counting-note">Solo se cuentan series directas (1,0 directa · 0,0 indirecta).</p>
