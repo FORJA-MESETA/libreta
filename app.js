@@ -14,7 +14,28 @@
     { id: 'cuadriceps', name: 'Cuádriceps', min: 8, max: 10, priority: false, split: 'B' },
     { id: 'isquios', name: 'Isquios / Glúteo', min: 6, max: 8, priority: false, split: 'B' },
     { id: 'gemelo', name: 'Gemelo', min: 4, max: 6, priority: false, split: 'B' },
+    { id: 'abdomen', name: 'Abdomen', min: 6, max: 10, priority: false, split: 'B' },
+    { id: 'antebrazos', name: 'Antebrazos', min: 2, max: 6, priority: false, split: 'B' },
+    { id: 'trapecio', name: 'Trapecio', min: 4, max: 8, priority: false, split: 'A' },
+    { id: 'aductores', name: 'Aductores', min: 4, max: 6, priority: false, split: 'B' },
   ];
+
+  const MUSCLE_COLORS = {
+    espalda: '#E63B2E',
+    biceps: '#E0A838',
+    pecho: '#FF6B4A',
+    deltoide_lat: '#38BDF8',
+    deltoide_post: '#818CF8',
+    deltoide_ant: '#94A3B8',
+    triceps: '#F59E0B',
+    cuadriceps: '#3FB973',
+    isquios: '#14B8A6',
+    gemelo: '#A78BFA',
+    abdomen: '#FB7185',
+    antebrazos: '#D97706',
+    trapecio: '#60A5FA',
+    aductores: '#34D399',
+  };
 
   const SPLIT_META = {
     A: { label: 'Día A', subtitle: 'Pecho · Espalda · Hombro' },
@@ -235,6 +256,27 @@
       'Elevación de gemelos de pie',
       'Elevación de gemelos sentado',
       'Gemelos en prensa',
+    ],
+    abdomen: [
+      'Crunch en polea',
+      'Elevación de piernas colgado',
+      'Rueda abdominal',
+      'Crunch en máquina',
+    ],
+    antebrazos: [
+      'Curl de muñeca',
+      'Curl inverso barra/Z',
+      'Paseo del granjero',
+    ],
+    trapecio: [
+      'Encogimientos con mancuernas',
+      'Encogimientos en multipower',
+      'Remo al mentón ancho',
+    ],
+    aductores: [
+      'Aductores en máquina',
+      'Sentadilla sumo',
+      'Aducción en polea',
     ],
   };
 
@@ -482,6 +524,7 @@
       rir: validRir,
       superset: Boolean(ex?.superset),
       notes: typeof ex?.notes === 'string' ? ex.notes.trim() : '',
+      ...(ex?.quickLog ? { quickLog: true } : {}),
     };
   }
 
@@ -514,6 +557,7 @@
   // ---------------------------------------------------------------------------
   let state = loadState();
   let currentTab = 'hoy';
+  let logMode = 'exercises'; // 'exercises' | 'quick'
   let currentDate = getTodayLocalISO();
   let currentSplit = 'A';
   let currentExercises = [];
@@ -580,7 +624,10 @@
     timerPresets: $$('[data-timer]'),
     timerToggle: $('#timer-toggle'),
     timerReset: $('#timer-reset'),
+    logModeBtns: $$('[data-log-mode]'),
     exerciseList: $('#exercise-list'),
+    quickSetsPanel: $('#quick-sets-panel'),
+    quickSetsList: $('#quick-sets-list'),
     btnAddExercise: $('#btn-add-exercise'),
     sessionNotes: $('#session-notes'),
     sessionTotalSets: $('#session-total-sets'),
@@ -619,6 +666,11 @@
     monthLabel: $('#month-label'),
     btnNextMonth: $('#btn-next-month'),
     monthCalendar: $('#month-calendar'),
+    pieTotalLabel: $('#pie-total-label'),
+    volumePieChart: $('#volume-pie-chart'),
+    volumePieLegend: $('#volume-pie-legend'),
+    compliancePct: $('#compliance-pct'),
+    volumeStatusChart: $('#volume-status-chart'),
     weeklyMuscles: $('#weekly-muscles'),
     // Historial
     historyFilters: $$('[data-history-filter]'),
@@ -1079,6 +1131,7 @@
     renderRestDayState();
     renderLastSessionHint();
     renderExercises();
+    renderQuickSetsList();
     updateSessionTotalSets();
   }
 
@@ -1238,6 +1291,121 @@
       .join(' · ');
 
     els.lastSessionHint.innerHTML = `Última <strong>${escapeHtml(SPLIT_META[previous.split].label)}</strong> (${escapeHtml(formatShortDate(previous.date))}): <strong>${total} series</strong>${top ? ` — ${top}` : ''}`;
+  }
+
+  function setLogMode(mode) {
+    logMode = mode === 'quick' ? 'quick' : 'exercises';
+    for (const btn of els.logModeBtns) {
+      const active = btn.dataset.logMode === logMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+    const isQuick = logMode === 'quick';
+    if (els.exerciseList) els.exerciseList.hidden = isQuick;
+    if (els.btnAddExercise) els.btnAddExercise.hidden = isQuick;
+    if (els.quickSetsPanel) els.quickSetsPanel.hidden = !isQuick;
+    if (isQuick) {
+      renderQuickSetsList();
+    } else {
+      renderExercises();
+    }
+  }
+
+  function renderQuickSetsList() {
+    if (!els.quickSetsList) return;
+
+    const orderedMuscles = [
+      ...DEFAULT_MUSCLES.filter((m) => isPriorityMuscle(m.id)),
+      ...DEFAULT_MUSCLES.filter((m) => !isPriorityMuscle(m.id)),
+    ];
+
+    els.quickSetsList.innerHTML = orderedMuscles
+      .map((m) => {
+        const isPriority = isPriorityMuscle(m.id);
+        const target = getMuscleTarget(m.id);
+        let baseSets = 0;
+        let quickSets = 0;
+        for (const ex of currentExercises) {
+          if (ex.muscle !== m.id) continue;
+          const s = clampInt(ex.sets, 0, 20, 0);
+          if (ex.quickLog) quickSets += s;
+          else baseSets += s;
+        }
+        const total = baseSets + quickSets;
+        const classes = ['quick-muscle-row'];
+        if (isPriority) classes.push('is-priority');
+        if (total > 0) classes.push('has-sets');
+
+        const breakdown = baseSets > 0 && quickSets > 0
+          ? ` · ${baseSets}+${quickSets}`
+          : baseSets > 0
+          ? ' · en ejercicios'
+          : '';
+
+        return `
+          <div class="${classes.join(' ')}" data-quick-muscle="${m.id}">
+            <div class="quick-muscle-info">
+              <div class="quick-muscle-name">${isPriority ? '⭐ ' : ''}${escapeHtml(m.name)}</div>
+              <div class="quick-muscle-meta mono">Obj. ${target.min}–${target.max}${breakdown}</div>
+            </div>
+            <div class="sets-stepper" aria-label="Series directas ${escapeHtml(m.name)}">
+              <button type="button" class="stepper-btn" data-quick-action="dec" aria-label="Restar serie de ${escapeHtml(m.name)}" ${quickSets === 0 ? 'disabled' : ''}>−</button>
+              <span class="sets-value mono" data-role="quick-total">${total}</span>
+              <button type="button" class="stepper-btn" data-quick-action="inc" aria-label="Sumar serie de ${escapeHtml(m.name)}">+</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function adjustQuickSets(muscleId, delta) {
+    const muscle = getMuscleById(muscleId);
+    if (!muscle) return;
+    let quickEntry = currentExercises.find((ex) => ex.muscle === muscleId && ex.quickLog);
+
+    if (delta > 0) {
+      const prevStats = computeRangeStats(getActiveWindowRange().startDate, getActiveWindowRange().endDate);
+      const prevMuscleTotal = prevStats.byMuscle[muscleId] || 0;
+      const target = getMuscleTarget(muscleId);
+
+      if (quickEntry) {
+        quickEntry.sets = Math.min(20, quickEntry.sets + 1);
+      } else {
+        quickEntry = normalizeExercise({
+          id: uid('ex'),
+          name: `Series rápidas · ${muscle.name}`,
+          muscle: muscleId,
+          sets: 1,
+          weight: '',
+          reps: '',
+          rir: '1',
+          superset: false,
+          notes: 'Registro rápido',
+          quickLog: true,
+        });
+        currentExercises.push(quickEntry);
+      }
+      playMetallicClick(true);
+      updateSessionTotalSets();
+      persistCurrentEdits();
+      renderQuickSetsList();
+
+      const nextStats = computeRangeStats(getActiveWindowRange().startDate, getActiveWindowRange().endDate);
+      const nextMuscleTotal = nextStats.byMuscle[muscleId] || 0;
+      if (prevMuscleTotal < target.min && nextMuscleTotal >= target.min && nextMuscleTotal <= target.max) {
+        showToast(`${muscle.name} en rango óptimo`);
+      }
+    } else if (delta < 0 && quickEntry) {
+      quickEntry.sets = Math.max(0, quickEntry.sets - 1);
+      if (quickEntry.sets === 0) {
+        currentExercises = currentExercises.filter((ex) => ex.id !== quickEntry.id);
+      }
+      playMetallicClick(false);
+      updateSessionTotalSets();
+      persistCurrentEdits();
+      renderQuickSetsList();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1762,6 +1930,7 @@
     }
 
     renderMonthCalendar(win);
+    renderVolumeCharts(stats);
 
     if (els.weeklyMuscles) {
       els.weeklyMuscles.innerHTML = DEFAULT_MUSCLES.map((m) => {
@@ -1800,6 +1969,130 @@
           </article>
         `;
       }).join('');
+    }
+  }
+
+  function renderVolumeCharts(stats) {
+    // 1. Donut / Pie Chart (#volume-pie-chart, #volume-pie-legend, #pie-total-label)
+    const entries = DEFAULT_MUSCLES
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        sets: stats.byMuscle[m.id] || 0,
+        color: MUSCLE_COLORS[m.id] || '#888888',
+      }))
+      .filter((e) => e.sets > 0)
+      .sort((a, b) => b.sets - a.sets);
+
+    const total = stats.totalSets || 0;
+    if (els.pieTotalLabel) {
+      els.pieTotalLabel.textContent = `${total} ${total === 1 ? 'serie' : 'series'}`;
+    }
+
+    if (els.volumePieChart) {
+      const r = 64;
+      const cx = 84;
+      const cy = 84;
+      const strokeWidth = 22;
+      const circumference = 2 * Math.PI * r;
+
+      if (total <= 0 || entries.length === 0) {
+        els.volumePieChart.innerHTML = `
+          <svg viewBox="0 0 168 168" width="168" height="168" aria-hidden="true">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="${strokeWidth}" />
+            <text x="${cx}" y="${cy - 4}" text-anchor="middle" class="pie-center-num mono" id="pie-center-num">0</text>
+            <text x="${cx}" y="${cy + 14}" text-anchor="middle" class="pie-center-sub">Registra series</text>
+          </svg>
+        `;
+      } else {
+        let offset = 0;
+        const segments = entries
+          .map((e) => {
+            const frac = e.sets / total;
+            const len = Math.max(1.5, frac * circumference);
+            const dashOffset = -offset;
+            offset += frac * circumference;
+            return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${e.color}" stroke-width="${strokeWidth}" stroke-dasharray="${len.toFixed(2)} ${circumference.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"><title>${escapeHtml(e.name)}: ${e.sets} series (${Math.round(frac * 100)}%)</title></circle>`;
+          })
+          .join('');
+
+        els.volumePieChart.innerHTML = `
+          <svg viewBox="0 0 168 168" width="168" height="168" aria-hidden="true">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="${strokeWidth}" />
+            ${segments}
+            <text x="${cx}" y="${cy - 2}" text-anchor="middle" class="pie-center-num mono" id="pie-center-num">${total}</text>
+            <text x="${cx}" y="${cy + 15}" text-anchor="middle" class="pie-center-sub">SERIES</text>
+          </svg>
+        `;
+      }
+    }
+
+    if (els.volumePieLegend) {
+      if (entries.length === 0) {
+        els.volumePieLegend.innerHTML = '<li class="muted">Sin series registradas en este periodo.</li>';
+      } else {
+        els.volumePieLegend.innerHTML = entries
+          .map((e) => {
+            const pct = total > 0 ? Math.round((e.sets / total) * 100) : 0;
+            return `
+              <li class="pie-legend-item">
+                <span class="pie-swatch" style="background:${e.color}" aria-hidden="true"></span>
+                <span class="pie-legend-name">${escapeHtml(e.name)}</span>
+                <span class="pie-legend-val mono">${e.sets}s · ${pct}%</span>
+              </li>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    // 2. Compliance Summary (#volume-status-chart, #compliance-pct)
+    let okCount = 0;
+    let lowCount = 0;
+    let highCount = 0;
+    let zeroCount = 0;
+
+    for (const m of DEFAULT_MUSCLES) {
+      const actual = stats.byMuscle[m.id] || 0;
+      const target = getMuscleTarget(m.id);
+      if (actual === 0) {
+        if (target.min === 0) okCount++;
+        else zeroCount++;
+      } else if (actual >= target.min && actual <= target.max) {
+        okCount++;
+      } else if (actual < target.min) {
+        lowCount++;
+      } else {
+        highCount++;
+      }
+    }
+
+    const totalMuscles = DEFAULT_MUSCLES.length || 1;
+    const compliancePct = Math.round((okCount / totalMuscles) * 100);
+    if (els.compliancePct) {
+      els.compliancePct.textContent = `${compliancePct}%`;
+    }
+
+    if (els.volumeStatusChart) {
+      const okW = (okCount / totalMuscles) * 100;
+      const lowW = (lowCount / totalMuscles) * 100;
+      const highW = (highCount / totalMuscles) * 100;
+      const zeroW = (zeroCount / totalMuscles) * 100;
+
+      els.volumeStatusChart.innerHTML = `
+        <div class="compliance-bar" role="img" aria-label="En rango: ${okCount}, Bajo: ${lowCount}, Alto: ${highCount}, Sin series: ${zeroCount}">
+          ${okCount > 0 ? `<div class="compliance-seg is-ok" style="width:${okW.toFixed(1)}%"></div>` : ''}
+          ${lowCount > 0 ? `<div class="compliance-seg is-low" style="width:${lowW.toFixed(1)}%"></div>` : ''}
+          ${highCount > 0 ? `<div class="compliance-seg is-high" style="width:${highW.toFixed(1)}%"></div>` : ''}
+          ${zeroCount > 0 ? `<div class="compliance-seg is-zero" style="width:${zeroW.toFixed(1)}%"></div>` : ''}
+        </div>
+        <div class="compliance-stats">
+          <div class="compliance-stat is-ok"><span class="stat-label">En rango</span><strong class="mono">${okCount}</strong></div>
+          <div class="compliance-stat is-low"><span class="stat-label">Bajo</span><strong class="mono">${lowCount}</strong></div>
+          <div class="compliance-stat is-high"><span class="stat-label">Alto</span><strong class="mono">${highCount}</strong></div>
+          <div class="compliance-stat is-zero"><span class="stat-label">Sin series</span><strong class="mono">${zeroCount}</strong></div>
+        </div>
+      `;
     }
   }
 
@@ -2355,6 +2648,25 @@
       persistCurrentEdits();
     });
 
+    // Log mode switcher (Por ejercicios / Modo rápido)
+    for (const btn of els.logModeBtns) {
+      btn.addEventListener('click', () => {
+        setLogMode(btn.dataset.logMode);
+        playMetallicClick(true);
+      });
+    }
+
+    // Quick sets panel delegation
+    els.quickSetsList?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-quick-action]');
+      if (!btn) return;
+      const row = btn.closest('[data-quick-muscle]');
+      if (!row) return;
+      const muscleId = row.dataset.quickMuscle;
+      const delta = btn.dataset.quickAction === 'inc' ? 1 : -1;
+      adjustQuickSets(muscleId, delta);
+    });
+
     // Exercise list delegation
     els.exerciseList?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
@@ -2600,6 +2912,7 @@
     renderHeader();
     renderTimer();
     loadSessionForContext(currentDate, currentSplit);
+    setLogMode(logMode);
     renderWeekView();
     renderHistoryView();
     renderTargetsEditor();
