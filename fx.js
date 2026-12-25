@@ -1,0 +1,1602 @@
+(() => {
+  'use strict';
+
+  /* ==========================================================================
+     FORJA MESETA v5 — fx.js (Aislado, cero mutaciones de datos)
+     - Solo escribe sessionStorage['forja_intro_seen_v5'] en try/catch.
+     - Prohibido escribir en localStorage, llamar a Supabase, usar eval o innerHTML.
+     ========================================================================== */
+
+  const INTRO_STORAGE_KEY = 'forja_intro_seen_v5';
+  const DATA_STORAGE_KEY = 'libreta_meseta_v1';
+
+  const INTRO_EXIT_MS = 950;
+  const INTRO_HIDE_MS = 1300;
+  const INTRO_SKIP_FADE_MS = 150;
+  const INTRO_WATCHDOG_MS = 1650;
+  const INTRO_AUTH_DELAY_MS = 100;
+
+  const POP_MAX_NODES = 18;
+  const POP_DURATION_MS = 620;
+  const SPLIT_FLASH_MS = 260;
+  const OPTIMAL_PULSE_MS = 900;
+  const RANK_ACTION_WINDOW_MS = 1500;
+  const RANK_UP_CLASS_MS = 1650;
+
+  const CURSOR_LERP = 0.12;
+  const PARTICLE_COUNT = 30;
+  const DUST_COUNT = 20; // ~65% polvo de magnesio, ~35% brasas
+  const MOUSE_REPEL_RADIUS = 140;
+  const MAX_DPR = 1.5;
+
+  const MAX_TILT_DEG = 2.5;
+  const TILT_SELECTOR = '.hero-banner, #rank-card, .legend-card, .chart-card, .iron-tools-card';
+  const RANK_MAP = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+
+  // ---------------------------------------------------------------------------
+  // 1. Safe environment & storage helpers
+  // ---------------------------------------------------------------------------
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function createMediaQuery(query) {
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia(query);
+    }
+    return {
+      matches: false,
+      addEventListener: null,
+      addListener: null,
+    };
+  }
+
+  function listenMediaQuery(mq, handler) {
+    if (!mq) return;
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handler);
+    } else if (typeof mq.addListener === 'function') {
+      mq.addListener(handler);
+    }
+  }
+
+  function readIntroSeen() {
+    try {
+      return window.sessionStorage.getItem(INTRO_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      window.sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    } catch {
+      // sessionStorage unavailable (private/restricted context)
+    }
+  }
+
+  function readStoredSoundAllowed() {
+    try {
+      const raw = window.localStorage.getItem(DATA_STORAGE_KEY);
+      if (!raw) return true;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.soundEnabled === false) {
+        return false;
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  function isSoundAllowed() {
+    const toggle = document.getElementById('sound-toggle');
+    if (toggle && !toggle.checked) return false;
+
+    const headerBtn = document.getElementById('header-sound-btn');
+    if (
+      headerBtn &&
+      (headerBtn.classList.contains('is-muted') ||
+        headerBtn.getAttribute('aria-pressed') === 'false')
+    ) {
+      return false;
+    }
+
+    return readStoredSoundAllowed();
+  }
+
+  function isBlockedByAuthOrDialog() {
+    if (document.body && document.body.classList.contains('auth-locked')) return true;
+    return Boolean(document.querySelector('dialog[open]'));
+  }
+
+  function parseColorToRGB(raw, fallback) {
+    if (!raw || typeof raw !== 'string') return fallback;
+    const str = raw.trim();
+
+    if (str.startsWith('#')) {
+      const hex = str.slice(1);
+      if (hex.length === 3) {
+        const r = parseInt(hex[0] + hex[0], 16);
+        const g = parseInt(hex[1] + hex[1], 16);
+        const b = parseInt(hex[2] + hex[2], 16);
+        if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+          return [r, g, b];
+        }
+      } else if (hex.length >= 6) {
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+          return [r, g, b];
+        }
+      }
+      return fallback;
+    }
+
+    const match = str.match(/rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/i);
+    if (match) {
+      return [
+        clamp(Math.round(parseFloat(match[1])), 0, 255),
+        clamp(Math.round(parseFloat(match[2])), 0, 255),
+        clamp(Math.round(parseFloat(match[3])), 0, 255),
+      ];
+    }
+
+    return fallback;
+  }
+
+  function isLightPalette() {
+    const root = document.documentElement;
+    return (
+      root.getAttribute('data-palette') === 'tiza' ||
+      root.getAttribute('data-theme') === 'light'
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Reactive environment guards
+  // ---------------------------------------------------------------------------
+  const finePointerMQ = createMediaQuery('(hover: hover) and (pointer: fine)');
+  const reducedMotionMQ = createMediaQuery('(prefers-reduced-motion: reduce)');
+  const desktopLayoutMQ = createMediaQuery('(min-width: 720px)');
+
+  function isDesktopFXAllowed() {
+    return Boolean(finePointerMQ.matches && !reducedMotionMQ.matches);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Web Audio Forge Engine (exclusivo, cero dobles con app.js)
+  // ---------------------------------------------------------------------------
+  let audioCtx = null;
+  let noiseBuffer = null;
+  let softClipCurve = null;
+  const channelCooldowns = new Map();
+
+  function canPlayChannel(channel, cooldownMs) {
+    const now = performance.now();
+    const last = channelCooldowns.get(channel) || 0;
+    if (now - last < cooldownMs) return false;
+    channelCooldowns.set(channel, now);
+    return true;
+  }
+
+  function ensureAudioContext() {
+    try {
+      if (!audioCtx) {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return null;
+        audioCtx = new Ctor();
+      }
+      if (audioCtx.state === 'suspended') {
+        const p = audioCtx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      return audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  function getNoiseBuffer(ctx) {
+    if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
+      return noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 1.0);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    noiseBuffer = buffer;
+    return buffer;
+  }
+
+  function getSoftClipCurve() {
+    if (softClipCurve) return softClipCurve;
+    const samples = 256;
+    const curve = new Float32Array(samples);
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / (samples - 1) - 1;
+      curve[i] = Math.tanh(x * 1.85);
+    }
+    softClipCurve = curve;
+    return curve;
+  }
+
+  function playWhooshTab() {
+    if (!isSoundAllowed() || !canPlayChannel('tab', 110)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(1.8, t);
+      filter.frequency.setValueAtTime(320, t);
+      filter.frequency.exponentialRampToValueAtTime(980, t + 0.065);
+      filter.frequency.exponentialRampToValueAtTime(260, t + 0.16);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.045, t + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.165);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 0.18);
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playDetentHeavy() {
+    if (!isSoundAllowed() || !canPlayChannel('detentHeavy', 90)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(135, t);
+      osc.frequency.exponentialRampToValueAtTime(82, t + 0.075);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.085, t + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playDetentFine() {
+    if (!isSoundAllowed() || !canPlayChannel('detentFine', 70)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(920, t);
+      osc.frequency.exponentialRampToValueAtTime(620, t + 0.032);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.055, t + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.036);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.042);
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playPlateClink() {
+    if (!isSoundAllowed() || !canPlayChannel('plateClink', 220)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.setValueAtTime(800, t);
+      highpass.connect(ctx.destination);
+
+      const partials = [
+        { freq: 1480, amp: 0.046, decay: 0.17 },
+        { freq: 2210, amp: 0.032, decay: 0.135 },
+        { freq: 3190, amp: 0.02, decay: 0.1 },
+      ];
+
+      for (const p of partials) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(p.freq, t);
+        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.985, t + p.decay);
+
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(p.amp, t + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + p.decay);
+
+        osc.connect(gain);
+        gain.connect(highpass);
+        osc.start(t);
+        osc.stop(t + p.decay + 0.015);
+      }
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playOptimalChime() {
+    if (!isSoundAllowed() || !canPlayChannel('optimalChime', 600)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const notes = [
+        { freq: 523.25, offset: 0, dur: 0.24, amp: 0.06 },
+        { freq: 659.25, offset: 0.085, dur: 0.26, amp: 0.06 },
+        { freq: 783.99, offset: 0.17, dur: 0.25, amp: 0.068 },
+      ];
+
+      for (const n of notes) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.freq, t + n.offset);
+
+        gain.gain.setValueAtTime(0.0001, t + n.offset);
+        gain.gain.linearRampToValueAtTime(n.amp, t + n.offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + n.offset + n.dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t + n.offset);
+        osc.stop(t + n.offset + n.dur + 0.02);
+      }
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playLegendSwoosh() {
+    if (!isSoundAllowed() || !canPlayChannel('legendSwoosh', 140)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(1.4, t);
+      filter.frequency.setValueAtTime(500, t);
+      filter.frequency.exponentialRampToValueAtTime(1600, t + 0.08);
+      filter.frequency.exponentialRampToValueAtTime(400, t + 0.21);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.044, t + 0.055);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.215);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 0.23);
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playRestGong() {
+    if (!isSoundAllowed() || !canPlayChannel('restGong', 250)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(900, t);
+      lowpass.connect(ctx.destination);
+
+      const tones = [
+        { freq: 196.0, amp: 0.068, dur: 1.15 },
+        { freq: 293.66, amp: 0.04, dur: 0.98 },
+        { freq: 587.33, amp: 0.02, dur: 0.78 },
+      ];
+
+      for (const item of tones) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(item.freq, t);
+
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(item.amp, t + 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + item.dur);
+
+        osc.connect(gain);
+        gain.connect(lowpass);
+        osc.start(t);
+        osc.stop(t + item.dur + 0.03);
+      }
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playForgePowerChord() {
+    if (!isSoundAllowed() || !canPlayChannel('rankUp', 1200)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = getSoftClipCurve();
+      shaper.oversample = '2x';
+
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(1400, t);
+      lowpass.Q.setValueAtTime(0.8, t);
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, t);
+      master.gain.linearRampToValueAtTime(0.09, t + 0.035);
+      master.gain.exponentialRampToValueAtTime(0.042, t + 0.45);
+      master.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
+
+      shaper.connect(lowpass);
+      lowpass.connect(master);
+      master.connect(ctx.destination);
+
+      // D2 + A2 + D3 + A3 + D4
+      const freqs = [
+        { freq: 73.42, type: 'sawtooth', amp: 0.24 },
+        { freq: 110.0, type: 'sawtooth', amp: 0.19 },
+        { freq: 146.83, type: 'sawtooth', amp: 0.2 },
+        { freq: 220.0, type: 'triangle', amp: 0.16 },
+        { freq: 293.66, type: 'triangle', amp: 0.12 },
+      ];
+
+      for (const f of freqs) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = f.type;
+        osc.frequency.setValueAtTime(f.freq, t);
+        g.gain.setValueAtTime(f.amp, t);
+        osc.connect(g);
+        g.connect(shaper);
+        osc.start(t);
+        osc.stop(t + 1.5);
+      }
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Animación inicial cinematográfica (#forge-intro)
+  // ---------------------------------------------------------------------------
+  let introEl = null;
+  let introPlaying = false;
+  let introFinished = false;
+  let introExitTimer = 0;
+  let introHideTimer = 0;
+  let introWatchdogTimer = 0;
+  let introAuthDelayTimer = 0;
+  let authBodyObserver = null;
+  let authDialogRef = null;
+  let introSkipBound = false;
+
+  function clearIntroTimers() {
+    if (introExitTimer) {
+      clearTimeout(introExitTimer);
+      introExitTimer = 0;
+    }
+    if (introHideTimer) {
+      clearTimeout(introHideTimer);
+      introHideTimer = 0;
+    }
+    if (introWatchdogTimer) {
+      clearTimeout(introWatchdogTimer);
+      introWatchdogTimer = 0;
+    }
+    if (introAuthDelayTimer) {
+      clearTimeout(introAuthDelayTimer);
+      introAuthDelayTimer = 0;
+    }
+  }
+
+  function disconnectIntroWaiters() {
+    if (authBodyObserver) {
+      authBodyObserver.disconnect();
+      authBodyObserver = null;
+    }
+    if (authDialogRef) {
+      authDialogRef.removeEventListener('close', onAuthDialogCloseForIntro);
+      authDialogRef = null;
+    }
+  }
+
+  function unbindIntroSkipListeners() {
+    if (!introSkipBound) return;
+    introSkipBound = false;
+    if (introEl) {
+      introEl.removeEventListener('click', onIntroClickSkip);
+    }
+    document.removeEventListener('keydown', onIntroKeySkip);
+  }
+
+  function finishIntro() {
+    clearIntroTimers();
+    unbindIntroSkipListeners();
+    disconnectIntroWaiters();
+    introPlaying = false;
+    introFinished = true;
+    if (!introEl) return;
+    introEl.classList.remove('is-playing', 'is-exiting');
+    introEl.style.pointerEvents = '';
+    introEl.setAttribute('hidden', '');
+  }
+
+  function startIntroExit(instant) {
+    if (!introEl || introFinished) return;
+    if (!instant && introEl.classList.contains('is-exiting')) return;
+
+    unbindIntroSkipListeners();
+    introEl.classList.add('is-exiting');
+    introEl.style.pointerEvents = 'none';
+
+    if (instant) {
+      if (introExitTimer) {
+        clearTimeout(introExitTimer);
+        introExitTimer = 0;
+      }
+      if (introHideTimer) {
+        clearTimeout(introHideTimer);
+        introHideTimer = 0;
+      }
+      introHideTimer = window.setTimeout(finishIntro, INTRO_SKIP_FADE_MS);
+    }
+  }
+
+  function onIntroClickSkip() {
+    if (!introEl || introEl.hidden || introEl.classList.contains('is-exiting')) return;
+    startIntroExit(true);
+  }
+
+  function onIntroKeySkip(e) {
+    if (!introEl || introEl.hidden || introEl.classList.contains('is-exiting')) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    const active = document.activeElement;
+    if (active) {
+      const tag = active.tagName ? active.tagName.toLowerCase() : '';
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        tag === 'button' ||
+        active.isContentEditable
+      ) {
+        return;
+      }
+    }
+
+    const isSkipKey =
+      e.key === 'Escape' ||
+      e.key === 'Enter' ||
+      e.key === ' ' ||
+      e.code === 'Space';
+    if (!isSkipKey) return;
+
+    if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
+      e.preventDefault();
+    }
+    startIntroExit(true);
+  }
+
+  function playIntro() {
+    if (!introEl || introFinished || introPlaying) return;
+    if (reducedMotionMQ.matches || readIntroSeen()) {
+      finishIntro();
+      return;
+    }
+    if (isBlockedByAuthOrDialog()) return;
+
+    disconnectIntroWaiters();
+    markIntroSeen();
+
+    introPlaying = true;
+    introEl.classList.remove('is-exiting');
+    introEl.style.pointerEvents = '';
+    introEl.removeAttribute('hidden');
+    void introEl.offsetWidth;
+    introEl.classList.add('is-playing');
+
+    introSkipBound = true;
+    introEl.addEventListener('click', onIntroClickSkip);
+    document.addEventListener('keydown', onIntroKeySkip);
+
+    introExitTimer = window.setTimeout(() => startIntroExit(false), INTRO_EXIT_MS);
+    introHideTimer = window.setTimeout(finishIntro, INTRO_HIDE_MS);
+    introWatchdogTimer = window.setTimeout(finishIntro, INTRO_WATCHDOG_MS);
+  }
+
+  function scheduleDeferredIntroCheck() {
+    if (introFinished || introPlaying) return;
+    if (reducedMotionMQ.matches || readIntroSeen()) {
+      finishIntro();
+      return;
+    }
+    if (introAuthDelayTimer) {
+      clearTimeout(introAuthDelayTimer);
+      introAuthDelayTimer = 0;
+    }
+    introAuthDelayTimer = window.setTimeout(() => {
+      introAuthDelayTimer = 0;
+      if (introFinished || introPlaying) return;
+      if (reducedMotionMQ.matches || readIntroSeen()) {
+        finishIntro();
+        return;
+      }
+      if (!isBlockedByAuthOrDialog()) {
+        playIntro();
+      } else if (!document.body.classList.contains('auth-locked')) {
+        // Unlocked, but another dialog (e.g. onboarding) is open: do not burn sessionStorage or cover it
+        disconnectIntroWaiters();
+      }
+    }, INTRO_AUTH_DELAY_MS);
+  }
+
+  function onAuthDialogCloseForIntro() {
+    authDialogRef = null;
+    scheduleDeferredIntroCheck();
+  }
+
+  function initIntro() {
+    introEl = document.getElementById('forge-intro');
+    if (!introEl) return;
+
+    if (reducedMotionMQ.matches || readIntroSeen()) {
+      finishIntro();
+      return;
+    }
+
+    if (!isBlockedByAuthOrDialog()) {
+      playIntro();
+      return;
+    }
+
+    introEl.setAttribute('hidden', '');
+
+    const authDialog = document.getElementById('auth-dialog');
+    if (authDialog) {
+      authDialogRef = authDialog;
+      authDialog.addEventListener('close', onAuthDialogCloseForIntro, { once: true });
+    }
+
+    if (typeof MutationObserver === 'function' && document.body) {
+      authBodyObserver = new MutationObserver(() => {
+        if (introFinished || introPlaying) {
+          disconnectIntroWaiters();
+          return;
+        }
+        if (!document.body.classList.contains('auth-locked')) {
+          scheduleDeferredIntroCheck();
+        }
+      });
+      authBodyObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Desktop FX: Halo de cursor (#cursor-glow) + Canvas ambiental
+  // ---------------------------------------------------------------------------
+  let cursorGlowEl = null;
+  let ambientCanvas = null;
+  let ambientCtx = null;
+  let desktopFXActive = false;
+  let rafId = 0;
+  let lastFrameTime = 0;
+  let viewportW = 0;
+  let viewportH = 0;
+
+  let pointerInside = false;
+  let targetX = 0;
+  let targetY = 0;
+  let curX = 0;
+  let curY = 0;
+
+  let paletteObserver = null;
+  let bodyPauseObserver = null;
+  let paletteColors = {
+    light: false,
+    accent: [230, 59, 46],
+    gold: [224, 168, 56],
+    dust: [242, 239, 233],
+  };
+
+  let particles = [];
+
+  function refreshPaletteColors() {
+    const light = isLightPalette();
+    const cs = window.getComputedStyle(document.documentElement);
+    const accent = parseColorToRGB(
+      cs.getPropertyValue('--accent'),
+      light ? [169, 40, 25] : [230, 59, 46]
+    );
+    const gold = parseColorToRGB(
+      cs.getPropertyValue('--gold'),
+      light ? [126, 85, 9] : [224, 168, 56]
+    );
+    const dust = light ? [44, 40, 35] : [242, 239, 233];
+    paletteColors = { light, accent, gold, dust };
+  }
+
+  function createParticle(index, randomY) {
+    const isDust = index < DUST_COUNT;
+    const width = viewportW || window.innerWidth || 1280;
+    const height = viewportH || window.innerHeight || 720;
+    return {
+      isDust,
+      useGold: Math.random() < 0.45,
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : height + Math.random() * 40,
+      vx: (Math.random() - 0.5) * (isDust ? 9 : 14),
+      vy: isDust ? -(6 + Math.random() * 10) : -(12 + Math.random() * 18),
+      ox: 0,
+      oy: 0,
+      radius: isDust ? 0.7 + Math.random() * 1.1 : 1.0 + Math.random() * 1.4,
+      baseAlpha: isDust
+        ? 0.08 + Math.random() * 0.14
+        : 0.14 + Math.random() * 0.22,
+      phase: Math.random() * Math.PI * 2,
+      pulseSpeed: isDust ? 0.6 + Math.random() * 0.7 : 1.2 + Math.random() * 1.5,
+      swayAmp: isDust ? 4 + Math.random() * 8 : 8 + Math.random() * 14,
+      swaySpeed: 0.35 + Math.random() * 0.55,
+    };
+  }
+
+  function ensureParticles() {
+    if (particles.length === PARTICLE_COUNT) return;
+    particles = [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      particles.push(createParticle(i, true));
+    }
+  }
+
+  function resizeAmbientCanvas() {
+    if (!ambientCanvas || !ambientCtx || !desktopFXActive) return;
+    viewportW = window.innerWidth || 1280;
+    viewportH = window.innerHeight || 720;
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    ambientCanvas.width = Math.max(1, Math.floor(viewportW * dpr));
+    ambientCanvas.height = Math.max(1, Math.floor(viewportH * dpr));
+    ambientCanvas.style.width = `${viewportW}px`;
+    ambientCanvas.style.height = `${viewportH}px`;
+    ambientCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function shouldRunAmbientLoop() {
+    if (!desktopFXActive) return false;
+    if (document.hidden) return false;
+    if (document.body && document.body.classList.contains('auth-locked')) return false;
+    return true;
+  }
+
+  function stopAmbientLoop() {
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    lastFrameTime = 0;
+  }
+
+  function renderAmbientFrame(now) {
+    rafId = 0;
+    if (!shouldRunAmbientLoop()) {
+      lastFrameTime = 0;
+      return;
+    }
+
+    if (!lastFrameTime) lastFrameTime = now;
+    const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+    lastFrameTime = now;
+
+    // Cursor glow lerp (actualiza directamente en #cursor-glow, nunca en :root)
+    if (cursorGlowEl && pointerInside) {
+      const k = 1 - Math.pow(1 - CURSOR_LERP, dt * 60);
+      curX += (targetX - curX) * k;
+      curY += (targetY - curY) * k;
+      cursorGlowEl.style.setProperty('--mx', `${curX.toFixed(1)}px`);
+      cursorGlowEl.style.setProperty('--my', `${curY.toFixed(1)}px`);
+    }
+
+    // Ambient canvas particles
+    if (ambientCtx && viewportW > 0 && viewportH > 0) {
+      ambientCtx.clearRect(0, 0, viewportW, viewportH);
+      const tSec = now * 0.001;
+      const light = paletteColors.light;
+      const dustRGB = paletteColors.dust;
+      const accentRGB = paletteColors.accent;
+      const goldRGB = paletteColors.gold;
+      const rSq = MOUSE_REPEL_RADIUS * MOUSE_REPEL_RADIUS;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += (p.vx + Math.sin(tSec * p.swaySpeed + p.phase) * p.swayAmp * 0.35) * dt;
+        p.y += p.vy * dt;
+
+        if (p.y < -20 || p.x < -30 || p.x > viewportW + 30) {
+          particles[i] = createParticle(i, false);
+          continue;
+        }
+
+        let boost = 0;
+        let repelX = 0;
+        let repelY = 0;
+
+        if (pointerInside) {
+          const dx = p.x - curX;
+          const dy = p.y - curY;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > 0.01 && dSq < rSq) {
+            const dist = Math.sqrt(dSq);
+            const force = 1 - dist / MOUSE_REPEL_RADIUS;
+            const push = force * (p.isDust ? 18 : 26);
+            repelX = (dx / dist) * push;
+            repelY = (dy / dist) * push;
+            boost = force * (light ? 0.06 : 0.25);
+          }
+        }
+
+        const offsetLerp = 1 - Math.pow(1 - 0.14, dt * 60);
+        p.ox += (repelX - p.ox) * offsetLerp;
+        p.oy += (repelY - p.oy) * offsetLerp;
+
+        const drawX = p.x + p.ox;
+        const drawY = p.y + p.oy;
+        const pulse = 0.78 + 0.22 * Math.sin(tSec * p.pulseSpeed + p.phase);
+
+        let alpha = p.baseAlpha * pulse + boost;
+        let rgb = dustRGB;
+        if (light) {
+          alpha = Math.min(0.12, alpha * 0.46);
+          rgb = p.isDust ? dustRGB : accentRGB;
+        } else {
+          alpha = Math.min(0.68, alpha);
+          rgb = p.isDust ? dustRGB : p.useGold ? goldRGB : accentRGB;
+        }
+
+        ambientCtx.beginPath();
+        ambientCtx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
+        ambientCtx.arc(drawX, drawY, p.radius, 0, Math.PI * 2);
+        ambientCtx.fill();
+
+        if (!light && !p.isDust && p.radius > 1.35) {
+          const glowAlpha = (alpha * 0.24).toFixed(3);
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${glowAlpha})`;
+          ambientCtx.arc(drawX, drawY, p.radius * 2.5, 0, Math.PI * 2);
+          ambientCtx.fill();
+        }
+      }
+    }
+
+    rafId = window.requestAnimationFrame(renderAmbientFrame);
+  }
+
+  function startAmbientLoopIfAllowed() {
+    if (!shouldRunAmbientLoop() || rafId) return;
+    lastFrameTime = 0;
+    rafId = window.requestAnimationFrame(renderAmbientFrame);
+  }
+
+  function onDesktopPointerMove(e) {
+    if (!desktopFXActive || e.pointerType === 'touch') return;
+    targetX = e.clientX;
+    targetY = e.clientY;
+    if (!pointerInside) {
+      curX = targetX;
+      curY = targetY;
+      pointerInside = true;
+      if (cursorGlowEl) {
+        cursorGlowEl.style.setProperty('--mx', `${curX.toFixed(1)}px`);
+        cursorGlowEl.style.setProperty('--my', `${curY.toFixed(1)}px`);
+        cursorGlowEl.classList.add('is-active');
+      }
+    }
+    startAmbientLoopIfAllowed();
+  }
+
+  function onDesktopPointerLeave() {
+    pointerInside = false;
+    if (cursorGlowEl) {
+      cursorGlowEl.classList.remove('is-active');
+    }
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) {
+      stopAmbientLoop();
+      onDesktopPointerLeave();
+    } else {
+      startAmbientLoopIfAllowed();
+    }
+  }
+
+  function activateDesktopFX() {
+    if (desktopFXActive) {
+      startAmbientLoopIfAllowed();
+      return;
+    }
+    cursorGlowEl = document.getElementById('cursor-glow');
+    ambientCanvas = document.getElementById('ambient-canvas');
+    ambientCtx = ambientCanvas ? ambientCanvas.getContext('2d') : null;
+    if (!cursorGlowEl && !ambientCanvas) return;
+
+    desktopFXActive = true;
+    refreshPaletteColors();
+    ensureParticles();
+    resizeAmbientCanvas();
+
+    document.addEventListener('pointermove', onDesktopPointerMove, { passive: true });
+    document.documentElement.addEventListener('mouseleave', onDesktopPointerLeave);
+    window.addEventListener('blur', onDesktopPointerLeave);
+    window.addEventListener('resize', resizeAmbientCanvas, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (typeof MutationObserver === 'function') {
+      paletteObserver = new MutationObserver(refreshPaletteColors);
+      paletteObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-palette', 'data-theme'],
+      });
+
+      if (document.body) {
+        bodyPauseObserver = new MutationObserver(() => {
+          if (shouldRunAmbientLoop()) {
+            startAmbientLoopIfAllowed();
+          } else {
+            stopAmbientLoop();
+          }
+        });
+        bodyPauseObserver.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['class'],
+        });
+      }
+    }
+
+    startAmbientLoopIfAllowed();
+  }
+
+  function destroyDesktopFX() {
+    stopAmbientLoop();
+    desktopFXActive = false;
+    pointerInside = false;
+
+    document.removeEventListener('pointermove', onDesktopPointerMove);
+    document.documentElement.removeEventListener('mouseleave', onDesktopPointerLeave);
+    window.removeEventListener('blur', onDesktopPointerLeave);
+    window.removeEventListener('resize', resizeAmbientCanvas);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+
+    if (paletteObserver) {
+      paletteObserver.disconnect();
+      paletteObserver = null;
+    }
+    if (bodyPauseObserver) {
+      bodyPauseObserver.disconnect();
+      bodyPauseObserver = null;
+    }
+
+    if (cursorGlowEl) {
+      cursorGlowEl.classList.remove('is-active');
+      cursorGlowEl.style.removeProperty('--mx');
+      cursorGlowEl.style.removeProperty('--my');
+    }
+    if (ambientCanvas) {
+      ambientCanvas.width = 0;
+      ambientCanvas.height = 0;
+      ambientCanvas.style.removeProperty('width');
+      ambientCanvas.style.removeProperty('height');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. Specular Glint + Tilt 3D sutil (±2.5° máx)
+  // ---------------------------------------------------------------------------
+  let tiltBoundEls = [];
+  let tiltActive = false;
+
+  function resetTiltElement(el) {
+    if (!el) return;
+    el.classList.remove('is-fx-glint');
+    el.style.removeProperty('--rx');
+    el.style.removeProperty('--ry');
+    el.style.removeProperty('--gx');
+    el.style.removeProperty('--gy');
+  }
+
+  function onTiltPointerMove(e) {
+    if (!isDesktopFXAllowed() || e.pointerType === 'touch') return;
+    const el = e.currentTarget;
+    if (!el) return;
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+
+    el.style.setProperty('--gx', `${(nx * 100).toFixed(2)}%`);
+    el.style.setProperty('--gy', `${(ny * 100).toFixed(2)}%`);
+
+    if (el.matches(':focus-within')) {
+      el.style.setProperty('--rx', '0deg');
+      el.style.setProperty('--ry', '0deg');
+    } else {
+      const ry = (nx - 0.5) * (MAX_TILT_DEG * 2);
+      const rx = (0.5 - ny) * (MAX_TILT_DEG * 2);
+      el.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+      el.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+    }
+
+    el.classList.add('is-fx-glint');
+  }
+
+  function onTiltFocusIn(e) {
+    const el = e.currentTarget;
+    if (!el || !el.classList.contains('is-fx-glint')) return;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+  }
+
+  function onTiltPointerLeave(e) {
+    resetTiltElement(e.currentTarget);
+  }
+
+  function activateTiltFX() {
+    if (tiltActive) return;
+    tiltBoundEls = Array.from(document.querySelectorAll(TILT_SELECTOR));
+    if (tiltBoundEls.length === 0) return;
+    tiltActive = true;
+    for (const el of tiltBoundEls) {
+      el.addEventListener('pointermove', onTiltPointerMove, { passive: true });
+      el.addEventListener('pointerleave', onTiltPointerLeave);
+      el.addEventListener('focusin', onTiltFocusIn);
+    }
+  }
+
+  function destroyTiltFX() {
+    if (!tiltActive) return;
+    tiltActive = false;
+    for (const el of tiltBoundEls) {
+      el.removeEventListener('pointermove', onTiltPointerMove);
+      el.removeEventListener('pointerleave', onTiltPointerLeave);
+      el.removeEventListener('focusin', onTiltFocusIn);
+      resetTiltElement(el);
+    }
+    tiltBoundEls = [];
+  }
+
+  function syncDesktopCapabilities() {
+    if (isDesktopFXAllowed()) {
+      activateDesktopFX();
+      activateTiltFX();
+    } else {
+      destroyDesktopFX();
+      destroyTiltFX();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. Indicador deslizante #tab-active-indicator en .tab-nav
+  // ---------------------------------------------------------------------------
+  let tabNavEl = null;
+  let tabIndicatorEl = null;
+  let tabObserver = null;
+  let tabRafId = 0;
+
+  function updateTabIndicatorNow() {
+    tabRafId = 0;
+    if (!tabNavEl || !tabIndicatorEl) return;
+
+    const activeBtn = tabNavEl.querySelector('.tab-btn.is-active');
+    if (!activeBtn) return;
+
+    const navRect = tabNavEl.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    if (navRect.width <= 0 || btnRect.width <= 0) return;
+
+    const x = btnRect.left - navRect.left - tabNavEl.clientLeft;
+    const isDesktop = desktopLayoutMQ.matches;
+
+    tabIndicatorEl.style.width = `${btnRect.width.toFixed(1)}px`;
+    tabIndicatorEl.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+
+    const computedH = parseFloat(window.getComputedStyle(tabIndicatorEl).height) || 0;
+    if (computedH < 1) {
+      tabIndicatorEl.style.height = isDesktop ? '3px' : '2.5px';
+    }
+  }
+
+  function scheduleTabIndicatorUpdate() {
+    if (tabRafId) return;
+    tabRafId = window.requestAnimationFrame(updateTabIndicatorNow);
+  }
+
+  function initTabIndicator() {
+    tabNavEl = document.querySelector('.tab-nav');
+    tabIndicatorEl = document.getElementById('tab-active-indicator');
+    if (!tabNavEl || !tabIndicatorEl) return;
+
+    tabNavEl.classList.add('has-fx-indicator');
+    scheduleTabIndicatorUpdate();
+
+    window.addEventListener('resize', scheduleTabIndicatorUpdate, { passive: true });
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(scheduleTabIndicatorUpdate).catch(() => {});
+    }
+
+    if (typeof MutationObserver === 'function') {
+      tabObserver = new MutationObserver(scheduleTabIndicatorUpdate);
+      const tabBtns = tabNavEl.querySelectorAll('.tab-btn');
+      for (const btn of tabBtns) {
+        tabObserver.observe(btn, { attributes: true, attributeFilter: ['class'] });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. Micro-pops (+1 / −1), .is-split-flash, .is-optimal-pulse, .is-rank-up
+  // ---------------------------------------------------------------------------
+  let popLayerEl = null;
+  let lastInteractionCard = null;
+  let lastRankActionAt = 0;
+  let currentKnownRank = 0;
+  let splitFlashTimer = 0;
+  let optimalPulseTimer = 0;
+  let rankUpTimer = 0;
+  let rankChordTimer = 0;
+  let lastOptimalEventAt = 0;
+
+  const captureMeta = new WeakMap();
+
+  function spawnMicroPop(rect, isInc) {
+    if (reducedMotionMQ.matches || !popLayerEl || !rect) return;
+    if (rect.width <= 0 && rect.height <= 0) return;
+
+    while (popLayerEl.children.length >= POP_MAX_NODES) {
+      if (popLayerEl.firstElementChild) {
+        popLayerEl.removeChild(popLayerEl.firstElementChild);
+      } else {
+        break;
+      }
+    }
+
+    const item = document.createElement('span');
+    item.className = `fx-pop-item ${isInc ? 'is-inc' : 'is-dec'}`;
+    item.textContent = isInc ? '+1' : '−1';
+    item.style.left = `${(rect.left + rect.width / 2).toFixed(1)}px`;
+    item.style.top = `${(rect.top + Math.min(8, rect.height * 0.25)).toFixed(1)}px`;
+
+    const cleanup = () => {
+      if (item.parentNode === popLayerEl) {
+        popLayerEl.removeChild(item);
+      }
+    };
+    item.addEventListener('animationend', cleanup, { once: true });
+    window.setTimeout(cleanup, POP_DURATION_MS + 90);
+    popLayerEl.appendChild(item);
+  }
+
+  function triggerSplitFlash() {
+    if (reducedMotionMQ.matches) return;
+    const viewHoy = document.getElementById('view-hoy');
+    if (!viewHoy) return;
+    if (splitFlashTimer) clearTimeout(splitFlashTimer);
+    viewHoy.classList.remove('is-split-flash');
+    void viewHoy.offsetWidth;
+    viewHoy.classList.add('is-split-flash');
+    splitFlashTimer = window.setTimeout(() => {
+      splitFlashTimer = 0;
+      viewHoy.classList.remove('is-split-flash');
+    }, SPLIT_FLASH_MS + 40);
+  }
+
+  function triggerOptimalPulse() {
+    const targets = [];
+    const badge = document.getElementById('header-week-badge');
+    if (badge) targets.push(badge);
+    if (lastInteractionCard && lastInteractionCard.isConnected) {
+      targets.push(lastInteractionCard);
+    }
+    if (targets.length === 0) return;
+
+    if (optimalPulseTimer) clearTimeout(optimalPulseTimer);
+    for (const el of targets) {
+      el.classList.remove('is-optimal-pulse');
+      void el.offsetWidth;
+      el.classList.add('is-optimal-pulse');
+    }
+
+    optimalPulseTimer = window.setTimeout(() => {
+      optimalPulseTimer = 0;
+      for (const el of targets) {
+        el.classList.remove('is-optimal-pulse');
+      }
+    }, OPTIMAL_PULSE_MS + 50);
+  }
+
+  function triggerRankUpVisual() {
+    const badge = document.getElementById('rank-badge');
+    const fill = document.getElementById('rank-progress-fill');
+    const targets = [badge, fill].filter(Boolean);
+    if (targets.length === 0) return;
+
+    if (rankUpTimer) clearTimeout(rankUpTimer);
+    for (const el of targets) {
+      el.classList.remove('is-rank-up');
+      void el.offsetWidth;
+      el.classList.add('is-rank-up');
+    }
+    rankUpTimer = window.setTimeout(() => {
+      rankUpTimer = 0;
+      for (const el of targets) {
+        el.classList.remove('is-rank-up');
+      }
+    }, RANK_UP_CLASS_MS);
+  }
+
+  function readRankNumber() {
+    const badge = document.getElementById('rank-badge');
+    if (!badge) return 0;
+    const text = (badge.textContent || '').trim().toUpperCase();
+    return RANK_MAP[text] || 0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. Event delegation & read-only observers
+  // ---------------------------------------------------------------------------
+  function onDocumentClickCapture(e) {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+
+    // Captura estado previo en controles que app.js actualiza o re-renderiza
+    const tabBtn = target.closest('[data-tab]');
+    if (tabBtn) {
+      captureMeta.set(tabBtn, { wasActive: tabBtn.classList.contains('is-active') });
+      return;
+    }
+
+    const splitBtn = target.closest('[data-split]');
+    if (splitBtn) {
+      captureMeta.set(splitBtn, { wasActive: splitBtn.classList.contains('is-active') });
+      return;
+    }
+
+    const timerToggle = target.closest('#timer-toggle');
+    if (timerToggle) {
+      const display = document.getElementById('timer-display');
+      const wasRunning = Boolean(
+        (display && display.classList.contains('is-running')) ||
+          (timerToggle.textContent || '').trim().toLowerCase() === 'pausar'
+      );
+      captureMeta.set(timerToggle, { wasRunning });
+      return;
+    }
+
+    const restBtn = target.closest('#btn-toggle-rest-day');
+    if (restBtn) {
+      captureMeta.set(restBtn, { wasRest: restBtn.classList.contains('is-rest') });
+      return;
+    }
+
+    const actionBtn = target.closest('[data-action="inc-sets"], [data-action="dec-sets"]');
+    if (actionBtn) {
+      const card = actionBtn.closest('.exercise-card, [data-ex-id]');
+      const setsValEl = card ? card.querySelector('[data-role="sets-value"]') : null;
+      const prevSets = setsValEl ? parseInt(setsValEl.textContent || '0', 10) : NaN;
+      captureMeta.set(actionBtn, {
+        wasDisabled: Boolean(actionBtn.disabled),
+        rect: actionBtn.getBoundingClientRect(),
+        prevSets,
+        card,
+      });
+      return;
+    }
+
+    const quickBtn = target.closest('[data-quick-action="inc"], [data-quick-action="dec"]');
+    if (quickBtn) {
+      const row = quickBtn.closest('.quick-muscle-row, [data-quick-muscle]');
+      captureMeta.set(quickBtn, {
+        wasDisabled: Boolean(quickBtn.disabled),
+        rect: quickBtn.getBoundingClientRect(),
+        card: row,
+      });
+    }
+  }
+
+  function onDocumentClickBubble(e) {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+
+    // Micro-pops y seguimiento de rango en steppers de ejercicios
+    const actionBtn = target.closest('[data-action="inc-sets"], [data-action="dec-sets"]');
+    if (actionBtn) {
+      const meta = captureMeta.get(actionBtn) || {
+        wasDisabled: Boolean(actionBtn.disabled),
+        rect: actionBtn.getBoundingClientRect(),
+        prevSets: NaN,
+        card: actionBtn.closest('.exercise-card, [data-ex-id]'),
+      };
+      if (meta.wasDisabled || actionBtn.disabled) return;
+
+      if (actionBtn.getAttribute('data-action') === 'inc-sets') {
+        lastInteractionCard = meta.card || null;
+        lastRankActionAt = Date.now();
+        if (isSoundAllowed()) ensureAudioContext();
+        spawnMicroPop(meta.rect, true);
+      } else {
+        // Evita falso −1 si el contador ya estaba en 0
+        if (!Number.isFinite(meta.prevSets) || meta.prevSets > 0) {
+          spawnMicroPop(meta.rect, false);
+        }
+      }
+      return;
+    }
+
+    // Micro-pops y seguimiento de rango en modo rápido
+    const quickBtn = target.closest('[data-quick-action="inc"], [data-quick-action="dec"]');
+    if (quickBtn) {
+      const meta = captureMeta.get(quickBtn) || {
+        wasDisabled: Boolean(quickBtn.disabled),
+        rect: quickBtn.getBoundingClientRect(),
+        card: quickBtn.closest('.quick-muscle-row, [data-quick-muscle]'),
+      };
+      if (meta.wasDisabled) return;
+
+      if (quickBtn.getAttribute('data-quick-action') === 'inc') {
+        lastInteractionCard = meta.card || null;
+        lastRankActionAt = Date.now();
+        if (isSoundAllowed()) ensureAudioContext();
+        spawnMicroPop(meta.rect, true);
+      } else {
+        spawnMicroPop(meta.rect, false);
+      }
+      return;
+    }
+
+    // Pestañas: whoosh + indicador deslizante
+    const tabBtn = target.closest('[data-tab]');
+    if (tabBtn) {
+      const meta = captureMeta.get(tabBtn);
+      if (!meta || !meta.wasActive) {
+        playWhooshTab();
+      }
+      scheduleTabIndicatorUpdate();
+      return;
+    }
+
+    // Split Día A/B/Extra: detent grave + flash
+    const splitBtn = target.closest('[data-split]');
+    if (splitBtn) {
+      const meta = captureMeta.get(splitBtn);
+      if (!meta || !meta.wasActive) {
+        playDetentHeavy();
+        triggerSplitFlash();
+      }
+      return;
+    }
+
+    // Temporizador: detent grave solo al iniciar
+    const timerToggle = target.closest('#timer-toggle');
+    if (timerToggle) {
+      const meta = captureMeta.get(timerToggle);
+      const display = document.getElementById('timer-display');
+      const isNowRunning = Boolean(
+        (display && display.classList.contains('is-running')) ||
+          (timerToggle.textContent || '').trim().toLowerCase() === 'pausar'
+      );
+      if ((!meta || !meta.wasRunning) && isNowRunning) {
+        playDetentHeavy();
+      }
+      return;
+    }
+
+    // Botones con detent grave
+    if (target.closest('#auth-open-btn, #btn-open-onboarding')) {
+      playDetentHeavy();
+      return;
+    }
+
+    // Botones con detent fino
+    if (
+      target.closest(
+        '[data-history-filter], #btn-prev-week, #btn-next-week, #btn-prev-month, #btn-next-month, [data-timer], #timer-reset, #theme-toggle, #btn-back-today'
+      )
+    ) {
+      playDetentFine();
+      return;
+    }
+
+    // Plate clink en alta/edición de ejercicio
+    if (target.closest('#btn-add-exercise')) {
+      playPlateClink();
+      return;
+    }
+    if (target.closest('#btn-save-exercise')) {
+      lastRankActionAt = Date.now();
+      playPlateClink();
+      return;
+    }
+
+    // Guardar sesión (sin sonido extra, solo arma ventana de rank-up y desbloquea AudioContext)
+    if (target.closest('#btn-save-session')) {
+      lastRankActionAt = Date.now();
+      if (isSoundAllowed()) ensureAudioContext();
+      return;
+    }
+
+    // Swoosh de leyenda (solo ruido bandpass, diferido +35ms tras tick de app.js)
+    if (target.closest('#btn-next-legend')) {
+      if (isSoundAllowed()) ensureAudioContext();
+      window.setTimeout(() => {
+        if (isSoundAllowed()) playLegendSwoosh();
+      }, 35);
+      return;
+    }
+
+    // Gong suave de descanso (diferido +55ms, solo si pasó a .is-rest)
+    const restBtn = target.closest('#btn-toggle-rest-day');
+    if (restBtn) {
+      const meta = captureMeta.get(restBtn);
+      if (isSoundAllowed()) ensureAudioContext();
+      window.setTimeout(() => {
+        const currentBtn = document.getElementById('btn-toggle-rest-day');
+        if (
+          currentBtn &&
+          currentBtn.classList.contains('is-rest') &&
+          (!meta || !meta.wasRest) &&
+          isSoundAllowed()
+        ) {
+          playRestGong();
+        }
+      }, 55);
+    }
+  }
+
+  function onDocumentChange(e) {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+    if (target.closest('#plate-target, #plate-bar')) {
+      playPlateClink();
+    }
+  }
+
+  function initReadOnlyObservers() {
+    if (typeof MutationObserver !== 'function') return;
+
+    // 1. Observador solo lectura en #toast ("en rango óptimo")
+    const toastEl = document.getElementById('toast');
+    if (toastEl) {
+      const toastObserver = new MutationObserver(() => {
+        const text = (toastEl.textContent || '').toLowerCase();
+        if (!text.includes('en rango óptimo')) return;
+        const now = performance.now();
+        if (now - lastOptimalEventAt < 600) return;
+        lastOptimalEventAt = now;
+
+        triggerOptimalPulse();
+        playOptimalChime();
+      });
+      toastObserver.observe(toastEl, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
+
+    // 2. Observador solo lectura en #rank-badge (subida estricta I<II<III<IV<V y <1500ms tras acción)
+    const rankBadgeEl = document.getElementById('rank-badge');
+    if (rankBadgeEl) {
+      currentKnownRank = readRankNumber();
+      const rankObserver = new MutationObserver(() => {
+        const nextRank = readRankNumber();
+        if (nextRank <= 0) return;
+
+        const prevRank = currentKnownRank;
+        currentKnownRank = nextRank;
+
+        const isStrictRankUp = prevRank > 0 && nextRank > prevRank;
+        const withinActionWindow =
+          lastRankActionAt > 0 && Date.now() - lastRankActionAt < RANK_ACTION_WINDOW_MS;
+
+        if (isStrictRankUp && withinActionWindow) {
+          lastRankActionAt = 0;
+          triggerRankUpVisual();
+          if (rankChordTimer) clearTimeout(rankChordTimer);
+          rankChordTimer = window.setTimeout(() => {
+            rankChordTimer = 0;
+            if (isSoundAllowed()) playForgePowerChord();
+          }, 260);
+        }
+      });
+      rankObserver.observe(rankBadgeEl, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 10. Bootstrap
+  // ---------------------------------------------------------------------------
+  function init() {
+    popLayerEl = document.getElementById('fx-pop-layer');
+
+    initIntro();
+    syncDesktopCapabilities();
+    initTabIndicator();
+    initReadOnlyObservers();
+
+    document.addEventListener('click', onDocumentClickCapture, true);
+    document.addEventListener('click', onDocumentClickBubble);
+    document.addEventListener('change', onDocumentChange);
+
+    const handleEnvChange = () => {
+      if (reducedMotionMQ.matches && introPlaying) {
+        finishIntro();
+      }
+      syncDesktopCapabilities();
+      scheduleTabIndicatorUpdate();
+    };
+
+    listenMediaQuery(finePointerMQ, handleEnvChange);
+    listenMediaQuery(reducedMotionMQ, handleEnvChange);
+    listenMediaQuery(desktopLayoutMQ, scheduleTabIndicatorUpdate);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
