@@ -2,19 +2,20 @@
   'use strict';
 
   /* ==========================================================================
-     FORJA MESETA v5 — fx.js (Aislado, cero mutaciones de datos)
-     - Solo escribe sessionStorage['forja_intro_seen_v5'] en try/catch.
-     - Prohibido escribir en localStorage, llamar a Supabase, usar eval o innerHTML.
+     FORJA MESETA v7 — fx.js (Aislado, cero mutaciones de datos)
+     - Intro interactiva «Puerta del Templo» con Zoom 3D en cada apertura.
+     - Prohibido escribir en localStorage/sessionStorage, llamar a Supabase,
+       usar eval o innerHTML.
      ========================================================================== */
 
-  const INTRO_STORAGE_KEY = 'forja_intro_seen_v5';
   const DATA_STORAGE_KEY = 'libreta_meseta_v1';
 
-  const INTRO_EXIT_MS = 950;
-  const INTRO_HIDE_MS = 1300;
-  const INTRO_SKIP_FADE_MS = 150;
-  const INTRO_WATCHDOG_MS = 1650;
-  const INTRO_AUTH_DELAY_MS = 100;
+  const DOOR_ENTER_MS = 1350;
+  const DOOR_ENTER_WATCHDOG_MS = 1750;
+  const DOOR_ENTER_REDUCED_MS = 160;
+  const DOOR_SKIP_MS = 190;
+  const DOOR_SKIP_WATCHDOG_MS = 360;
+  const DOOR_AUTH_DELAY_MS = 100;
 
   const POP_MAX_NODES = 18;
   const POP_DURATION_MS = 620;
@@ -57,22 +58,6 @@
       mq.addEventListener('change', handler);
     } else if (typeof mq.addListener === 'function') {
       mq.addListener(handler);
-    }
-  }
-
-  function readIntroSeen() {
-    try {
-      return window.sessionStorage.getItem(INTRO_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  }
-
-  function markIntroSeen() {
-    try {
-      window.sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
-    } catch {
-      // sessionStorage unavailable (private/restricted context)
     }
   }
 
@@ -504,25 +489,125 @@
     }
   }
 
+  function playForgeDoorOpen() {
+    if (!isSoundAllowed() || !canPlayChannel('forgeDoor', 800)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+
+      // 1. Retumbo grave de hoja de acero abriéndose (sub + ruido filtrado)
+      const rumbleSrc = ctx.createBufferSource();
+      rumbleSrc.buffer = getNoiseBuffer(ctx);
+      const rumbleFilter = ctx.createBiquadFilter();
+      rumbleFilter.type = 'bandpass';
+      rumbleFilter.Q.setValueAtTime(1.1, t);
+      rumbleFilter.frequency.setValueAtTime(85, t);
+      rumbleFilter.frequency.exponentialRampToValueAtTime(165, t + 0.38);
+      rumbleFilter.frequency.exponentialRampToValueAtTime(72, t + 0.95);
+      const rumbleGain = ctx.createGain();
+      rumbleGain.gain.setValueAtTime(0.0001, t);
+      rumbleGain.gain.linearRampToValueAtTime(0.085, t + 0.09);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.032, t + 0.55);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
+      rumbleSrc.connect(rumbleFilter);
+      rumbleFilter.connect(rumbleGain);
+      rumbleGain.connect(ctx.destination);
+      rumbleSrc.start(t);
+      rumbleSrc.stop(t + 1.1);
+
+      const subOsc = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      subOsc.type = 'triangle';
+      subOsc.frequency.setValueAtTime(68, t);
+      subOsc.frequency.exponentialRampToValueAtTime(42, t + 0.85);
+      subGain.gain.setValueAtTime(0.0001, t);
+      subGain.gain.linearRampToValueAtTime(0.095, t + 0.06);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      subOsc.connect(subGain);
+      subGain.connect(ctx.destination);
+      subOsc.start(t);
+      subOsc.stop(t + 1.0);
+
+      // 2. Choque metálico del cerrojo de hierro
+      const latchHp = ctx.createBiquadFilter();
+      latchHp.type = 'highpass';
+      latchHp.frequency.setValueAtTime(620, t);
+      latchHp.connect(ctx.destination);
+      const partials = [
+        { freq: 740, amp: 0.04, dur: 0.24 },
+        { freq: 1180, amp: 0.028, dur: 0.19 },
+        { freq: 1890, amp: 0.018, dur: 0.14 },
+      ];
+      for (const p of partials) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(p.freq, t + 0.015);
+        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.96, t + 0.015 + p.dur);
+        g.gain.setValueAtTime(0.0001, t + 0.015);
+        g.gain.linearRampToValueAtTime(p.amp, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.015 + p.dur);
+        osc.connect(g);
+        g.connect(latchHp);
+        osc.start(t + 0.015);
+        osc.stop(t + 0.04 + p.dur);
+      }
+
+      // 3. Brillo armónico cálido al cruzar el umbral
+      const bloomLp = ctx.createBiquadFilter();
+      bloomLp.type = 'lowpass';
+      bloomLp.frequency.setValueAtTime(480, t + 0.16);
+      bloomLp.frequency.exponentialRampToValueAtTime(1850, t + 0.56);
+      bloomLp.frequency.exponentialRampToValueAtTime(920, t + 1.25);
+      const bloomGain = ctx.createGain();
+      bloomGain.gain.setValueAtTime(0.0001, t + 0.16);
+      bloomGain.gain.linearRampToValueAtTime(0.052, t + 0.34);
+      bloomGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.28);
+      bloomLp.connect(bloomGain);
+      bloomGain.connect(ctx.destination);
+
+      const chord = [
+        { freq: 146.83, type: 'sawtooth', amp: 0.24 },
+        { freq: 220.0, type: 'triangle', amp: 0.22 },
+        { freq: 293.66, type: 'triangle', amp: 0.2 },
+        { freq: 440.0, type: 'sine', amp: 0.15 },
+      ];
+      for (const c of chord) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = c.type;
+        osc.frequency.setValueAtTime(c.freq, t + 0.16);
+        g.gain.setValueAtTime(c.amp, t + 0.16);
+        osc.connect(g);
+        g.connect(bloomLp);
+        osc.start(t + 0.16);
+        osc.stop(t + 1.32);
+      }
+    } catch {
+      // Audio error ignored
+    }
+  }
+
   // ---------------------------------------------------------------------------
-  // 4. Animación inicial cinematográfica (#forge-intro)
+  // 4. Intro interactiva «Puerta del Templo» con Zoom 3D (#forge-intro)
   // ---------------------------------------------------------------------------
   let introEl = null;
-  let introPlaying = false;
-  let introFinished = false;
-  let introExitTimer = 0;
+  let doorSceneEl = null;
+  let introPhase = 'closed'; // 'closed' | 'ready' | 'entering' | 'skipping'
   let introHideTimer = 0;
   let introWatchdogTimer = 0;
   let introAuthDelayTimer = 0;
   let authBodyObserver = null;
   let authDialogRef = null;
-  let introSkipBound = false;
+  let onboardingDialogRef = null;
+  let authUnlockBound = false;
+  let introKeyBound = false;
+  let doorParallaxBound = false;
+  let introReturnFocusEl = null;
 
   function clearIntroTimers() {
-    if (introExitTimer) {
-      clearTimeout(introExitTimer);
-      introExitTimer = 0;
-    }
     if (introHideTimer) {
       clearTimeout(introHideTimer);
       introHideTimer = 0;
@@ -543,172 +628,273 @@
       authBodyObserver = null;
     }
     if (authDialogRef) {
-      authDialogRef.removeEventListener('close', onAuthDialogCloseForIntro);
+      authDialogRef.removeEventListener('close', onAuthEventForIntro);
       authDialogRef = null;
     }
+    if (onboardingDialogRef) {
+      onboardingDialogRef.removeEventListener('close', onAuthEventForIntro);
+      onboardingDialogRef = null;
+    }
+    if (authUnlockBound) {
+      authUnlockBound = false;
+      window.removeEventListener('forja:auth-unlocked', onAuthEventForIntro);
+    }
   }
 
-  function unbindIntroSkipListeners() {
-    if (!introSkipBound) return;
-    introSkipBound = false;
+  function resetDoorParallaxVars() {
+    if (!doorSceneEl) return;
+    doorSceneEl.style.setProperty('--dx', '0');
+    doorSceneEl.style.setProperty('--dy', '0');
+  }
+
+  function onDoorPointerMove(e) {
+    if (introPhase !== 'ready' || !isDesktopFXAllowed() || e.pointerType === 'touch') return;
+    if (!doorSceneEl) return;
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 720;
+    const nx = clamp((e.clientX / w - 0.5) * 2, -1, 1);
+    const ny = clamp((e.clientY / h - 0.5) * 2, -1, 1);
+    doorSceneEl.style.setProperty('--dx', nx.toFixed(3));
+    doorSceneEl.style.setProperty('--dy', ny.toFixed(3));
+  }
+
+  function onDoorPointerLeave() {
+    resetDoorParallaxVars();
+  }
+
+  function bindDoorParallax() {
+    if (doorParallaxBound || !introEl || !isDesktopFXAllowed()) return;
+    doorParallaxBound = true;
+    introEl.addEventListener('pointermove', onDoorPointerMove, { passive: true });
+    introEl.addEventListener('pointerleave', onDoorPointerLeave);
+  }
+
+  function unbindDoorParallax() {
+    if (!doorParallaxBound) return;
+    doorParallaxBound = false;
     if (introEl) {
-      introEl.removeEventListener('click', onIntroClickSkip);
+      introEl.removeEventListener('pointermove', onDoorPointerMove);
+      introEl.removeEventListener('pointerleave', onDoorPointerLeave);
     }
-    document.removeEventListener('keydown', onIntroKeySkip);
+    resetDoorParallaxVars();
   }
 
-  function finishIntro() {
-    clearIntroTimers();
-    unbindIntroSkipListeners();
-    disconnectIntroWaiters();
-    introPlaying = false;
-    introFinished = true;
-    if (!introEl) return;
-    introEl.classList.remove('is-playing', 'is-exiting');
-    introEl.style.pointerEvents = '';
-    introEl.setAttribute('hidden', '');
+  function unbindIntroKeyListener() {
+    if (!introKeyBound) return;
+    introKeyBound = false;
+    document.removeEventListener('keydown', onIntroKeyDown);
   }
 
-  function startIntroExit(instant) {
-    if (!introEl || introFinished) return;
-    if (!instant && introEl.classList.contains('is-exiting')) return;
+  function restoreIntroFocus() {
+    const target = introReturnFocusEl;
+    introReturnFocusEl = null;
 
-    unbindIntroSkipListeners();
-    introEl.classList.add('is-exiting');
-    introEl.style.pointerEvents = 'none';
-
-    if (instant) {
-      if (introExitTimer) {
-        clearTimeout(introExitTimer);
-        introExitTimer = 0;
+    if (
+      target &&
+      target.isConnected &&
+      !target.disabled &&
+      !(introEl && introEl.contains(target)) &&
+      typeof target.focus === 'function' &&
+      target.getClientRects().length > 0
+    ) {
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        // ignore focus errors
       }
-      if (introHideTimer) {
-        clearTimeout(introHideTimer);
-        introHideTimer = 0;
-      }
-      introHideTimer = window.setTimeout(finishIntro, INTRO_SKIP_FADE_MS);
-    }
-  }
-
-  function onIntroClickSkip() {
-    if (!introEl || introEl.hidden || introEl.classList.contains('is-exiting')) return;
-    startIntroExit(true);
-  }
-
-  function onIntroKeySkip(e) {
-    if (!introEl || introEl.hidden || introEl.classList.contains('is-exiting')) return;
-    if (document.querySelector('dialog[open]')) return;
-
-    const active = document.activeElement;
-    if (active) {
-      const tag = active.tagName ? active.tagName.toLowerCase() : '';
-      if (
-        tag === 'input' ||
-        tag === 'textarea' ||
-        tag === 'select' ||
-        tag === 'button' ||
-        active.isContentEditable
-      ) {
-        return;
-      }
-    }
-
-    const isSkipKey =
-      e.key === 'Escape' ||
-      e.key === 'Enter' ||
-      e.key === ' ' ||
-      e.code === 'Space';
-    if (!isSkipKey) return;
-
-    if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
-      e.preventDefault();
-    }
-    startIntroExit(true);
-  }
-
-  function playIntro() {
-    if (!introEl || introFinished || introPlaying) return;
-    if (reducedMotionMQ.matches || readIntroSeen()) {
-      finishIntro();
       return;
     }
-    if (isBlockedByAuthOrDialog()) return;
 
+    const active = document.activeElement;
+    if (active && introEl && introEl.contains(active) && typeof active.blur === 'function') {
+      active.blur();
+    }
+  }
+
+  function closeDoorIntro() {
+    clearIntroTimers();
+    unbindIntroKeyListener();
+    unbindDoorParallax();
+    introPhase = 'closed';
+
+    if (introEl) {
+      introEl.classList.remove('is-ready', 'is-entering', 'is-skipping', 'is-playing', 'is-exiting');
+      introEl.style.pointerEvents = '';
+      introEl.setAttribute('hidden', '');
+    }
+
+    restoreIntroFocus();
+    startAmbientLoopIfAllowed();
+  }
+
+  function enterDoorIntro() {
+    if (!introEl || introPhase !== 'ready') return;
+    introPhase = 'entering';
+
+    clearIntroTimers();
+    unbindIntroKeyListener();
+    unbindDoorParallax();
+
+    introEl.classList.remove('is-ready', 'is-skipping');
+    void introEl.offsetWidth;
+    introEl.classList.add('is-entering');
+    introEl.style.pointerEvents = 'none';
+
+    if (reducedMotionMQ.matches) {
+      introHideTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_REDUCED_MS);
+      introWatchdogTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_REDUCED_MS + 160);
+      return;
+    }
+
+    if (isSoundAllowed()) {
+      playForgeDoorOpen();
+    }
+    introHideTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_MS);
+    introWatchdogTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_WATCHDOG_MS);
+  }
+
+  function skipDoorIntro() {
+    if (!introEl || introPhase !== 'ready') return;
+    introPhase = 'skipping';
+
+    clearIntroTimers();
+    unbindIntroKeyListener();
+    unbindDoorParallax();
+
+    introEl.classList.remove('is-ready', 'is-entering');
+    introEl.classList.add('is-skipping');
+    introEl.style.pointerEvents = 'none';
+
+    if (isSoundAllowed()) {
+      playDetentFine();
+    }
+    introHideTimer = window.setTimeout(closeDoorIntro, DOOR_SKIP_MS);
+    introWatchdogTimer = window.setTimeout(closeDoorIntro, DOOR_SKIP_WATCHDOG_MS);
+  }
+
+  function onIntroKeyDown(e) {
+    if (introPhase !== 'ready' || !introEl || introEl.hidden) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      skipDoorIntro();
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      const active = document.activeElement;
+      if (active && active.id === 'btn-intro-skip') return;
+      e.preventDefault();
+      enterDoorIntro();
+    }
+  }
+
+  function openDoorIntro(options) {
+    if (!introEl) introEl = document.getElementById('forge-intro');
+    if (!introEl) return;
+    doorSceneEl = document.getElementById('door-scene');
+
+    const isReplay = Boolean(options && options.replay);
+    if (!isReplay && isBlockedByAuthOrDialog()) {
+      bindIntroAuthWaiters();
+      return;
+    }
+
+    if (!isReplay && introPhase !== 'closed') return;
+
+    clearIntroTimers();
     disconnectIntroWaiters();
-    markIntroSeen();
+    unbindIntroKeyListener();
+    unbindDoorParallax();
 
-    introPlaying = true;
-    introEl.classList.remove('is-exiting');
+    const active = document.activeElement;
+    introReturnFocusEl =
+      active && active instanceof HTMLElement && !introEl.contains(active) ? active : null;
+
+    introPhase = 'ready';
+    stopAmbientLoop(); // 100% GPU para la puerta mientras esté visible
+    resetDoorParallaxVars();
+
+    introEl.classList.remove('is-entering', 'is-skipping', 'is-playing', 'is-exiting');
     introEl.style.pointerEvents = '';
     introEl.removeAttribute('hidden');
     void introEl.offsetWidth;
-    introEl.classList.add('is-playing');
+    introEl.classList.add('is-ready');
 
-    introSkipBound = true;
-    introEl.addEventListener('click', onIntroClickSkip);
-    document.addEventListener('keydown', onIntroKeySkip);
+    introKeyBound = true;
+    document.addEventListener('keydown', onIntroKeyDown);
+    bindDoorParallax();
 
-    introExitTimer = window.setTimeout(() => startIntroExit(false), INTRO_EXIT_MS);
-    introHideTimer = window.setTimeout(finishIntro, INTRO_HIDE_MS);
-    introWatchdogTimer = window.setTimeout(finishIntro, INTRO_WATCHDOG_MS);
+    const enterBtn = document.getElementById('btn-intro-enter');
+    if (enterBtn && typeof enterBtn.focus === 'function') {
+      try {
+        enterBtn.focus({ preventScroll: true });
+      } catch {
+        // ignore focus errors
+      }
+    }
   }
 
   function scheduleDeferredIntroCheck() {
-    if (introFinished || introPlaying) return;
-    if (reducedMotionMQ.matches || readIntroSeen()) {
-      finishIntro();
-      return;
-    }
+    if (introPhase !== 'closed') return;
     if (introAuthDelayTimer) {
       clearTimeout(introAuthDelayTimer);
       introAuthDelayTimer = 0;
     }
     introAuthDelayTimer = window.setTimeout(() => {
       introAuthDelayTimer = 0;
-      if (introFinished || introPlaying) return;
-      if (reducedMotionMQ.matches || readIntroSeen()) {
-        finishIntro();
+      if (introPhase !== 'closed') return;
+
+      if (!isBlockedByAuthOrDialog()) {
+        openDoorIntro();
         return;
       }
-      if (!isBlockedByAuthOrDialog()) {
-        playIntro();
-      } else if (!document.body.classList.contains('auth-locked')) {
-        // Unlocked, but another dialog (e.g. onboarding) is open: do not burn sessionStorage or cover it
-        disconnectIntroWaiters();
+
+      // Si ya no está auth-locked pero #onboarding-dialog está abierto, esperar a su cierre
+      if (!document.body.classList.contains('auth-locked')) {
+        const onboarding = document.getElementById('onboarding-dialog');
+        if (onboarding && onboarding.hasAttribute('open')) {
+          if (onboardingDialogRef !== onboarding) {
+            if (onboardingDialogRef) {
+              onboardingDialogRef.removeEventListener('close', onAuthEventForIntro);
+            }
+            onboardingDialogRef = onboarding;
+            onboarding.addEventListener('close', onAuthEventForIntro, { once: true });
+          }
+        }
       }
-    }, INTRO_AUTH_DELAY_MS);
+    }, DOOR_AUTH_DELAY_MS);
   }
 
-  function onAuthDialogCloseForIntro() {
-    authDialogRef = null;
+  function onAuthEventForIntro() {
+    if (onboardingDialogRef && !onboardingDialogRef.hasAttribute('open')) {
+      onboardingDialogRef = null;
+    }
     scheduleDeferredIntroCheck();
   }
 
-  function initIntro() {
-    introEl = document.getElementById('forge-intro');
-    if (!introEl) return;
-
-    if (reducedMotionMQ.matches || readIntroSeen()) {
-      finishIntro();
-      return;
+  function bindIntroAuthWaiters() {
+    if (!authUnlockBound) {
+      authUnlockBound = true;
+      window.addEventListener('forja:auth-unlocked', onAuthEventForIntro);
     }
-
-    if (!isBlockedByAuthOrDialog()) {
-      playIntro();
-      return;
-    }
-
-    introEl.setAttribute('hidden', '');
 
     const authDialog = document.getElementById('auth-dialog');
-    if (authDialog) {
+    if (authDialog && authDialogRef !== authDialog) {
       authDialogRef = authDialog;
-      authDialog.addEventListener('close', onAuthDialogCloseForIntro, { once: true });
+      authDialog.addEventListener('close', onAuthEventForIntro, { once: true });
     }
 
-    if (typeof MutationObserver === 'function' && document.body) {
+    const onboardingDialog = document.getElementById('onboarding-dialog');
+    if (onboardingDialog && onboardingDialog.hasAttribute('open') && onboardingDialogRef !== onboardingDialog) {
+      onboardingDialogRef = onboardingDialog;
+      onboardingDialog.addEventListener('close', onAuthEventForIntro, { once: true });
+    }
+
+    if (!authBodyObserver && typeof MutationObserver === 'function' && document.body) {
       authBodyObserver = new MutationObserver(() => {
-        if (introFinished || introPlaying) {
+        if (introPhase !== 'closed') {
           disconnectIntroWaiters();
           return;
         }
@@ -721,6 +907,20 @@
         attributeFilter: ['class'],
       });
     }
+  }
+
+  function initIntro() {
+    introEl = document.getElementById('forge-intro');
+    doorSceneEl = document.getElementById('door-scene');
+    if (!introEl) return;
+
+    if (!isBlockedByAuthOrDialog()) {
+      openDoorIntro();
+      return;
+    }
+
+    introEl.setAttribute('hidden', '');
+    bindIntroAuthWaiters();
   }
 
   // ---------------------------------------------------------------------------
@@ -813,6 +1013,7 @@
 
   function shouldRunAmbientLoop() {
     if (!desktopFXActive) return false;
+    if (introPhase !== 'closed') return false;
     if (document.hidden) return false;
     if (document.body && document.body.classList.contains('auth-locked')) return false;
     return true;
@@ -1357,6 +1558,21 @@
     const target = e.target;
     if (!target || typeof target.closest !== 'function') return;
 
+    // Intro «Puerta del Templo»
+    if (target.closest('#btn-intro-enter')) {
+      enterDoorIntro();
+      return;
+    }
+    if (target.closest('#btn-intro-skip')) {
+      skipDoorIntro();
+      return;
+    }
+    if (target.closest('#btn-replay-intro')) {
+      playDetentHeavy();
+      openDoorIntro({ replay: true });
+      return;
+    }
+
     // Micro-pops y seguimiento de rango en steppers de ejercicios
     const actionBtn = target.closest('[data-action="inc-sets"], [data-action="dec-sets"]');
     if (actionBtn) {
@@ -1582,8 +1798,12 @@
     document.addEventListener('change', onDocumentChange);
 
     const handleEnvChange = () => {
-      if (reducedMotionMQ.matches && introPlaying) {
-        finishIntro();
+      if (introPhase === 'ready') {
+        if (isDesktopFXAllowed()) {
+          bindDoorParallax();
+        } else {
+          unbindDoorParallax();
+        }
       }
       syncDesktopCapabilities();
       scheduleTabIndicatorUpdate();
