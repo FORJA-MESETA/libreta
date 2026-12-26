@@ -1,17 +1,17 @@
-/* Forja Meseta v7 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v8 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v7';
-const RUNTIME_CACHE = 'forja-runtime-v7';
+const CACHE_VERSION = 'forja-shell-v8';
+const RUNTIME_CACHE = 'forja-runtime-v8';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=7',
-  './app.js?v=7',
-  './cloud.js?v=7',
-  './fx.js?v=7',
-  './manifest.json?v=7',
+  './styles.css?v=8',
+  './app.js?v=8',
+  './cloud.js?v=8',
+  './fx.js?v=8',
+  './manifest.json?v=8',
   './icon.svg',
   './assets/gym-door.jpg',
 ];
@@ -249,10 +249,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=7 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=8 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '7' &&
+    url.searchParams.get('v') === '8' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
