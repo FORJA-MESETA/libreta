@@ -1,18 +1,19 @@
-/* Forja Meseta v6 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v7 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v6';
-const RUNTIME_CACHE = 'forja-runtime-v6';
+const CACHE_VERSION = 'forja-shell-v7';
+const RUNTIME_CACHE = 'forja-runtime-v7';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=6',
-  './app.js?v=6',
-  './cloud.js?v=6',
-  './fx.js?v=6',
-  './manifest.json?v=6',
+  './styles.css?v=7',
+  './app.js?v=7',
+  './cloud.js?v=7',
+  './fx.js?v=7',
+  './manifest.json?v=7',
   './icon.svg',
+  './assets/gym-door.jpg',
 ];
 
 const SHELL_EXTRA_FILES = new Set([
@@ -220,6 +221,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Fondo de la puerta precacheado en CACHE_VERSION: SWR instantáneo y offline desde el primer arranque.
+  if (relPath === 'assets/gym-door.jpg') {
+    const { responsePromise, networkPromise } = staleWhileRevalidate(
+      request,
+      CACHE_VERSION
+    );
+    event.respondWith(responsePromise);
+    event.waitUntil(networkPromise);
+    return;
+  }
+
   // Assets propios (./assets/*.jpg, etc.), Google Fonts y CDN supabase-js/xlsx:
   // stale-while-revalidate en RUNTIME_CACHE.
   const isOwnAsset =
@@ -237,10 +249,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=6 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=7 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '6' &&
+    url.searchParams.get('v') === '7' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
