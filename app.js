@@ -199,6 +199,41 @@
       style: 'Old-School Effort',
       quote: 'Keep it simple: lift hard, control the eccentric, eat, sleep, repeat.',
     },
+    {
+      monogram: 'SO',
+      name: 'Sergio Oliva',
+      era: 'Era Dorada',
+      style: 'El Mito · Masa Brutal',
+      quote: 'Hierro frío, músculo denso y testosterona alta: la barra nunca miente.',
+    },
+    {
+      monogram: 'BW',
+      name: 'Branch Warren',
+      era: '2000s–2010s',
+      style: 'Cadenas & Hierro Salvaje',
+      quote: 'Aquí no se viene a negociar con el peso: se viene a doblar el acero.',
+    },
+    {
+      monogram: 'MR',
+      name: 'Markus Rühl',
+      era: '2000s',
+      style: 'Tamaño Monstruoso & Cargas Pesadas',
+      quote: 'Mueve kilos reales con rabia controlada y construye músculo de verdad.',
+    },
+    {
+      monogram: 'KL',
+      name: 'Kevin Levrone',
+      era: '90s',
+      style: 'Potencia & Densidad 3D',
+      quote: 'Cuando las placas suenan, habla la fuerza: cero excusas, puro músculo.',
+    },
+    {
+      monogram: 'RP',
+      name: 'Rich Piana',
+      era: 'Era Hardcore',
+      style: 'Whatever It Takes',
+      quote: 'Whatever it takes: más hierro, más hambre y guerra total en cada serie.',
+    },
   ];
 
   const FORGE_RANKS = [
