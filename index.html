@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=6">
+  <link rel="manifest" href="./manifest.json?v=7">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon.svg">
 
@@ -18,11 +18,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=7">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./app.js?v=6" defer></script>
-  <script src="./cloud.js?v=6" defer></script>
-  <script src="./fx.js?v=6" defer></script>
+  <script src="./app.js?v=7" defer></script>
+  <script src="./cloud.js?v=7" defer></script>
+  <script src="./fx.js?v=7" defer></script>
 </head>
 <body>
   <div id="cursor-glow" class="cursor-glow" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0"></div>
@@ -540,6 +540,7 @@
           </div>
           <div class="data-actions">
             <button type="button" id="btn-open-onboarding" class="btn btn-ghost">Reconfigurar prioridades y ciclo</button>
+            <button type="button" id="btn-replay-intro" class="btn btn-ghost">Ver intro de la puerta</button>
             <button type="button" id="btn-export-json" class="btn btn-ghost">Exportar JSON</button>
             <button type="button" id="btn-import-json" class="btn btn-ghost">Importar JSON</button>
             <input type="file" id="input-import-json" accept="application/json" hidden>
@@ -803,10 +804,26 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <canvas id="spark-canvas" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:900"></canvas>
   <div id="fx-pop-layer" class="fx-pop-layer" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:880"></div>
-  <div id="forge-intro" class="forge-intro" aria-hidden="true" hidden>
-    <div class="forge-intro-backdrop"></div>
-    <div class="forge-intro-stage">
-      <svg class="forge-intro-ring" width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <div id="forge-intro" class="forge-intro" role="dialog" aria-modal="true" aria-labelledby="forge-intro-title" hidden style="position:fixed;inset:0;width:100%;height:100%;z-index:1100">
+    <div class="door-scene" id="door-scene">
+      <div class="door-interior-bg" aria-hidden="true"></div>
+      <div class="door-light-beam" aria-hidden="true"></div>
+      <div class="door-frame" aria-hidden="true">
+        <div class="door-arch-top"></div>
+        <div class="door-wing door-wing-left">
+          <span class="door-panel-detail"></span>
+          <span class="door-rivets"></span>
+          <span class="door-handle"></span>
+        </div>
+        <div class="door-wing door-wing-right">
+          <span class="door-panel-detail"></span>
+          <span class="door-rivets"></span>
+          <span class="door-handle"></span>
+        </div>
+        <div class="door-seam-glow"></div>
+      </div>
+      <div class="door-crest-wrap" aria-hidden="true">
+        <svg class="forge-intro-ring" width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <linearGradient id="forge-ring-grad" x1="20" y1="18" x2="182" y2="184" gradientUnits="userSpaceOnUse">
               <stop offset="0%" style="stop-color:var(--accent, #E63B2E)"/>
@@ -862,23 +879,31 @@
           <text x="64" y="39" text-anchor="middle" fill="#F2EFE9" font-family="Oswald, sans-serif" font-weight="700" font-size="14" letter-spacing="1.2">20 KG</text>
           <text x="64" y="100" text-anchor="middle" fill="rgba(242, 239, 233, 0.72)" font-family="Oswald, sans-serif" font-weight="600" font-size="8.2" letter-spacing="2.2">CALIBRADO</text>
         </svg>
-        <div class="forge-intro-sparks" aria-hidden="true">
-          <i class="forge-spark" style="--i:0;--ang:8deg;--dist:126px"></i>
-          <i class="forge-spark" style="--i:1;--ang:37deg;--dist:102px"></i>
-          <i class="forge-spark" style="--i:2;--ang:64deg;--dist:148px"></i>
-          <i class="forge-spark" style="--i:3;--ang:95deg;--dist:114px"></i>
-          <i class="forge-spark" style="--i:4;--ang:124deg;--dist:138px"></i>
-          <i class="forge-spark" style="--i:5;--ang:153deg;--dist:98px"></i>
-          <i class="forge-spark" style="--i:6;--ang:184deg;--dist:152px"></i>
-          <i class="forge-spark" style="--i:7;--ang:212deg;--dist:118px"></i>
-          <i class="forge-spark" style="--i:8;--ang:241deg;--dist:142px"></i>
-          <i class="forge-spark" style="--i:9;--ang:273deg;--dist:104px"></i>
-          <i class="forge-spark" style="--i:10;--ang:302deg;--dist:150px"></i>
+      </div>
+      <div class="forge-intro-sparks" aria-hidden="true">
+        <i class="forge-spark" style="--i:0;--ang:8deg;--dist:126px"></i>
+        <i class="forge-spark" style="--i:1;--ang:37deg;--dist:102px"></i>
+        <i class="forge-spark" style="--i:2;--ang:64deg;--dist:148px"></i>
+        <i class="forge-spark" style="--i:3;--ang:95deg;--dist:114px"></i>
+        <i class="forge-spark" style="--i:4;--ang:124deg;--dist:138px"></i>
+        <i class="forge-spark" style="--i:5;--ang:153deg;--dist:98px"></i>
+        <i class="forge-spark" style="--i:6;--ang:184deg;--dist:152px"></i>
+        <i class="forge-spark" style="--i:7;--ang:212deg;--dist:118px"></i>
+        <i class="forge-spark" style="--i:8;--ang:241deg;--dist:142px"></i>
+        <i class="forge-spark" style="--i:9;--ang:273deg;--dist:104px"></i>
+        <i class="forge-spark" style="--i:10;--ang:302deg;--dist:150px"></i>
         <i class="forge-spark" style="--i:11;--ang:334deg;--dist:112px"></i>
       </div>
-      <div class="forge-intro-wordmark">FORJA MESETA</div>
-      <div class="forge-intro-sub">HIERRO · MAGNESIO · SOBRECARGA</div>
-      <div class="forge-intro-bar"></div>
+    </div>
+    <div class="door-ui">
+      <span class="door-kicker">TEMPLO DEL HIERRO · ACCESO</span>
+      <h2 id="forge-intro-title" class="forge-intro-wordmark">FORJA MESETA</h2>
+      <p class="forge-intro-sub">HIERRO · MAGNESIO · SOBRECARGA</p>
+      <div class="door-actions">
+        <button type="button" id="btn-intro-enter" class="btn btn-primary door-btn-enter">ENTRAR AL TEMPLO</button>
+        <button type="button" id="btn-intro-skip" class="btn btn-ghost door-btn-skip">SALTAR</button>
+      </div>
+      <p class="door-hint">Pulsa Entrar para cruzar las puertas o Saltar para ir directo</p>
     </div>
   </div>
 </body>
