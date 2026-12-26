@@ -1096,11 +1096,13 @@
 
     try {
       if (authMode === 'signup') {
+        const emailRedirectTo = window.location.origin + window.location.pathname;
         const { data, error } = await sb.auth.signUp({
           email,
           password,
           options: {
             data: displayName ? { display_name: displayName } : {},
+            emailRedirectTo,
           },
         });
         if (error) {
@@ -1517,9 +1519,27 @@
     }
 
     try {
+      const hash = window.location.hash || '';
+      if (hash.includes('error_description=')) {
+        const params = new URLSearchParams(hash.replace(/^#/, ''));
+        const desc = params.get('error_description');
+        if (desc) setMessage(`Enlace no válido o caducado (${desc}).`, 'error');
+        try {
+          window.history.replaceState(null, '', window.location.pathname);
+        } catch {
+          // ignore
+        }
+      }
       const { data } = await sb.auth.getSession();
       if (data?.session?.user) {
         currentUser = data.session.user;
+        if (hash.includes('access_token=') || window.location.search.includes('code=')) {
+          try {
+            window.history.replaceState(null, '', window.location.pathname);
+          } catch {
+            // ignore
+          }
+        }
         renderAuthState();
         await syncOnUserLogin(currentUser);
       } else {
@@ -1542,6 +1562,14 @@
       currentUser = nextUser;
       renderAuthState();
       if (changed && currentUser && event === 'SIGNED_IN') {
+        const h = window.location.hash || '';
+        if (h.includes('access_token=') || window.location.search.includes('code=')) {
+          try {
+            window.history.replaceState(null, '', window.location.pathname);
+          } catch {
+            // ignore
+          }
+        }
         syncOnUserLogin(currentUser);
       }
     });
