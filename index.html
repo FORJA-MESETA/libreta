@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json">
+  <link rel="manifest" href="./manifest.json?v=6">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon.svg">
 
@@ -18,15 +18,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=6">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./app.js" defer></script>
-  <script src="./cloud.js" defer></script>
-  <script src="./fx.js" defer></script>
+  <script src="./app.js?v=6" defer></script>
+  <script src="./cloud.js?v=6" defer></script>
+  <script src="./fx.js?v=6" defer></script>
 </head>
 <body>
-  <div id="cursor-glow" class="cursor-glow" aria-hidden="true"></div>
-  <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true"></canvas>
+  <div id="cursor-glow" class="cursor-glow" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0"></div>
+  <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></canvas>
   <div class="app-shell">
     <header class="app-header">
       <div class="brand-group">
@@ -133,8 +133,10 @@
           <span id="editing-date-label"></span>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-back-today">Volver a hoy</button>
         </div>
+        <div id="coach-banner" class="coach-banner" role="status" aria-live="polite"></div>
+        <div id="drafts-bar" class="drafts-bar" hidden aria-label="Borradores pendientes"></div>
         <div class="session-controls">
-          <div class="split-switcher" role="group" aria-label="Seleccionar día de rutina">
+          <div class="split-switcher" id="split-switcher" role="group" aria-label="Seleccionar día de rutina">
             <button type="button" class="split-btn is-active" data-split="A">
               <span class="split-code">Día A</span>
               <span class="split-sub">Pecho · Espalda · Hombro</span>
@@ -192,14 +194,24 @@
           </div>
         </section>
 
+        <div id="superset-bar" class="superset-bar" hidden aria-label="Flujo guiado de biserie"></div>
+
         <div class="section-head">
           <h2 class="section-title">Ejercicios</h2>
-          <span class="section-meta">Series directas</span>
+          <div class="section-head-meta">
+            <span id="session-status-badge" class="session-status-badge" aria-live="polite">Borrador sin guardar</span>
+            <span class="section-meta">Series directas</span>
+          </div>
         </div>
 
         <div id="log-mode-tabs" class="log-mode-tabs" role="tablist" aria-label="Modo de registro">
           <button type="button" class="log-mode-btn is-active" data-log-mode="exercises" role="tab" aria-selected="true">Por ejercicios</button>
           <button type="button" class="log-mode-btn" data-log-mode="quick" role="tab" aria-selected="false">Modo rápido (por músculo)</button>
+        </div>
+
+        <div class="session-quick-actions">
+          <button type="button" id="btn-copy-prev-loads" class="btn btn-ghost btn-sm btn-copy-prev">Copiar cargas prev.</button>
+          <button type="button" id="btn-start-quick-clean" class="btn btn-ghost btn-sm" hidden>Empezar rápido desde 0</button>
         </div>
 
         <div id="rest-day-card" class="rest-day-card" hidden>Día marcado como descanso. Recuperación y crecimiento.</div>
@@ -219,6 +231,19 @@
           <div class="notes-field">
             <label for="session-notes" class="field-label">Notas de la sesión</label>
             <textarea id="session-notes" class="notes-input" rows="2" placeholder="Sensaciones, bombeo, sueño o ajustes para la próxima…"></textarea>
+          </div>
+
+          <div id="fatigue-bar" class="fatigue-bar" role="group" aria-label="Recuperación y molestias de la sesión">
+            <span class="fatigue-label">Recuperación</span>
+            <div class="fatigue-chips">
+              <button type="button" class="fatigue-chip" data-recovery="bien" aria-pressed="false">Bien</button>
+              <button type="button" class="fatigue-chip" data-recovery="justo" aria-pressed="false">Justo</button>
+              <button type="button" class="fatigue-chip" data-recovery="tocado" aria-pressed="false">Tocado</button>
+            </div>
+            <label class="checkbox-row fatigue-joints-row" for="recovery-joints">
+              <input type="checkbox" id="recovery-joints">
+              <span>Molestia codos/hombros</span>
+            </label>
           </div>
 
           <div class="session-summary-bar">
@@ -416,7 +441,18 @@
           </article>
         </section>
 
+        <div id="cycle-summary-bar" class="cycle-summary-bar" aria-label="Resumen del ciclo de 7 días"></div>
+
+        <div id="regional-coverage" class="regional-coverage" aria-label="Cobertura regional"></div>
+
         <div id="weekly-muscles" class="weekly-muscles"></div>
+
+        <div id="weekly-optional-muscles" class="weekly-optional-wrap"></div>
+
+        <details id="pelland-ref-details" class="pelland-ref-card">
+          <summary>Referencia Pelland (0,5 indirecta · no suma a tus totales)</summary>
+          <div id="pelland-ref-body" class="pelland-ref-body"></div>
+        </details>
       </section>
 
       <!-- ==================== HISTORIAL ==================== -->
@@ -426,12 +462,14 @@
           <span class="section-meta">Entradas guardadas</span>
         </div>
 
-        <div class="filter-bar" role="group" aria-label="Filtrar sesiones por día">
+        <div id="history-filter-bar" class="filter-bar" role="group" aria-label="Filtrar sesiones por día">
           <button type="button" class="filter-btn is-active" data-history-filter="all">Todas</button>
           <button type="button" class="filter-btn" data-history-filter="A">Día A</button>
           <button type="button" class="filter-btn" data-history-filter="B">Día B</button>
           <button type="button" class="filter-btn" data-history-filter="C">Extra</button>
         </div>
+
+        <div id="history-pr-strip" class="history-pr-strip" aria-label="Mejores 1RM estimados"></div>
 
         <div id="history-list" class="history-list"></div>
       </section>
@@ -473,6 +511,22 @@
 
         <section class="settings-block">
           <div class="section-head">
+            <h2 class="section-title">Mis rutinas (Splits editables)</h2>
+            <span class="section-meta">Plantillas y códigos</span>
+          </div>
+          <div id="splits-editor" class="splits-editor"></div>
+          <div class="data-actions split-editor-actions">
+            <button type="button" id="btn-add-split" class="btn btn-primary btn-sm">+ Nuevo split</button>
+            <button type="button" id="btn-share-split" class="btn btn-ghost btn-sm">Compartir split activo</button>
+          </div>
+          <div class="share-tpl-row">
+            <input type="text" id="input-import-tpl-code" class="text-input" placeholder="Código FM1:… o enlace #tpl=…" aria-label="Código o enlace de plantilla">
+            <button type="button" id="btn-import-tpl-code" class="btn btn-ghost btn-sm">Importar plantilla</button>
+          </div>
+        </section>
+
+        <section class="settings-block">
+          <div class="section-head">
             <h2 class="section-title">Objetivos semanales</h2>
             <span class="section-meta">Series directas (mín – máx)</span>
           </div>
@@ -490,9 +544,20 @@
             <button type="button" id="btn-import-json" class="btn btn-ghost">Importar JSON</button>
             <input type="file" id="input-import-json" accept="application/json" hidden>
             <button type="button" id="btn-export-csv" class="btn btn-ghost">Exportar CSV</button>
+            <button type="button" id="btn-export-xlsx" class="btn btn-ghost">Exportar Excel (.xlsx)</button>
+            <button type="button" id="btn-import-xlsx" class="btn btn-ghost">Importar Excel (.xlsx)</button>
+            <input type="file" id="input-import-xlsx" accept=".xlsx,.xls" hidden>
             <button type="button" id="btn-seed-demo" class="btn btn-ghost">Cargar semana de ejemplo</button>
             <button type="button" id="btn-clear-all" class="btn btn-danger">Borrar todos los datos</button>
           </div>
+        </section>
+
+        <section class="settings-block">
+          <div class="section-head">
+            <h2 class="section-title">Historial de copias automáticas</h2>
+            <span class="section-meta">Últimas 5 copias</span>
+          </div>
+          <div id="backups-list" class="backups-list"></div>
         </section>
 
         <article class="iron-tools-card" aria-label="Utilidades de Hierro">
@@ -598,7 +663,19 @@
           <div class="form-field form-field-full">
             <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">Entrar</button>
           </div>
+
+          <div class="form-field form-field-full">
+            <button type="button" id="btn-forgot-password" class="btn btn-ghost btn-sm">¿Olvidaste tu contraseña?</button>
+          </div>
         </form>
+
+        <div id="auth-recovery-wrap" class="auth-recovery-wrap" hidden>
+          <label for="auth-new-password" class="field-label">Nueva contraseña</label>
+          <div class="auth-inline-row">
+            <input type="password" id="auth-new-password" class="text-input" placeholder="Mínimo 6 caracteres" minlength="6" autocomplete="new-password">
+            <button type="button" id="btn-save-new-password" class="btn btn-primary btn-sm">Guardar contraseña</button>
+          </div>
+        </div>
 
         <p class="section-meta auth-note">Acceso obligatorio para guardar y sincronizar tus series entre móvil y PC. Cada cuenta solo ve sus propios datos.</p>
       </div>
@@ -606,10 +683,22 @@
       <div id="auth-logged-in" hidden>
         <p id="auth-user-label" class="auth-user-label"></p>
         <p id="auth-sync-status" class="section-meta"></p>
+        <div class="form-field form-field-full">
+          <label for="auth-edit-name" class="field-label">Nombre visible</label>
+          <div class="auth-inline-row">
+            <input type="text" id="auth-edit-name" class="text-input" placeholder="Tu nombre o apodo" autocomplete="name">
+            <button type="button" id="btn-save-display-name" class="btn btn-ghost btn-sm">Guardar nombre</button>
+          </div>
+        </div>
+        <label class="checkbox-row remember-row" for="auth-clear-on-logout">
+          <input type="checkbox" id="auth-clear-on-logout">
+          <span>Limpiar copia local al salir</span>
+        </label>
         <div class="auth-actions">
           <button type="button" id="btn-sync-now" class="btn btn-primary">Subir cambios ahora</button>
           <button type="button" id="btn-pull-cloud" class="btn btn-ghost">Descargar de la nube</button>
           <button type="button" id="btn-logout" class="btn btn-danger">Cerrar sesión</button>
+          <button type="button" id="btn-delete-account" class="btn btn-danger">Eliminar mis datos y salir</button>
         </div>
       </div>
     </div>
@@ -650,9 +739,70 @@
     </div>
   </dialog>
 
+  <dialog id="sync-conflict-dialog" class="modal-dialog" aria-labelledby="conflict-dialog-title">
+    <div class="dialog-form">
+      <div class="dialog-head">
+        <h3 id="conflict-dialog-title" class="dialog-title">Conflicto de sincronización</h3>
+      </div>
+      <p id="conflict-summary" class="section-meta">Se detectaron cambios diferentes en este dispositivo y en la nube.</p>
+      <div class="dialog-actions conflict-actions">
+        <button type="button" id="btn-conflict-export" class="btn btn-ghost">Exportar respaldo JSON</button>
+        <button type="button" id="btn-conflict-cloud" class="btn btn-ghost">Usar versión nube</button>
+        <button type="button" id="btn-conflict-local" class="btn btn-primary">Usar versión local</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="xlsx-preview-dialog" class="modal-dialog" aria-labelledby="xlsx-preview-title">
+    <div class="dialog-form">
+      <div class="dialog-head">
+        <h3 id="xlsx-preview-title" class="dialog-title">Vista previa de importación Excel</h3>
+      </div>
+      <div id="xlsx-preview-body" class="xlsx-preview-body"></div>
+      <div class="dialog-actions">
+        <button type="button" id="btn-xlsx-cancel" class="btn btn-ghost">Cancelar</button>
+        <button type="button" id="btn-xlsx-confirm" class="btn btn-primary">Confirmar importación</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="split-editor-dialog" class="modal-dialog" aria-labelledby="split-editor-title">
+    <form id="split-editor-form" class="dialog-form" novalidate>
+      <div class="dialog-head">
+        <h3 id="split-editor-title" class="dialog-title">Editar rutina</h3>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="split-ed-id" class="field-label">Código (ID)</label>
+          <input type="text" id="split-ed-id" class="text-input" maxlength="16" placeholder="Ej. A2" required>
+        </div>
+        <div class="form-field">
+          <label for="split-ed-label" class="field-label">Nombre</label>
+          <input type="text" id="split-ed-label" class="text-input" maxlength="32" placeholder="Ej. Día A2" required>
+        </div>
+        <div class="form-field form-field-full">
+          <label for="split-ed-subtitle" class="field-label">Subtítulo</label>
+          <input type="text" id="split-ed-subtitle" class="text-input" maxlength="64" placeholder="Pecho · Espalda · Hombro">
+        </div>
+        <div class="form-field form-field-full">
+          <div class="section-head">
+            <span class="field-label">Ejercicios base</span>
+            <button type="button" id="btn-split-ed-add-ex" class="btn btn-ghost btn-sm">+ Añadir ejercicio</button>
+          </div>
+          <div id="split-ed-exercises" class="split-ed-exercises"></div>
+        </div>
+      </div>
+      <div class="dialog-actions split-ed-actions">
+        <button type="button" id="btn-split-ed-delete" class="btn btn-danger">Eliminar</button>
+        <button type="button" id="btn-split-ed-cancel" class="btn btn-ghost">Cancelar</button>
+        <button type="button" id="btn-split-ed-save" class="btn btn-primary">Guardar rutina</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <canvas id="spark-canvas" aria-hidden="true"></canvas>
-  <div id="fx-pop-layer" class="fx-pop-layer" aria-hidden="true"></div>
+  <canvas id="spark-canvas" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:900"></canvas>
+  <div id="fx-pop-layer" class="fx-pop-layer" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:880"></div>
   <div id="forge-intro" class="forge-intro" aria-hidden="true" hidden>
     <div class="forge-intro-backdrop"></div>
     <div class="forge-intro-stage">
