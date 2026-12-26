@@ -2,6 +2,10 @@
   'use strict';
 
   const STORAGE_KEY = 'libreta_meseta_v1';
+  const BACKUPS_KEY = 'forja_backups_v1';
+  const MAX_BACKUPS = 5;
+  const MAX_SPLITS = 8;
+  const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 
   const DEFAULT_MUSCLES = [
     { id: 'espalda', name: 'Espalda', min: 12, max: 16, priority: true, split: 'A' },
@@ -19,6 +23,11 @@
     { id: 'trapecio', name: 'Trapecio', min: 4, max: 8, priority: false, split: 'A' },
     { id: 'aductores', name: 'Aductores', min: 4, max: 6, priority: false, split: 'B' },
   ];
+
+  const OPTIONAL_MUSCLE_IDS = new Set(['abdomen', 'antebrazos', 'trapecio', 'aductores']);
+  const BASE_MUSCLES = DEFAULT_MUSCLES.filter((m) => !OPTIONAL_MUSCLE_IDS.has(m.id));
+  const OPTIONAL_MUSCLES = DEFAULT_MUSCLES.filter((m) => OPTIONAL_MUSCLE_IDS.has(m.id));
+  const VALID_MUSCLE_IDS = new Set(DEFAULT_MUSCLES.map((m) => m.id));
 
   const MUSCLE_COLORS = {
     espalda: '#E63B2E',
@@ -66,9 +75,14 @@
   };
 
   const RIR_OPTIONS = ['0', '1', '2', '3', 'F'];
-  const DAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const RECOVERY_OPTIONS = ['bien', 'justo', 'tocado'];
   const MONTH_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const MONTH_LONG = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
   const WEEKDAY_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const WEEKDAY_LETTER_BY_JS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 
   const PALETTES = ['hierro', 'bronce', 'titanio', 'oro', 'tiza'];
   const PALETTE_ACCENTS = {
@@ -280,132 +294,50 @@
     ],
   };
 
-  // ---------------------------------------------------------------------------
-  // State & Persistence
-  // ---------------------------------------------------------------------------
-  function defaultState() {
-    const targets = {};
-    for (const m of DEFAULT_MUSCLES) {
-      targets[m.id] = { min: m.min, max: m.max };
-    }
-    return {
-      version: 1,
-      theme: 'dark',
-      palette: 'hierro',
-      lastDarkPalette: 'hierro',
-      soundEnabled: true,
-      windowMode: 'rolling', // 'rolling' (últimos 7 días) | 'calendar' (L-D)
-      profile: {
-        onboardingDone: false,
-        priorityIds: ['espalda', 'biceps'],
-        cycleDays: 4,
-      },
-      targets,
-      sessions: [], // { id, date: 'YYYY-MM-DD', split: 'A'|'B'|'C', notes, exercises: [], updatedAt }
-      drafts: {},   // key `${date}_${split}` -> { date, split, notes, exercises: [] }
-      restDays: {}, // key 'YYYY-MM-DD' -> true
-    };
-  }
+  const PLATE_SPECS = [
+    { weight: 25, cls: 'p-25', label: '25' },
+    { weight: 20, cls: 'p-20', label: '20' },
+    { weight: 15, cls: 'p-15', label: '15' },
+    { weight: 10, cls: 'p-10', label: '10' },
+    { weight: 5, cls: 'p-5', label: '5' },
+    { weight: 2.5, cls: 'p-25d', label: '2.5' },
+    { weight: 1.25, cls: 'p-125', label: '1.25' },
+  ];
 
-  function normalizeProfile(raw) {
-    const validIds = DEFAULT_MUSCLES.map((m) => m.id);
-    const defaultPriorities = ['espalda', 'biceps'];
-    if (!raw || typeof raw !== 'object') {
-      return { onboardingDone: false, priorityIds: defaultPriorities, cycleDays: 4 };
-    }
-    const priorityIds = Array.isArray(raw.priorityIds)
-      ? raw.priorityIds.filter((id, idx, arr) => validIds.includes(id) && arr.indexOf(id) === idx).slice(0, 3)
-      : defaultPriorities;
-    return {
-      onboardingDone: Boolean(raw.onboardingDone),
-      priorityIds,
-      cycleDays: clampInt(raw.cycleDays, 2, 7, 4),
-    };
-  }
-
-  function isPriorityMuscle(muscleId) {
-    if (state?.profile && Array.isArray(state.profile.priorityIds)) {
-      return state.profile.priorityIds.includes(muscleId);
-    }
-    return getMuscleById(muscleId).priority;
-  }
-
-  function loadState() {
-    const base = defaultState();
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return base;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return base;
-
-      if (PALETTES.includes(parsed.palette)) {
-        base.palette = parsed.palette;
-      } else if (parsed.theme === 'light') {
-        base.palette = 'tiza';
-      } else {
-        base.palette = 'hierro';
-      }
-
-      if (PALETTES.includes(parsed.lastDarkPalette) && parsed.lastDarkPalette !== 'tiza') {
-        base.lastDarkPalette = parsed.lastDarkPalette;
-      } else if (base.palette !== 'tiza') {
-        base.lastDarkPalette = base.palette;
-      }
-
-      base.theme = base.palette === 'tiza' ? 'light' : 'dark';
-      base.soundEnabled = parsed.soundEnabled !== false;
-      base.windowMode = parsed.windowMode === 'calendar' ? 'calendar' : 'rolling';
-      base.profile = normalizeProfile(parsed.profile);
-
-      if (parsed.restDays && typeof parsed.restDays === 'object') {
-        for (const [iso, val] of Object.entries(parsed.restDays)) {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && val) {
-            base.restDays[iso] = true;
-          }
-        }
-      }
-
-      if (parsed.targets && typeof parsed.targets === 'object') {
-        for (const m of DEFAULT_MUSCLES) {
-          const t = parsed.targets[m.id];
-          if (t && typeof t === 'object') {
-            const min = clampInt(t.min, 0, 40, m.min);
-            const max = clampInt(t.max, min, 50, Math.max(min, m.max));
-            base.targets[m.id] = { min, max };
-          }
-        }
-      }
-
-      if (Array.isArray(parsed.sessions)) {
-        base.sessions = parsed.sessions.filter(isValidSession).map(normalizeSession);
-      }
-
-      if (parsed.drafts && typeof parsed.drafts === 'object') {
-        for (const [k, v] of Object.entries(parsed.drafts)) {
-          if (v && typeof v === 'object' && Array.isArray(v.exercises)) {
-            base.drafts[k] = {
-              date: typeof v.date === 'string' ? v.date : getTodayLocalISO(),
-              split: ['A', 'B', 'C'].includes(v.split) ? v.split : 'A',
-              notes: typeof v.notes === 'string' ? v.notes : '',
-              exercises: v.exercises.map(normalizeExercise),
-            };
-          }
-        }
-      }
-      return base;
-    } catch {
-      return base;
-    }
-  }
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      window.dispatchEvent(new CustomEvent('forja:state-saved'));
-    } catch {
-      showToast('No se pudo guardar en el dispositivo');
-    }
-  }
+  const REGIONAL_CHECKS = [
+    {
+      muscle: 'espalda',
+      title: 'Espalda',
+      points: [
+        { key: 'vertical', label: 'Vertical', re: /jal[oó]n|dominad|pull[\s-]?over|pulldown/i },
+        { key: 'horizontal', label: 'Horizontal', re: /\bremo\b|\brow\b|seal/i },
+      ],
+    },
+    {
+      muscle: 'pecho',
+      title: 'Pecho',
+      points: [
+        { key: 'plano', label: 'Plano', re: /plano|banca|bench|cruce|apertura|pec[\s-]?deck|peck[\s-]?deck|fondo|fly/i },
+        { key: 'inclinado', label: 'Inclinado', re: /inclinad|incline|superior/i },
+      ],
+    },
+    {
+      muscle: 'biceps',
+      title: 'Bíceps',
+      points: [
+        { key: 'elongacion', label: 'Elongación', re: /inclinad|bayesian|detr[aá]s|tras\s*cuerpo|estiramiento/i },
+        { key: 'supino', label: 'Supino', re: /supin|predicador|scott|barra|\bez\b|concentrad|mancuerna/i, excludeRe: /martillo|neutro|inverso/i },
+      ],
+    },
+    {
+      muscle: 'isquios',
+      title: 'Isquios',
+      points: [
+        { key: 'bisagra', label: 'Bisagra', re: /rumano|\brdl\b|peso\s*muerto|deadlift|buenos\s*d[ií]as|good\s*morning|hip\s*thrust|hiperext/i },
+        { key: 'flexion', label: 'Flexión', re: /curl\s*femoral|femoral\s*(tumbad|sentad)|leg\s*curl|nordic|flexi[oó]n/i },
+      ],
+    },
+  ];
 
   // ---------------------------------------------------------------------------
   // Utilities
@@ -429,9 +361,17 @@
     return Math.min(max, Math.max(min, n));
   }
 
+  function roundHalf(val) {
+    return Math.round(val * 2) / 2;
+  }
+
+  function fmtKg(val) {
+    if (!Number.isFinite(val)) return '0';
+    return Number.isInteger(val) ? String(val) : val.toFixed(1).replace(/\.0$/, '');
+  }
+
   function getTodayLocalISO() {
-    const d = new Date();
-    return toLocalISO(d);
+    return toLocalISO(new Date());
   }
 
   function toLocalISO(d) {
@@ -450,13 +390,12 @@
   }
 
   function addDays(date, days) {
-    const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-    return next;
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
   }
 
   function getMondayOfWeek(date) {
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const dow = d.getDay(); // 0=Sun, 1=Mon...
+    const dow = d.getDay();
     const diff = dow === 0 ? -6 : 1 - dow;
     return addDays(d, diff);
   }
@@ -472,28 +411,138 @@
     return `${wd.charAt(0).toUpperCase() + wd.slice(1)} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
   }
 
-  function formatWeekRange(monday) {
-    const sunday = addDays(monday, 6);
-    const mDay = monday.getDate();
-    const sDay = sunday.getDate();
-    const mMonth = MONTH_SHORT[monday.getMonth()];
-    const sMonth = MONTH_SHORT[sunday.getMonth()];
-    if (monday.getMonth() === sunday.getMonth()) {
-      return `${mDay} – ${sDay} ${sMonth} ${sunday.getFullYear()}`;
+  function formatDateTimeShort(isoStr) {
+    try {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]} · ${hh}:${mm}`;
+    } catch {
+      return '';
     }
-    if (monday.getFullYear() === sunday.getFullYear()) {
-      return `${mDay} ${mMonth} – ${sDay} ${sMonth} ${sunday.getFullYear()}`;
+  }
+
+  function formatDateRange(startDate, endDate) {
+    const mDay = startDate.getDate();
+    const sDay = endDate.getDate();
+    const mMonth = MONTH_SHORT[startDate.getMonth()];
+    const sMonth = MONTH_SHORT[endDate.getMonth()];
+    if (startDate.getMonth() === endDate.getMonth() && startDate.getFullYear() === endDate.getFullYear()) {
+      return `${mDay} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
     }
-    return `${mDay} ${mMonth} ${monday.getFullYear()} – ${sDay} ${sMonth} ${sunday.getFullYear()}`;
+    if (startDate.getFullYear() === endDate.getFullYear()) {
+      return `${mDay} ${mMonth} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
+    }
+    return `${mDay} ${mMonth} ${startDate.getFullYear()} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
+  }
+
+  function normalizeExerciseName(name) {
+    return String(name || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function parseWeightNumber(raw) {
+    if (raw === '' || raw === null || raw === undefined) return 0;
+    const cleaned = String(raw).trim().replace(',', '.');
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function parseRepBounds(repsStr) {
+    const str = String(repsStr || '').trim();
+    if (!str) return null;
+    const matches = str.match(/\d+(?:[.,]\d+)?/g);
+    if (!matches || matches.length === 0) return null;
+    const nums = matches.slice(0, 2).map((s) => parseFloat(s.replace(',', '.'))).filter((n) => Number.isFinite(n) && n > 0);
+    if (nums.length === 0) return null;
+    if (nums.length === 1) return { min: nums[0], max: nums[0] };
+    return { min: Math.min(nums[0], nums[1]), max: Math.max(nums[0], nums[1]) };
+  }
+
+  function parseMidReps(repsStr) {
+    const bounds = parseRepBounds(repsStr);
+    if (!bounds) return 0;
+    return (bounds.min + bounds.max) / 2;
+  }
+
+  function estimateTonnage(ex) {
+    if (!ex || ex.quickLog) return 0;
+    const sets = clampInt(ex.sets, 0, 20, 0);
+    const w = parseWeightNumber(ex.weight);
+    const reps = parseMidReps(ex.reps);
+    if (sets <= 0 || w <= 0 || reps <= 0) return 0;
+    return sets * w * reps;
+  }
+
+  function estimate1RM(weight, reps) {
+    const w = Number(weight);
+    const r = Number(reps);
+    if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(r) || r < 1) return 0;
+    const clampedR = Math.min(30, Math.max(1, r));
+    return clampedR === 1 ? w : w * (1 + clampedR / 30);
+  }
+
+  function isCompoundExercise(ex) {
+    const name = String(ex?.name || '');
+    return /sentadilla|prensa|peso\s*muerto|\brdl\b|press|jal[oó]n|dominad|remo|fondo|hip\s*thrust|zancad|b[uú]lgar|hack|militar/i.test(name);
+  }
+
+  function isValidSplitId(id) {
+    return typeof id === 'string' && /^[A-Za-z0-9_-]{1,16}$/.test(id);
   }
 
   function getMuscleById(id) {
     return DEFAULT_MUSCLES.find((m) => m.id === id) || DEFAULT_MUSCLES[0];
   }
 
+  function matchMuscleIdByInput(raw) {
+    const str = String(raw || '').trim();
+    if (VALID_MUSCLE_IDS.has(str)) return str;
+    const norm = normalizeExerciseName(str);
+    const found = DEFAULT_MUSCLES.find(
+      (m) => normalizeExerciseName(m.id) === norm || normalizeExerciseName(m.name) === norm
+    );
+    return found ? found.id : null;
+  }
+
   function getMuscleTarget(id) {
     const def = getMuscleById(id);
     return state.targets[id] || { min: def.min, max: def.max };
+  }
+
+  function isPriorityMuscle(muscleId) {
+    if (state?.profile && Array.isArray(state.profile.priorityIds)) {
+      return state.profile.priorityIds.includes(muscleId);
+    }
+    return getMuscleById(muscleId).priority;
+  }
+
+  function normalizeExercise(ex) {
+    const validMuscle = VALID_MUSCLE_IDS.has(ex?.muscle) ? ex.muscle : 'espalda';
+    const rirStr = String(ex?.rir ?? '1').trim().toUpperCase();
+    const validRir = RIR_OPTIONS.includes(rirStr) ? rirStr : '1';
+    const normalized = {
+      id: typeof ex?.id === 'string' && ex.id ? ex.id : uid('ex'),
+      name: typeof ex?.name === 'string' && ex.name.trim() ? ex.name.trim().slice(0, 80) : 'Ejercicio',
+      muscle: validMuscle,
+      sets: clampInt(ex?.sets, 0, 20, 3),
+      weight: ex?.weight === '' || ex?.weight === null || ex?.weight === undefined ? '' : String(ex.weight).trim().slice(0, 16),
+      reps: typeof ex?.reps === 'string' ? ex.reps.trim().slice(0, 16) : '8-12',
+      rir: validRir,
+      superset: Boolean(ex?.superset),
+      notes: typeof ex?.notes === 'string' ? ex.notes.trim().slice(0, 200) : '',
+    };
+    if (ex?.quickLog) normalized.quickLog = true;
+    return normalized;
+  }
+
+  function normalizeRecovery(val) {
+    return RECOVERY_OPTIONS.includes(val) ? val : '';
   }
 
   function isValidSession(s) {
@@ -502,30 +551,9 @@
       typeof s === 'object' &&
       typeof s.date === 'string' &&
       /^\d{4}-\d{2}-\d{2}$/.test(s.date) &&
-      ['A', 'B', 'C'].includes(s.split) &&
+      isValidSplitId(s.split) &&
       Array.isArray(s.exercises)
     );
-  }
-
-  function normalizeExercise(ex) {
-    const validMuscle = DEFAULT_MUSCLES.some((m) => m.id === ex?.muscle)
-      ? ex.muscle
-      : 'espalda';
-    const validRir = RIR_OPTIONS.includes(String(ex?.rir ?? '1'))
-      ? String(ex.rir)
-      : '1';
-    return {
-      id: typeof ex?.id === 'string' && ex.id ? ex.id : uid('ex'),
-      name: typeof ex?.name === 'string' ? ex.name.trim() : 'Ejercicio',
-      muscle: validMuscle,
-      sets: clampInt(ex?.sets, 0, 20, 3),
-      weight: ex?.weight === '' || ex?.weight === null || ex?.weight === undefined ? '' : String(ex.weight),
-      reps: typeof ex?.reps === 'string' ? ex.reps.trim() : '8-12',
-      rir: validRir,
-      superset: Boolean(ex?.superset),
-      notes: typeof ex?.notes === 'string' ? ex.notes.trim() : '',
-      ...(ex?.quickLog ? { quickLog: true } : {}),
-    };
   }
 
   function normalizeSession(s) {
@@ -534,14 +562,83 @@
       date: s.date,
       split: s.split,
       notes: typeof s.notes === 'string' ? s.notes : '',
+      recovery: normalizeRecovery(s.recovery),
+      jointPain: Boolean(s.jointPain),
       exercises: s.exercises.map(normalizeExercise),
       updatedAt: typeof s.updatedAt === 'string' ? s.updatedAt : new Date().toISOString(),
     };
   }
 
-  function cloneTemplate(split) {
-    const list = TEMPLATES[split] || [];
-    return list.map((ex) => normalizeExercise({ ...ex, id: uid('ex') }));
+  function normalizeDraft(v, fallbackKey = '') {
+    if (!v || typeof v !== 'object' || !Array.isArray(v.exercises)) return null;
+    let date = typeof v.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.date) ? v.date : '';
+    let split = isValidSplitId(v.split) ? v.split : '';
+    if ((!date || !split) && fallbackKey.includes('_')) {
+      const idx = fallbackKey.indexOf('_');
+      const kDate = fallbackKey.slice(0, idx);
+      const kSplit = fallbackKey.slice(idx + 1);
+      if (!date && /^\d{4}-\d{2}-\d{2}$/.test(kDate)) date = kDate;
+      if (!split && isValidSplitId(kSplit)) split = kSplit;
+    }
+    return {
+      date: date || getTodayLocalISO(),
+      split: split || 'A',
+      notes: typeof v.notes === 'string' ? v.notes : '',
+      recovery: normalizeRecovery(v.recovery),
+      jointPain: Boolean(v.jointPain),
+      exercises: v.exercises.map(normalizeExercise),
+      updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt : '',
+    };
+  }
+
+  function defaultSplits() {
+    return ['A', 'B', 'C'].map((id) => ({
+      id,
+      label: SPLIT_META[id].label,
+      subtitle: SPLIT_META[id].subtitle,
+      exercises: (TEMPLATES[id] || []).map((ex) => normalizeExercise({ ...ex, id: uid('ex') })),
+    }));
+  }
+
+  function normalizeSplit(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const id = String(raw.id || '').trim();
+    if (!isValidSplitId(id)) return null;
+    const label = typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, 32) : id;
+    const subtitle = typeof raw.subtitle === 'string' ? raw.subtitle.trim().slice(0, 64) : '';
+    const exercises = Array.isArray(raw.exercises)
+      ? raw.exercises.slice(0, 25).map((ex) => normalizeExercise({ ...ex, weight: '' }))
+      : [];
+    return { id, label, subtitle, exercises };
+  }
+
+  function normalizeSplitsArray(rawSplits) {
+    if (!Array.isArray(rawSplits) || rawSplits.length === 0) return defaultSplits();
+    const seen = new Set();
+    const result = [];
+    for (const s of rawSplits) {
+      const norm = normalizeSplit(s);
+      if (!norm || seen.has(norm.id)) continue;
+      seen.add(norm.id);
+      result.push(norm);
+      if (result.length >= MAX_SPLITS) break;
+    }
+    return result.length > 0 ? result : defaultSplits();
+  }
+
+  function normalizeProfile(raw) {
+    const defaultPriorities = ['espalda', 'biceps'];
+    if (!raw || typeof raw !== 'object') {
+      return { onboardingDone: false, priorityIds: defaultPriorities, cycleDays: 4 };
+    }
+    const priorityIds = Array.isArray(raw.priorityIds)
+      ? raw.priorityIds.filter((id, idx, arr) => VALID_MUSCLE_IDS.has(id) && arr.indexOf(id) === idx).slice(0, 3)
+      : defaultPriorities;
+    return {
+      onboardingDone: Boolean(raw.onboardingDone),
+      priorityIds,
+      cycleDays: clampInt(raw.cycleDays, 2, 7, 4),
+    };
   }
 
   function countSessionSets(exercises) {
@@ -552,18 +649,240 @@
     return `${date}_${split}`;
   }
 
+  function hasNonEmptyDraft(draft) {
+    if (!draft || typeof draft !== 'object') return false;
+    const hasEx = Array.isArray(draft.exercises) && draft.exercises.length > 0;
+    const hasNotes = typeof draft.notes === 'string' && draft.notes.trim() !== '';
+    return hasEx || hasNotes;
+  }
+
+  // ---------------------------------------------------------------------------
+  // State & Persistence + Backups
+  // ---------------------------------------------------------------------------
+  function defaultState() {
+    const targets = {};
+    for (const m of DEFAULT_MUSCLES) {
+      targets[m.id] = { min: m.min, max: m.max };
+    }
+    return {
+      version: 1,
+      theme: 'dark',
+      palette: 'hierro',
+      lastDarkPalette: 'hierro',
+      soundEnabled: true,
+      windowMode: 'rolling',
+      logMode: 'exercises',
+      profile: {
+        onboardingDone: false,
+        priorityIds: ['espalda', 'biceps'],
+        cycleDays: 4,
+      },
+      targets,
+      splits: defaultSplits(),
+      sessions: [],
+      drafts: {},
+      restDays: {},
+      configUpdatedAt: '',
+    };
+  }
+
+  function normalizeLoadedState(parsed, fallbackPalette = null) {
+    const base = defaultState();
+    if (!parsed || typeof parsed !== 'object') return base;
+
+    if (PALETTES.includes(parsed.palette)) {
+      base.palette = parsed.palette;
+    } else if (parsed.theme === 'light') {
+      base.palette = 'tiza';
+    } else {
+      base.palette = fallbackPalette && PALETTES.includes(fallbackPalette) ? fallbackPalette : 'hierro';
+    }
+
+    if (PALETTES.includes(parsed.lastDarkPalette) && parsed.lastDarkPalette !== 'tiza') {
+      base.lastDarkPalette = parsed.lastDarkPalette;
+    } else if (base.palette !== 'tiza') {
+      base.lastDarkPalette = base.palette;
+    }
+
+    base.theme = base.palette === 'tiza' ? 'light' : 'dark';
+    base.soundEnabled = parsed.soundEnabled !== false;
+    base.windowMode = parsed.windowMode === 'calendar' ? 'calendar' : 'rolling';
+    base.logMode = parsed.logMode === 'quick' ? 'quick' : 'exercises';
+    base.profile = normalizeProfile(parsed.profile);
+    base.splits = normalizeSplitsArray(parsed.splits);
+    base.configUpdatedAt = typeof parsed.configUpdatedAt === 'string' ? parsed.configUpdatedAt : '';
+
+    if (parsed.restDays && typeof parsed.restDays === 'object') {
+      for (const [iso, val] of Object.entries(parsed.restDays)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && val) {
+          base.restDays[iso] = true;
+        }
+      }
+    }
+
+    if (parsed.targets && typeof parsed.targets === 'object') {
+      for (const m of DEFAULT_MUSCLES) {
+        const t = parsed.targets[m.id];
+        if (t && typeof t === 'object') {
+          const min = clampInt(t.min, 0, 40, m.min);
+          const max = clampInt(t.max, min, 50, Math.max(min, m.max));
+          base.targets[m.id] = { min, max };
+        }
+      }
+    }
+
+    if (Array.isArray(parsed.sessions)) {
+      base.sessions = parsed.sessions.filter(isValidSession).map(normalizeSession);
+    }
+
+    if (parsed.drafts && typeof parsed.drafts === 'object') {
+      for (const [k, v] of Object.entries(parsed.drafts)) {
+        const norm = normalizeDraft(v, k);
+        if (norm) {
+          base.drafts[k] = norm;
+        }
+      }
+    }
+
+    return base;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      return normalizeLoadedState(JSON.parse(raw));
+    } catch {
+      return defaultState();
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.dispatchEvent(new CustomEvent('forja:state-saved'));
+    } catch {
+      showToast('No se pudo guardar en el dispositivo');
+    }
+  }
+
+  function touchConfigTimestamp() {
+    state.configUpdatedAt = new Date().toISOString();
+  }
+
+  function loadBackups() {
+    try {
+      const raw = localStorage.getItem(BACKUPS_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter((b) => b && typeof b === 'object' && b.state) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveBackup(reason = 'Copia manual') {
+    try {
+      const list = loadBackups();
+      const snapshot = JSON.parse(JSON.stringify(state));
+      const entry = {
+        id: uid('bak'),
+        reason: String(reason || 'Copia automática').slice(0, 60),
+        createdAt: new Date().toISOString(),
+        date: getTodayLocalISO(),
+        sessionCount: Array.isArray(snapshot.sessions) ? snapshot.sessions.length : 0,
+        state: snapshot,
+      };
+      list.unshift(entry);
+      const trimmed = list.slice(0, MAX_BACKUPS);
+      localStorage.setItem(BACKUPS_KEY, JSON.stringify(trimmed));
+      renderBackupsList();
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  function maybeRunDailyBackup() {
+    const hasData =
+      state.sessions.length > 0 ||
+      Object.keys(state.drafts || {}).length > 0 ||
+      Object.keys(state.restDays || {}).length > 0;
+    if (!hasData) return;
+    const today = getTodayLocalISO();
+    const list = loadBackups();
+    const alreadyDone = list.some((b) => b.date === today && String(b.reason || '').startsWith('Auto diaria'));
+    if (!alreadyDone) {
+      saveBackup('Auto diaria');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Split Helpers (Editable Splits)
+  // ---------------------------------------------------------------------------
+  function getSplits() {
+    if (!Array.isArray(state.splits) || state.splits.length === 0) {
+      state.splits = defaultSplits();
+    }
+    return state.splits;
+  }
+
+  function getSplitById(id) {
+    const found = getSplits().find((s) => s.id === id);
+    if (found) return found;
+    if (SPLIT_META[id]) {
+      return { id, label: SPLIT_META[id].label, subtitle: SPLIT_META[id].subtitle, exercises: [] };
+    }
+    return { id: String(id || 'A'), label: String(id || 'Rutina'), subtitle: 'Sesión guardada', exercises: [] };
+  }
+
+  function ensureValidCurrentSplit() {
+    const splits = getSplits();
+    if (splits.some((s) => s.id === currentSplit)) return currentSplit;
+    currentSplit = splits[0].id;
+    return currentSplit;
+  }
+
+  function cloneTemplate(splitId) {
+    const found = getSplits().find((s) => s.id === splitId);
+    const list = found ? found.exercises : (TEMPLATES[splitId] || []);
+    return list.map((ex) => normalizeExercise({ ...ex, id: uid('ex'), weight: '' }));
+  }
+
+  function generateUniqueSplitId(baseRaw) {
+    const cleanBase = String(baseRaw || 'S')
+      .toUpperCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 10) || 'S';
+    const existing = new Set(getSplits().map((s) => s.id.toUpperCase()));
+    if (!existing.has(cleanBase)) return cleanBase;
+    let n = 2;
+    while (n < 99) {
+      const candidate = `${cleanBase.slice(0, 13)}${n}`;
+      if (!existing.has(candidate.toUpperCase())) return candidate;
+      n++;
+    }
+    return uid('S').slice(0, 12).toUpperCase();
+  }
+
   // ---------------------------------------------------------------------------
   // Runtime State
   // ---------------------------------------------------------------------------
   let state = loadState();
   let currentTab = 'hoy';
-  let logMode = 'exercises'; // 'exercises' | 'quick'
+  let logMode = state.logMode === 'quick' ? 'quick' : 'exercises';
   let currentDate = getTodayLocalISO();
-  let currentSplit = 'A';
+  let currentSplit = (state.splits && state.splits[0]?.id) || 'A';
   let currentExercises = [];
   let currentSessionNotes = '';
-  let currentSessionId = null; // null if not yet saved
+  let currentSessionRecovery = '';
+  let currentSessionJointPain = false;
+  let currentSessionId = null;
   let editingExerciseId = null;
+  let editingSplitDraft = null;
+  let pendingXlsxImport = null;
 
   let selectedWeekMonday = getMondayOfWeek(parseLocalISO(currentDate));
   let weekAnchorDate = parseLocalISO(currentDate);
@@ -572,6 +891,8 @@
   let currentLegendIdx = Math.floor(Math.random() * LEGENDS.length);
   let onboardingDraftPriorities = [];
   let onboardingDraftCycleDays = 4;
+  let lastDeletedExercise = null;
+  let inlineInputDebounceTimer = null;
 
   // Spark canvas state
   let sparkParticles = [];
@@ -584,8 +905,14 @@
   let timerRunning = false;
   let timerIntervalId = null;
   let timerEndAt = null;
+  let timerQueueNext = null;
+  let timerPhaseLabel = 'Descanso';
+
   let toastTimeoutId = null;
+  let toastActionHandler = null;
   let audioCtx = null;
+  let sheetJsPromise = null;
+  let multiSessionDialogEl = null;
 
   // ---------------------------------------------------------------------------
   // DOM References
@@ -614,26 +941,36 @@
     editingDateBanner: $('#editing-date-banner'),
     editingDateLabel: $('#editing-date-label'),
     btnBackToday: $('#btn-back-today'),
-    splitBtns: $$('[data-split]'),
+    coachBanner: $('#coach-banner'),
+    draftsBar: $('#drafts-bar'),
+    splitSwitcher: $('#split-switcher'),
     sessionDate: $('#session-date'),
     btnToggleRestDay: $('#btn-toggle-rest-day'),
     restDayCard: $('#rest-day-card'),
     lastSessionHint: $('#last-session-hint'),
     timerBar: $('.timer-bar'),
+    timerLabel: $('.timer-label'),
     timerDisplay: $('#timer-display'),
     timerPresets: $$('[data-timer]'),
     timerToggle: $('#timer-toggle'),
     timerReset: $('#timer-reset'),
+    supersetBar: $('#superset-bar'),
+    sessionStatusBadge: $('#session-status-badge'),
     logModeBtns: $$('[data-log-mode]'),
+    btnCopyPrevLoads: $('#btn-copy-prev-loads'),
+    btnStartQuickClean: $('#btn-start-quick-clean'),
     exerciseList: $('#exercise-list'),
     quickSetsPanel: $('#quick-sets-panel'),
     quickSetsList: $('#quick-sets-list'),
     btnAddExercise: $('#btn-add-exercise'),
     sessionNotes: $('#session-notes'),
+    fatigueBar: $('#fatigue-bar'),
+    recoveryBtns: $$('[data-recovery]'),
+    recoveryJoints: $('#recovery-joints'),
     sessionTotalSets: $('#session-total-sets'),
     btnNewBlank: $('#btn-new-blank'),
     btnSaveSession: $('#btn-save-session'),
-    // Dialog
+    // Exercise Dialog
     dialog: $('#add-exercise-dialog'),
     exerciseForm: $('#exercise-form'),
     dialogTitle: $('#dialog-title'),
@@ -671,14 +1008,43 @@
     volumePieLegend: $('#volume-pie-legend'),
     compliancePct: $('#compliance-pct'),
     volumeStatusChart: $('#volume-status-chart'),
+    cycleSummaryBar: $('#cycle-summary-bar'),
+    regionalCoverage: $('#regional-coverage'),
     weeklyMuscles: $('#weekly-muscles'),
+    weeklyOptionalMuscles: $('#weekly-optional-muscles'),
+    pellandRefDetails: $('#pelland-ref-details'),
+    pellandRefBody: $('#pelland-ref-body'),
     // Historial
-    historyFilters: $$('[data-history-filter]'),
+    historyFilterBar: $('#history-filter-bar'),
+    historyPrStrip: $('#history-pr-strip'),
     historyList: $('#history-list'),
     // Ajustes
     soundToggle: $('#sound-toggle'),
     btnOpenOnboarding: $('#btn-open-onboarding'),
+    splitsEditor: $('#splits-editor'),
+    btnAddSplit: $('#btn-add-split'),
+    btnShareSplit: $('#btn-share-split'),
+    inputImportTplCode: $('#input-import-tpl-code'),
+    btnImportTplCode: $('#btn-import-tpl-code'),
     targetsEditor: $('#targets-editor'),
+    backupsList: $('#backups-list'),
+    // Split Editor Dialog
+    splitEditorDialog: $('#split-editor-dialog'),
+    splitEditorForm: $('#split-editor-form'),
+    splitEditorTitle: $('#split-editor-title'),
+    splitEdId: $('#split-ed-id'),
+    splitEdLabel: $('#split-ed-label'),
+    splitEdSubtitle: $('#split-ed-subtitle'),
+    splitEdExercises: $('#split-ed-exercises'),
+    btnSplitEdAddEx: $('#btn-split-ed-add-ex'),
+    btnSplitEdDelete: $('#btn-split-ed-delete'),
+    btnSplitEdCancel: $('#btn-split-ed-cancel'),
+    btnSplitEdSave: $('#btn-split-ed-save'),
+    // XLSX Preview Dialog
+    xlsxPreviewDialog: $('#xlsx-preview-dialog'),
+    xlsxPreviewBody: $('#xlsx-preview-body'),
+    btnXlsxCancel: $('#btn-xlsx-cancel'),
+    btnXlsxConfirm: $('#btn-xlsx-confirm'),
     // Onboarding dialog
     onboardingDialog: $('#onboarding-dialog'),
     onboardingMuscles: $('#onboarding-muscles'),
@@ -696,23 +1062,57 @@
     btnImportJson: $('#btn-import-json'),
     inputImportJson: $('#input-import-json'),
     btnExportCsv: $('#btn-export-csv'),
+    btnExportXlsx: $('#btn-export-xlsx'),
+    btnImportXlsx: $('#btn-import-xlsx'),
+    inputImportXlsx: $('#input-import-xlsx'),
     btnSeedDemo: $('#btn-seed-demo'),
     btnClearAll: $('#btn-clear-all'),
     // Toast
     toast: $('#toast'),
   };
 
+  // Expose public bridge for cloud.js
+  window.FORJA_API = {
+    saveBackup,
+    getStateSnapshot: () => state,
+  };
+
   // ---------------------------------------------------------------------------
   // Toast & Theme
   // ---------------------------------------------------------------------------
-  function showToast(message) {
+  function showToast(message, options = null) {
     if (!els.toast) return;
-    els.toast.textContent = message;
-    els.toast.classList.add('is-visible');
     if (toastTimeoutId) clearTimeout(toastTimeoutId);
+    toastActionHandler = null;
+
+    if (options && options.actionLabel && typeof options.onAction === 'function') {
+      els.toast.textContent = '';
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = message;
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = 'btn btn-ghost btn-sm toast-action-btn';
+      actionBtn.textContent = options.actionLabel;
+      toastActionHandler = options.onAction;
+      actionBtn.addEventListener('click', () => {
+        const fn = toastActionHandler;
+        toastActionHandler = null;
+        els.toast.classList.remove('is-visible');
+        if (toastTimeoutId) clearTimeout(toastTimeoutId);
+        if (fn) fn();
+      });
+      els.toast.appendChild(msgSpan);
+      els.toast.appendChild(actionBtn);
+    } else {
+      els.toast.textContent = message;
+    }
+
+    els.toast.classList.add('is-visible');
+    const duration = options?.duration || 2600;
     toastTimeoutId = setTimeout(() => {
+      toastActionHandler = null;
       els.toast.classList.remove('is-visible');
-    }, 2600);
+    }, duration);
   }
 
   function applyPalette(palette) {
@@ -740,14 +1140,6 @@
       els.themeToggle.innerHTML = isDark
         ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>'
         : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-    }
-  }
-
-  function applyTheme(theme) {
-    if (theme === 'light') {
-      applyPalette('tiza');
-    } else {
-      applyPalette(state.lastDarkPalette && state.lastDarkPalette !== 'tiza' ? state.lastDarkPalette : 'hierro');
     }
   }
 
@@ -813,19 +1205,28 @@
     onboardingDraftPriorities = [...(state.profile?.priorityIds || [])];
     onboardingDraftCycleDays = clampInt(state.profile?.cycleDays, 2, 7, 4);
     renderOnboardingChoices();
-    if (typeof els.onboardingDialog.showModal === 'function') {
-      if (!els.onboardingDialog.open) els.onboardingDialog.showModal();
-    } else {
-      els.onboardingDialog.setAttribute('open', '');
-    }
+    openDialog(els.onboardingDialog);
   }
 
   function closeOnboardingDialog() {
-    if (!els.onboardingDialog) return;
-    if (typeof els.onboardingDialog.close === 'function') {
-      if (els.onboardingDialog.open) els.onboardingDialog.close();
+    closeDialog(els.onboardingDialog);
+  }
+
+  function openDialog(dialogEl) {
+    if (!dialogEl) return;
+    if (typeof dialogEl.showModal === 'function') {
+      if (!dialogEl.open) dialogEl.showModal();
     } else {
-      els.onboardingDialog.removeAttribute('open');
+      dialogEl.setAttribute('open', '');
+    }
+  }
+
+  function closeDialog(dialogEl) {
+    if (!dialogEl) return;
+    if (typeof dialogEl.close === 'function') {
+      if (dialogEl.open) dialogEl.close();
+    } else {
+      dialogEl.removeAttribute('open');
     }
   }
 
@@ -838,7 +1239,6 @@
       cycleDays: clampInt(onboardingDraftCycleDays, 2, 7, 4),
     };
 
-    // Gently bump weekly targets if a newly prioritized muscle has a low ceiling
     for (const id of nextPriorities) {
       if (!prevPriorities.has(id)) {
         const cur = getMuscleTarget(id);
@@ -851,12 +1251,15 @@
       }
     }
 
+    touchConfigTimestamp();
     saveState();
     closeOnboardingDialog();
     populateMuscleSelect();
     populateExercisePresetSelect();
     renderHeader();
+    renderCoachBanner();
     renderExercises();
+    renderQuickSetsList();
     renderWeekView();
     renderTargetsEditor();
     playSaveChord();
@@ -868,6 +1271,7 @@
       ...(state.profile || { priorityIds: ['espalda', 'biceps'], cycleDays: 4 }),
       onboardingDone: true,
     };
+    touchConfigTimestamp();
     saveState();
     closeOnboardingDialog();
   }
@@ -905,7 +1309,7 @@
       osc.start(now);
       osc.stop(now + 0.07);
     } catch {
-      // ignore audio errors
+      // ignore
     }
   }
 
@@ -915,7 +1319,7 @@
       const ctx = getAudioContext();
       if (!ctx) return;
       const now = ctx.currentTime;
-      const freqs = [293.66, 440, 587.33]; // D4 - A4 - D5 metallic fifth
+      const freqs = [293.66, 440, 587.33];
       freqs.forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -931,7 +1335,34 @@
         osc.stop(start + 0.45);
       });
     } catch {
-      // ignore audio errors
+      // ignore
+    }
+  }
+
+  function playGentleBeep() {
+    if (!state.soundEnabled) return;
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const playTone = (freq, start, duration, gainPeak = 0.14) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      };
+      playTone(880, now, 0.55, 0.14);
+      playTone(1318.5, now, 0.32, 0.07);
+      playTone(880, now + 0.28, 0.65, 0.13);
+    } catch {
+      // ignore
     }
   }
 
@@ -961,7 +1392,7 @@
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 110 + Math.random() * 290;
-      const life = 0.55 + Math.random() * 0.35; // <= ~0.9s
+      const life = 0.55 + Math.random() * 0.35;
       sparkParticles.push({
         x: cx,
         y: cy,
@@ -1003,7 +1434,7 @@
     for (const p of sparkParticles) {
       p.life -= dt;
       if (p.life <= 0) continue;
-      p.vy += 460 * dt; // gravity
+      p.vy += 460 * dt;
       p.vx *= 0.98;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -1053,6 +1484,184 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Unified 7-Day Window Helper (respects state.windowMode)
+  // ---------------------------------------------------------------------------
+  function getStatsWindowForDate(isoDate) {
+    const anchor = parseLocalISO(isoDate || getTodayLocalISO());
+    if (state.windowMode === 'calendar') {
+      const startDate = getMondayOfWeek(anchor);
+      const endDate = addDays(startDate, 6);
+      return {
+        startDate,
+        endDate,
+        startISO: toLocalISO(startDate),
+        endISO: toLocalISO(endDate),
+      };
+    }
+    const endDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+    const startDate = addDays(endDate, -6);
+    return {
+      startDate,
+      endDate,
+      startISO: toLocalISO(startDate),
+      endISO: toLocalISO(endDate),
+    };
+  }
+
+  function getActiveWindowRange() {
+    return getStatsWindowForDate(toLocalISO(weekAnchorDate));
+  }
+
+  function computeRangeStats(startDate, endDate) {
+    const startISO = toLocalISO(startDate);
+    const endISO = toLocalISO(endDate);
+
+    const weekSessions = state.sessions.filter(
+      (s) => s.date >= startISO && s.date <= endISO
+    );
+
+    const byMuscle = {};
+    for (const m of DEFAULT_MUSCLES) byMuscle[m.id] = 0;
+
+    let totalSets = 0;
+    let prioritySets = 0;
+    const daysWithSession = {};
+
+    for (const s of weekSessions) {
+      daysWithSession[s.date] = (daysWithSession[s.date] || 0) + countSessionSets(s.exercises);
+      for (const ex of s.exercises) {
+        const sets = clampInt(ex.sets, 0, 20, 0);
+        if (byMuscle[ex.muscle] !== undefined) {
+          byMuscle[ex.muscle] += sets;
+        }
+        totalSets += sets;
+        if (isPriorityMuscle(ex.muscle)) prioritySets += sets;
+      }
+    }
+
+    return {
+      startISO,
+      endISO,
+      sessions: weekSessions,
+      sessionCount: weekSessions.length,
+      totalSets,
+      prioritySets,
+      byMuscle,
+      daysWithSession,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Progression & History Lookup Helpers
+  // ---------------------------------------------------------------------------
+  function findPreviousExercise(name, muscle, excludeDate) {
+    const targetName = normalizeExerciseName(name);
+    if (!targetName) return null;
+
+    const candidates = state.sessions
+      .filter((s) => !excludeDate || s.date < excludeDate)
+      .sort((a, b) => {
+        if (b.date !== a.date) return b.date.localeCompare(a.date);
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      });
+
+    let fallbackMatch = null;
+    for (const s of candidates) {
+      for (const ex of s.exercises) {
+        if (ex.quickLog) continue;
+        if (normalizeExerciseName(ex.name) !== targetName) continue;
+        if (muscle && ex.muscle !== muscle && !fallbackMatch) {
+          fallbackMatch = { ex, date: s.date, split: s.split };
+          continue;
+        }
+        if (parseWeightNumber(ex.weight) > 0) {
+          return { ex, date: s.date, split: s.split };
+        }
+        if (!fallbackMatch) {
+          fallbackMatch = { ex, date: s.date, split: s.split };
+        }
+      }
+    }
+    return fallbackMatch;
+  }
+
+  function computeTrendMeta(ex, prevMatch) {
+    if (!prevMatch || ex.quickLog) return null;
+    const currT = estimateTonnage(ex);
+    const prevT = estimateTonnage(prevMatch.ex);
+    if (currT <= 0 || prevT <= 0) return null;
+    const pct = Math.round(((currT - prevT) / prevT) * 100);
+    if (pct > 1) return { cls: 'is-up', label: `↑ +${pct}%`, dir: 'up' };
+    if (pct < -1) return { cls: 'is-down', label: `↓ ${pct}%`, dir: 'down' };
+    return { cls: 'is-eq', label: '=', dir: 'eq' };
+  }
+
+  function getRepWarningText(ex) {
+    if (!ex || ex.quickLog) return '';
+    const bounds = parseRepBounds(ex.reps);
+    if (!bounds) return '';
+    if (bounds.min < 6 || bounds.max > 12) {
+      return 'Fuera de 6–12 reps';
+    }
+    return '';
+  }
+
+  function computeBestPRs() {
+    const map = new Map();
+    for (const s of state.sessions) {
+      for (const ex of s.exercises) {
+        if (ex.quickLog) continue;
+        const w = parseWeightNumber(ex.weight);
+        const r = parseMidReps(ex.reps);
+        if (w <= 0 || r < 1) continue;
+        const e1rm = roundHalf(estimate1RM(w, r));
+        if (e1rm <= 0) continue;
+        const key = normalizeExerciseName(ex.name);
+        if (!key) continue;
+        const existing = map.get(key);
+        if (!existing || e1rm > existing.e1rm || (e1rm === existing.e1rm && s.date > existing.date)) {
+          map.set(key, {
+            key,
+            name: ex.name,
+            muscle: ex.muscle,
+            e1rm,
+            weight: w,
+            reps: ex.reps || fmtKg(r),
+            date: s.date,
+          });
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.e1rm - a.e1rm);
+  }
+
+  function isOverlapDay(isoDate, currentExercisesList = null, splitId = '') {
+    const yesterdayISO = toLocalISO(addDays(parseLocalISO(isoDate), -1));
+    const ySessions = state.sessions.filter((s) => s.date === yesterdayISO);
+    if (ySessions.length === 0) return false;
+
+    let yChestBack = 0;
+    let yWasA = false;
+    for (const s of ySessions) {
+      if (s.split === 'A') yWasA = true;
+      for (const ex of s.exercises) {
+        if (ex.muscle === 'pecho' || ex.muscle === 'espalda') {
+          yChestBack += clampInt(ex.sets, 0, 20, 0);
+        }
+      }
+    }
+    const yesterdayHeavyPushPull = yChestBack >= 4 || (yWasA && yChestBack > 0);
+    if (!yesterdayHeavyPushPull) return false;
+
+    const list = currentExercisesList || [];
+    const armsSets = list
+      .filter((ex) => ex.muscle === 'biceps' || ex.muscle === 'triceps')
+      .reduce((acc, ex) => acc + clampInt(ex.sets, 0, 20, 0), 0);
+
+    return armsSets >= 2 || (splitId === 'B' && armsSets >= 0 && list.length === 0);
+  }
+
+  // ---------------------------------------------------------------------------
   // Header & Navigation
   // ---------------------------------------------------------------------------
   function renderHeader() {
@@ -1060,9 +1669,10 @@
       els.headerTodayLabel.textContent = formatLongDate(getTodayLocalISO());
     }
     if (els.headerWeekBadge) {
-      const todayMonday = getMondayOfWeek(parseLocalISO(getTodayLocalISO()));
-      const stats = computeWeekStats(todayMonday);
-      els.headerWeekBadge.textContent = `${stats.totalSets} series · sem`;
+      const win = getStatsWindowForDate(getTodayLocalISO());
+      const stats = computeRangeStats(win.startDate, win.endDate);
+      const suffix = state.windowMode === 'calendar' ? 'sem' : '7d';
+      els.headerWeekBadge.textContent = `${stats.totalSets} series · ${suffix}`;
     }
   }
 
@@ -1083,14 +1693,63 @@
     if (tab === 'semana') renderWeekView();
     if (tab === 'historial') renderHistoryView();
     if (tab === 'ajustes') {
+      renderSplitsEditor();
       renderTargetsEditor();
+      renderBackupsList();
       renderPlateCalculator();
       renderRmEstimator();
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Session Loading & Saving (Hoy)
+  // Dynamic Split Switcher & History Filter Bar
+  // ---------------------------------------------------------------------------
+  function renderSplitSwitcher() {
+    if (!els.splitSwitcher) return;
+    const splits = getSplits();
+    els.splitSwitcher.innerHTML = splits
+      .map((s) => {
+        const active = s.id === currentSplit;
+        return `
+          <button type="button" class="split-btn ${active ? 'is-active' : ''}" data-split="${escapeHtml(s.id)}" aria-pressed="${active}">
+            <span class="split-code">${escapeHtml(s.label)}</span>
+            <span class="split-sub">${escapeHtml(s.subtitle || 'Libre')}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  function renderHistoryFilterBar() {
+    if (!els.historyFilterBar) return;
+    const splits = getSplits();
+    const knownIds = new Set(splits.map((s) => s.id));
+    const orphanIds = [];
+    for (const s of state.sessions) {
+      if (!knownIds.has(s.split) && !orphanIds.includes(s.split)) {
+        orphanIds.push(s.split);
+      }
+    }
+    if (historyFilter !== 'all' && !knownIds.has(historyFilter) && !orphanIds.includes(historyFilter)) {
+      historyFilter = 'all';
+    }
+
+    const buttons = [
+      { id: 'all', label: 'Todas' },
+      ...splits.map((s) => ({ id: s.id, label: s.label })),
+      ...orphanIds.map((id) => ({ id, label: getSplitById(id).label })),
+    ];
+
+    els.historyFilterBar.innerHTML = buttons
+      .map((b) => {
+        const active = b.id === historyFilter;
+        return `<button type="button" class="filter-btn ${active ? 'is-active' : ''}" data-history-filter="${escapeHtml(b.id)}" aria-pressed="${active}">${escapeHtml(b.label)}</button>`;
+      })
+      .join('');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Session Loading, Status, Drafts Bar, Coach Banner & Fatigue
   // ---------------------------------------------------------------------------
   function loadSessionForContext(date, split) {
     currentDate = date;
@@ -1100,11 +1759,7 @@
       els.sessionDate.value = date;
     }
 
-    for (const btn of els.splitBtns) {
-      const active = btn.dataset.split === split;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
+    renderSplitSwitcher();
 
     const existing = state.sessions.find((s) => s.date === date && s.split === split);
     const draft = state.drafts[sessionKey(date, split)];
@@ -1112,14 +1767,20 @@
     if (existing) {
       currentSessionId = existing.id;
       currentSessionNotes = existing.notes || '';
+      currentSessionRecovery = normalizeRecovery(existing.recovery);
+      currentSessionJointPain = Boolean(existing.jointPain);
       currentExercises = existing.exercises.map((ex) => normalizeExercise({ ...ex }));
     } else if (draft) {
       currentSessionId = null;
       currentSessionNotes = draft.notes || '';
+      currentSessionRecovery = normalizeRecovery(draft.recovery);
+      currentSessionJointPain = Boolean(draft.jointPain);
       currentExercises = draft.exercises.map((ex) => normalizeExercise({ ...ex }));
     } else {
       currentSessionId = null;
       currentSessionNotes = '';
+      currentSessionRecovery = '';
+      currentSessionJointPain = false;
       currentExercises = cloneTemplate(split);
     }
 
@@ -1129,10 +1790,37 @@
 
     renderEditingBanner();
     renderRestDayState();
+    renderFatigueControls();
+    renderCoachBanner();
+    renderDraftsBar();
+    renderSessionStatusBadge();
     renderLastSessionHint();
+    renderSupersetBar();
     renderExercises();
     renderQuickSetsList();
+    updateQuickCleanButton();
     updateSessionTotalSets();
+  }
+
+  function loadSessionById(sessionId) {
+    const s = state.sessions.find((item) => item.id === sessionId);
+    if (!s) return;
+    loadSessionForContext(s.date, s.split);
+    if (s.id !== currentSessionId) {
+      currentSessionId = s.id;
+      currentSessionNotes = s.notes || '';
+      currentSessionRecovery = normalizeRecovery(s.recovery);
+      currentSessionJointPain = Boolean(s.jointPain);
+      currentExercises = s.exercises.map((ex) => normalizeExercise({ ...ex }));
+      if (els.sessionNotes) els.sessionNotes.value = currentSessionNotes;
+      renderFatigueControls();
+      renderSessionStatusBadge();
+      renderSupersetBar();
+      renderExercises();
+      renderQuickSetsList();
+      updateQuickCleanButton();
+      updateSessionTotalSets();
+    }
   }
 
   function renderEditingBanner() {
@@ -1144,6 +1832,149 @@
       const prefix = currentDate < todayISO ? 'Editando' : 'Planificando';
       els.editingDateLabel.textContent = `${prefix}: ${formatLongDate(currentDate)}`;
     }
+  }
+
+  function renderSessionStatusBadge() {
+    if (!els.sessionStatusBadge) return;
+    els.sessionStatusBadge.classList.remove('is-saved', 'is-dirty');
+    if (currentSessionId) {
+      els.sessionStatusBadge.textContent = 'Guardada';
+      els.sessionStatusBadge.classList.add('is-saved');
+      return;
+    }
+    const draft = state.drafts[sessionKey(currentDate, currentSplit)];
+    if (hasNonEmptyDraft(draft)) {
+      els.sessionStatusBadge.textContent = 'Borrador sin guardar';
+      els.sessionStatusBadge.classList.add('is-dirty');
+    } else {
+      els.sessionStatusBadge.textContent = 'Borrador sin guardar';
+    }
+  }
+
+  function renderDraftsBar() {
+    if (!els.draftsBar) return;
+    const entries = Object.entries(state.drafts || {})
+      .filter(([, d]) => hasNonEmptyDraft(d))
+      .sort((a, b) => (b[1].date || '').localeCompare(a[1].date || ''));
+
+    if (entries.length === 0) {
+      els.draftsBar.hidden = true;
+      els.draftsBar.innerHTML = '';
+      return;
+    }
+
+    els.draftsBar.hidden = false;
+    const chipsHtml = entries
+      .map(([key, d]) => {
+        const sets = countSessionSets(d.exercises);
+        const splitMeta = getSplitById(d.split);
+        const isCurrent = d.date === currentDate && d.split === currentSplit && !currentSessionId;
+        return `
+          <div class="draft-chip ${isCurrent ? 'is-current' : ''}" data-draft-key="${escapeHtml(key)}">
+            <span class="draft-chip-info">
+              <strong>${escapeHtml(formatShortDate(d.date))}</strong> · ${escapeHtml(splitMeta.label)} · <span class="mono">${sets}s</span>
+              ${isCurrent ? ' <em>(abierto)</em>' : ''}
+            </span>
+            <span class="draft-chip-actions">
+              ${!isCurrent ? '<button type="button" class="btn btn-ghost btn-sm" data-draft-action="open">Retomar</button>' : ''}
+              <button type="button" class="btn btn-danger btn-sm" data-draft-action="discard" aria-label="Descartar borrador">Descartar</button>
+            </span>
+          </div>
+        `;
+      })
+      .join('');
+
+    els.draftsBar.innerHTML = `
+      <span class="drafts-bar-label">Borradores sin guardar (${entries.length}):</span>
+      <div class="drafts-bar-list">${chipsHtml}</div>
+    `;
+  }
+
+  function renderCoachBanner() {
+    if (!els.coachBanner) return;
+    const dObj = parseLocalISO(currentDate);
+    const stats7 = computeRangeStats(addDays(dObj, -6), dObj);
+    const cycleGoal = clampInt(state.profile?.cycleDays, 2, 7, 4);
+
+    // Consecutive training days ending yesterday
+    let consecutive = 0;
+    for (let i = 1; i <= 7; i++) {
+      const iso = toLocalISO(addDays(dObj, -i));
+      const trained = state.sessions.some((s) => s.date === iso && countSessionSets(s.exercises) > 0);
+      if (trained && !state.restDays[iso]) consecutive++;
+      else break;
+    }
+
+    const sessionsPrior6 = state.sessions.filter(
+      (s) => s.date >= toLocalISO(addDays(dObj, -6)) && s.date < currentDate && countSessionSets(s.exercises) > 0
+    ).length;
+    const hasSavedToday = state.sessions.some((s) => s.date === currentDate && countSessionSets(s.exercises) > 0);
+
+    // Compute split deficits
+    const candidateSplits = getSplits().filter((s) => Array.isArray(s.exercises) && s.exercises.length > 0);
+    let bestSplit = null;
+    let bestScore = -1;
+    let bestReason = '';
+
+    for (const s of candidateSplits) {
+      const muscles = Array.from(new Set(s.exercises.map((ex) => ex.muscle)));
+      let deficitScore = 0;
+      const topDeficits = [];
+      for (const mid of muscles) {
+        const t = getMuscleTarget(mid);
+        const actual = stats7.byMuscle[mid] || 0;
+        const diff = Math.max(0, t.min - actual);
+        if (diff > 0) {
+          const prio = isPriorityMuscle(mid);
+          deficitScore += diff * (prio ? 1.4 : 1);
+          topDeficits.push({ name: getMuscleById(mid).name, diff, prio });
+        }
+      }
+      const lastDate = state.sessions
+        .filter((ses) => ses.split === s.id && ses.date < currentDate)
+        .map((ses) => ses.date)
+        .sort()
+        .pop() || '0000-00-00';
+
+      if (
+        deficitScore > bestScore ||
+        (deficitScore === bestScore && bestSplit && lastDate < bestSplit.lastDate)
+      ) {
+        bestScore = deficitScore;
+        bestSplit = { ...s, lastDate };
+        topDeficits.sort((a, b) => (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || b.diff - a.diff);
+        bestReason = topDeficits.length > 0
+          ? `Déficit en ${topDeficits.slice(0, 2).map((d) => d.name).join(' y ')}`
+          : 'Mantenimiento equilibrado';
+      }
+    }
+
+    const overlapWarn = isOverlapDay(currentDate, currentExercises, currentSplit);
+    const recommendRest = !hasSavedToday && (consecutive >= 3 || sessionsPrior6 >= cycleGoal);
+
+    let mainHtml = '';
+    if (recommendRest) {
+      const why = consecutive >= 3
+        ? `${consecutive} días seguidos entrenando`
+        : `ya llevas ${sessionsPrior6}/${cycleGoal} sesiones en 7 días`;
+      mainHtml = `<strong>¿Qué me toca hoy?</strong> Descanso recomendado (${escapeHtml(why)}).`;
+    } else if (hasSavedToday) {
+      mainHtml = `<strong>Sesión de hoy registrada.</strong> Próximo objetivo en ciclo móvil: ${bestSplit ? `<strong>${escapeHtml(bestSplit.label)}</strong> (${escapeHtml(bestReason)})` : 'mantener constancia'}.`;
+    } else if (bestSplit) {
+      const switchBtn = bestSplit.id !== currentSplit
+        ? `<button type="button" class="btn btn-ghost btn-sm coach-switch-btn" data-coach-split="${escapeHtml(bestSplit.id)}">Ir a ${escapeHtml(bestSplit.label)}</button>`
+        : '';
+      mainHtml = `<span><strong>¿Qué me toca hoy?</strong> ${escapeHtml(bestSplit.label)} · <span class="muted">${escapeHtml(bestReason)}</span></span>${switchBtn}`;
+    } else {
+      mainHtml = `<strong>¿Qué me toca hoy?</strong> Elige o crea una rutina para recibir recomendaciones.`;
+    }
+
+    const warnHtml = overlapWarn
+      ? `<div class="coach-warn-line">⚠️ Bíceps/tríceps trabajaron indirecto ayer → cuida codos, empieza en RIR 1–2.</div>`
+      : '';
+
+    els.coachBanner.classList.toggle('is-warn', overlapWarn);
+    els.coachBanner.innerHTML = `<div class="coach-main-line">${mainHtml}</div>${warnHtml}`;
   }
 
   function renderRestDayState() {
@@ -1169,8 +2000,21 @@
     playMetallicClick(true);
     saveState();
     renderRestDayState();
+    renderCoachBanner();
     renderWeekView();
     renderHistoryView();
+  }
+
+  function renderFatigueControls() {
+    for (const btn of els.recoveryBtns) {
+      const val = btn.dataset.recovery;
+      const selected = val === currentSessionRecovery;
+      btn.classList.toggle('is-selected', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+    }
+    if (els.recoveryJoints) {
+      els.recoveryJoints.checked = Boolean(currentSessionJointPain);
+    }
   }
 
   function persistCurrentEdits() {
@@ -1182,26 +2026,46 @@
           date: currentDate,
           split: currentSplit,
           notes: currentSessionNotes,
+          recovery: normalizeRecovery(currentSessionRecovery),
+          jointPain: Boolean(currentSessionJointPain),
           exercises: currentExercises.map((ex) => normalizeExercise({ ...ex })),
           updatedAt: new Date().toISOString(),
         };
         delete state.drafts[sessionKey(currentDate, currentSplit)];
         saveState();
         renderHeader();
+        renderSessionStatusBadge();
+        renderDraftsBar();
         return;
       }
     }
 
-    state.drafts[sessionKey(currentDate, currentSplit)] = {
-      date: currentDate,
-      split: currentSplit,
-      notes: currentSessionNotes,
-      exercises: currentExercises.map((ex) => normalizeExercise({ ...ex })),
-    };
+    const key = sessionKey(currentDate, currentSplit);
+    const hasContent = currentExercises.length > 0 || currentSessionNotes.trim() !== '';
+    if (hasContent) {
+      state.drafts[key] = {
+        date: currentDate,
+        split: currentSplit,
+        notes: currentSessionNotes,
+        recovery: normalizeRecovery(currentSessionRecovery),
+        jointPain: Boolean(currentSessionJointPain),
+        exercises: currentExercises.map((ex) => normalizeExercise({ ...ex })),
+        updatedAt: new Date().toISOString(),
+      };
+    } else {
+      delete state.drafts[key];
+    }
     saveState();
+    renderSessionStatusBadge();
+    renderDraftsBar();
   }
 
   function saveCurrentSession() {
+    if (inlineInputDebounceTimer) {
+      clearTimeout(inlineInputDebounceTimer);
+      inlineInputDebounceTimer = null;
+    }
+
     const activeExercises = currentExercises.map((ex) => normalizeExercise({ ...ex }));
     const total = countSessionSets(activeExercises);
 
@@ -1210,15 +2074,29 @@
       return;
     }
 
-    const existingIdx = state.sessions.findIndex(
-      (s) => s.date === currentDate && s.split === currentSplit
-    );
+    const quickCount = activeExercises.filter((ex) => ex.quickLog).length;
+    const emptyTemplateCount = activeExercises.filter(
+      (ex) => !ex.quickLog && (!ex.weight || String(ex.weight).trim() === '')
+    ).length;
+
+    if (quickCount > 0 && emptyTemplateCount > 0) {
+      const ok = confirm(
+        `Aviso: esta sesión mezcla ${quickCount} entrada(s) rápidas con ${emptyTemplateCount} ejercicio(s) de plantilla sin peso cargado.\n\n¿Guardar todo junto?\n(Pulsa Cancelar para revisarlo o usar "Empezar rápido desde 0" en Modo rápido.)`
+      );
+      if (!ok) return;
+    }
+
+    const existingIdx = currentSessionId
+      ? state.sessions.findIndex((s) => s.id === currentSessionId)
+      : state.sessions.findIndex((s) => s.date === currentDate && s.split === currentSplit);
 
     const record = {
       id: existingIdx !== -1 ? state.sessions[existingIdx].id : uid('ses'),
       date: currentDate,
       split: currentSplit,
       notes: (els.sessionNotes ? els.sessionNotes.value : currentSessionNotes).trim(),
+      recovery: normalizeRecovery(currentSessionRecovery),
+      jointPain: Boolean(currentSessionJointPain),
       exercises: activeExercises,
       updatedAt: new Date().toISOString(),
     };
@@ -1235,6 +2113,9 @@
     saveState();
 
     renderHeader();
+    renderSessionStatusBadge();
+    renderDraftsBar();
+    renderCoachBanner();
     renderLastSessionHint();
     renderWeekView();
     renderHistoryView();
@@ -1250,15 +2131,38 @@
 
   function clearCurrentSession() {
     const hasContent = currentExercises.length > 0 || currentSessionNotes.trim() !== '';
-    if (hasContent && !confirm('¿Limpiar los ejercicios de esta sesión en pantalla?')) {
+    if (currentSessionId) {
+      if (!confirm('Esta sesión ya está GUARDADA. ¿Seguro que quieres vaciar sus ejercicios?\n(Se guardará una copia automática antes de limpiar.)')) {
+        return;
+      }
+      saveBackup('Antes de limpiar sesión');
+    } else if (hasContent && !confirm('¿Limpiar los ejercicios de esta sesión en pantalla?')) {
       return;
     }
+
     currentExercises = [];
     currentSessionNotes = '';
+    currentSessionRecovery = '';
+    currentSessionJointPain = false;
     if (els.sessionNotes) els.sessionNotes.value = '';
-    persistCurrentEdits();
+
+    if (currentSessionId) {
+      persistCurrentEdits();
+    } else {
+      delete state.drafts[sessionKey(currentDate, currentSplit)];
+      saveState();
+    }
+
+    renderFatigueControls();
+    renderSupersetBar();
     renderExercises();
+    renderQuickSetsList();
+    updateQuickCleanButton();
     updateSessionTotalSets();
+    renderSessionStatusBadge();
+    renderDraftsBar();
+    renderCoachBanner();
+    renderHeader();
     showToast('Sesión limpiada');
   }
 
@@ -1273,12 +2177,12 @@
       .filter((s) => s.split === currentSplit && s.date < currentDate)
       .sort((a, b) => b.date.localeCompare(a.date))[0];
 
+    const splitMeta = getSplitById(currentSplit);
     if (!previous) {
-      const meta = SPLIT_META[currentSplit] || SPLIT_META.A;
-      els.lastSessionHint.innerHTML = `Sin sesión previa de <strong>${escapeHtml(meta.label)}</strong>. ${
-        currentSplit === 'C'
+      els.lastSessionHint.innerHTML = `Sin sesión previa de <strong>${escapeHtml(splitMeta.label)}</strong>. ${
+        (splitMeta.exercises || []).length === 0
           ? 'Añade ejercicios libres para este día.'
-          : 'Plantilla base cargada según La Meseta.'
+          : 'Plantilla base cargada según tu rutina.'
       }`;
       return;
     }
@@ -1287,14 +2191,53 @@
     const top = previous.exercises
       .filter((ex) => ex.sets > 0)
       .slice(0, 3)
-      .map((ex) => `${escapeHtml(ex.name)} (${ex.sets}s)`)
+      .map((ex) => {
+        const w = ex.weight ? ` ${escapeHtml(ex.weight)}kg` : '';
+        return `${escapeHtml(ex.name)} (${ex.sets}s${w})`;
+      })
       .join(' · ');
 
-    els.lastSessionHint.innerHTML = `Última <strong>${escapeHtml(SPLIT_META[previous.split].label)}</strong> (${escapeHtml(formatShortDate(previous.date))}): <strong>${total} series</strong>${top ? ` — ${top}` : ''}`;
+    els.lastSessionHint.innerHTML = `Última <strong>${escapeHtml(getSplitById(previous.split).label)}</strong> (${escapeHtml(formatShortDate(previous.date))}): <strong>${total} series</strong>${top ? ` — ${top}` : ''}`;
   }
 
-  function setLogMode(mode) {
+  // ---------------------------------------------------------------------------
+  // Log Mode (Por ejercicios / Modo rápido)
+  // ---------------------------------------------------------------------------
+  function updateQuickCleanButton() {
+    if (!els.btnStartQuickClean) return;
+    const hasEmptyTemplate = currentExercises.some(
+      (ex) => !ex.quickLog && (!ex.weight || String(ex.weight).trim() === '')
+    );
+    els.btnStartQuickClean.hidden = !(logMode === 'quick' && hasEmptyTemplate);
+  }
+
+  function startQuickClean() {
+    const emptyTemplate = currentExercises.filter(
+      (ex) => !ex.quickLog && (!ex.weight || String(ex.weight).trim() === '')
+    );
+    if (emptyTemplate.length === 0) {
+      updateQuickCleanButton();
+      return;
+    }
+    if (!confirm(`¿Quitar ${emptyTemplate.length} ejercicio(s) de plantilla sin peso para empezar el Modo rápido desde 0?`)) {
+      return;
+    }
+    currentExercises = currentExercises.filter(
+      (ex) => ex.quickLog || (ex.weight && String(ex.weight).trim() !== '')
+    );
+    persistCurrentEdits();
+    renderExercises();
+    renderQuickSetsList();
+    renderSupersetBar();
+    updateQuickCleanButton();
+    updateSessionTotalSets();
+    renderHeader();
+    showToast('Plantilla limpia · modo rápido desde 0');
+  }
+
+  function setLogMode(mode, shouldSave = true) {
     logMode = mode === 'quick' ? 'quick' : 'exercises';
+    state.logMode = logMode;
     for (const btn of els.logModeBtns) {
       const active = btn.dataset.logMode === logMode;
       btn.classList.toggle('is-active', active);
@@ -1303,12 +2246,15 @@
     const isQuick = logMode === 'quick';
     if (els.exerciseList) els.exerciseList.hidden = isQuick;
     if (els.btnAddExercise) els.btnAddExercise.hidden = isQuick;
+    if (els.btnCopyPrevLoads) els.btnCopyPrevLoads.hidden = isQuick;
     if (els.quickSetsPanel) els.quickSetsPanel.hidden = !isQuick;
+    updateQuickCleanButton();
     if (isQuick) {
       renderQuickSetsList();
     } else {
       renderExercises();
     }
+    if (shouldSave) saveState();
   }
 
   function renderQuickSetsList() {
@@ -1349,6 +2295,7 @@
               <div class="quick-muscle-meta mono">Obj. ${target.min}–${target.max}${breakdown}</div>
             </div>
             <div class="sets-stepper" aria-label="Series directas ${escapeHtml(m.name)}">
+              ${baseSets > 0 ? `<button type="button" class="btn btn-ghost btn-sm quick-view-btn" data-quick-action="view" title="Ver ejercicios">Ver</button>` : ''}
               <button type="button" class="stepper-btn" data-quick-action="dec" aria-label="Restar serie de ${escapeHtml(m.name)}" ${quickSets === 0 ? 'disabled' : ''}>−</button>
               <span class="sets-value mono" data-role="quick-total">${total}</span>
               <button type="button" class="stepper-btn" data-quick-action="inc" aria-label="Sumar serie de ${escapeHtml(m.name)}">+</button>
@@ -1363,9 +2310,10 @@
     const muscle = getMuscleById(muscleId);
     if (!muscle) return;
     let quickEntry = currentExercises.find((ex) => ex.muscle === muscleId && ex.quickLog);
+    const win = getStatsWindowForDate(currentDate);
 
     if (delta > 0) {
-      const prevStats = computeRangeStats(getActiveWindowRange().startDate, getActiveWindowRange().endDate);
+      const prevStats = computeRangeStats(win.startDate, win.endDate);
       const prevMuscleTotal = prevStats.byMuscle[muscleId] || 0;
       const target = getMuscleTarget(muscleId);
 
@@ -1390,8 +2338,10 @@
       updateSessionTotalSets();
       persistCurrentEdits();
       renderQuickSetsList();
+      renderHeader();
+      updateQuickCleanButton();
 
-      const nextStats = computeRangeStats(getActiveWindowRange().startDate, getActiveWindowRange().endDate);
+      const nextStats = computeRangeStats(win.startDate, win.endDate);
       const nextMuscleTotal = nextStats.byMuscle[muscleId] || 0;
       if (prevMuscleTotal < target.min && nextMuscleTotal >= target.min && nextMuscleTotal <= target.max) {
         showToast(`${muscle.name} en rango óptimo`);
@@ -1405,12 +2355,111 @@
       updateSessionTotalSets();
       persistCurrentEdits();
       renderQuickSetsList();
+      renderHeader();
+      updateQuickCleanButton();
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Exercise List Rendering
+  // Superset Guided Flow (#superset-bar)
   // ---------------------------------------------------------------------------
+  function getAdjacentSupersetPairs() {
+    const pairs = [];
+    for (let i = 0; i < currentExercises.length - 1; i++) {
+      if (currentExercises[i].superset && currentExercises[i + 1].superset) {
+        pairs.push({ idxA: i, idxB: i + 1, a: currentExercises[i], b: currentExercises[i + 1] });
+        i++; // skip paired second element
+      }
+    }
+    return pairs;
+  }
+
+  function renderSupersetBar() {
+    if (!els.supersetBar) return;
+    const pairs = getAdjacentSupersetPairs();
+    if (pairs.length === 0) {
+      els.supersetBar.hidden = true;
+      els.supersetBar.innerHTML = '';
+      return;
+    }
+
+    els.supersetBar.hidden = false;
+    const first = pairs[0];
+    const isInverted = first.a.muscle === 'triceps' && first.b.muscle === 'biceps';
+    const pairSummary = pairs
+      .map((p) => `${escapeHtml(p.a.name)} + ${escapeHtml(p.b.name)}`)
+      .join(' · ');
+
+    els.supersetBar.innerHTML = `
+      <div class="superset-bar-info">
+        <strong>Biserie detectada:</strong> ${pairSummary}
+        ${isInverted ? '<span class="superset-tip">· Recomendado empezar por bíceps</span>' : ''}
+      </div>
+      <div class="superset-bar-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-superset-action="round">Ronda: 25 s → 2:00</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-superset-action="t120">2:00 aislado</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-superset-action="t180">3:00 básico</button>
+      </div>
+    `;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Exercise List Rendering + Progression Chips
+  // ---------------------------------------------------------------------------
+  function buildExerciseProgressionHtml(ex, prevMatch) {
+    if (ex.quickLog) return '';
+    const parts = [];
+    if (prevMatch) {
+      const wText = prevMatch.ex.weight ? `${escapeHtml(prevMatch.ex.weight)} kg` : '—';
+      const rText = prevMatch.ex.reps ? escapeHtml(prevMatch.ex.reps) : '—';
+      const rirText = prevMatch.ex.rir ? `RIR ${escapeHtml(prevMatch.ex.rir)}` : '';
+      parts.push(
+        `<span class="prev-ref-chip">Ant: ${wText} × ${rText}${rirText ? ` · ${rirText}` : ''} (${escapeHtml(formatShortDate(prevMatch.date))}) <button type="button" class="prev-copy-btn" data-action="copy-prev" title="Copiar carga, reps y RIR previos" aria-label="Copiar referencia previa de ${escapeHtml(ex.name)}">↺</button></span>`
+      );
+    }
+    const trend = computeTrendMeta(ex, prevMatch);
+    if (trend) {
+      parts.push(`<span class="trend-chip ${trend.cls}" data-role="trend-chip">${escapeHtml(trend.label)}</span>`);
+    } else {
+      parts.push('<span class="trend-chip" data-role="trend-chip" hidden></span>');
+    }
+    const repWarn = getRepWarningText(ex);
+    if (repWarn) {
+      parts.push(`<span class="rep-warn" data-role="rep-warn">${escapeHtml(repWarn)}</span>`);
+    } else {
+      parts.push('<span class="rep-warn" data-role="rep-warn" hidden></span>');
+    }
+    return `<div class="exercise-prog-row">${parts.join('')}</div>`;
+  }
+
+  function updateCardProgressionUI(card, ex) {
+    const prevMatch = findPreviousExercise(ex.name, ex.muscle, currentDate);
+    const trendEl = card.querySelector('[data-role="trend-chip"]');
+    if (trendEl) {
+      const trend = computeTrendMeta(ex, prevMatch);
+      trendEl.classList.remove('is-up', 'is-eq', 'is-down');
+      if (trend) {
+        trendEl.hidden = false;
+        trendEl.classList.add(trend.cls);
+        trendEl.textContent = trend.label;
+      } else {
+        trendEl.hidden = true;
+        trendEl.textContent = '';
+      }
+    }
+    const warnEl = card.querySelector('[data-role="rep-warn"]');
+    if (warnEl) {
+      const repWarn = getRepWarningText(ex);
+      if (repWarn) {
+        warnEl.hidden = false;
+        warnEl.textContent = repWarn;
+      } else {
+        warnEl.hidden = true;
+        warnEl.textContent = '';
+      }
+    }
+  }
+
   function renderExercises() {
     if (!els.exerciseList) return;
 
@@ -1424,17 +2473,30 @@
       return;
     }
 
+    const pairs = getAdjacentSupersetPairs();
+    const pairedIndices = new Set();
+    for (const p of pairs) {
+      pairedIndices.add(p.idxA);
+      pairedIndices.add(p.idxB);
+    }
+
     els.exerciseList.innerHTML = currentExercises
-      .map((ex) => {
+      .map((ex, idx) => {
         const muscle = getMuscleById(ex.muscle);
         const isPriority = isPriorityMuscle(ex.muscle);
         const classes = ['exercise-card'];
         if (isPriority) classes.push('is-priority');
         if (ex.superset) classes.push('is-superset');
+        if (pairedIndices.has(idx)) classes.push('superset-pair');
+        if (ex.quickLog) classes.push('is-quick-log');
 
         const rirOptionsHtml = RIR_OPTIONS.map(
           (r) => `<option value="${r}" ${ex.rir === r ? 'selected' : ''}>${r === 'F' ? 'Fallo' : `RIR ${r}`}</option>`
         ).join('');
+
+        const prevMatch = ex.quickLog ? null : findPreviousExercise(ex.name, ex.muscle, currentDate);
+        const suggestedRestSec = isCompoundExercise(ex) ? 180 : 120;
+        const suggestedRestLabel = suggestedRestSec === 180 ? '3:00' : '2:00';
 
         return `
           <article class="${classes.join(' ')}" data-ex-id="${escapeHtml(ex.id)}">
@@ -1444,13 +2506,17 @@
                 <div class="exercise-badges">
                   <span class="muscle-badge">${isPriority ? '⭐ ' : ''}${escapeHtml(muscle.name)}</span>
                   ${ex.superset ? '<span class="superset-badge">Biserie</span>' : ''}
+                  ${ex.quickLog ? '<span class="quick-badge">Rápido</span>' : ''}
                 </div>
               </div>
               <div class="exercise-actions">
+                ${!ex.quickLog ? `<button type="button" class="btn-icon" data-action="quick-timer" data-sec="${suggestedRestSec}" title="Descanso ${suggestedRestLabel}" aria-label="Iniciar descanso ${suggestedRestLabel}">⏱</button>` : ''}
                 <button type="button" class="btn-icon" data-action="edit" aria-label="Editar ${escapeHtml(ex.name)}" title="Editar">✎</button>
                 <button type="button" class="btn-icon btn-icon-danger" data-action="delete" aria-label="Borrar ${escapeHtml(ex.name)}" title="Borrar">✕</button>
               </div>
             </div>
+
+            ${buildExerciseProgressionHtml(ex, prevMatch)}
 
             <div class="exercise-card-controls">
               <div class="sets-stepper" aria-label="Series directas">
@@ -1480,6 +2546,34 @@
         `;
       })
       .join('');
+  }
+
+  function copyPreviousLoadsAll() {
+    let filled = 0;
+    for (const ex of currentExercises) {
+      if (ex.quickLog) continue;
+      const prev = findPreviousExercise(ex.name, ex.muscle, currentDate);
+      if (!prev) continue;
+      let changed = false;
+      if (!String(ex.weight || '').trim() && String(prev.ex.weight || '').trim()) {
+        ex.weight = String(prev.ex.weight).trim();
+        changed = true;
+      }
+      if (!String(ex.reps || '').trim() && String(prev.ex.reps || '').trim()) {
+        ex.reps = String(prev.ex.reps).trim();
+        changed = true;
+      }
+      if (changed) filled++;
+    }
+    if (filled === 0) {
+      showToast('No hay campos vacíos con referencia previa');
+      return;
+    }
+    playMetallicClick(true);
+    persistCurrentEdits();
+    renderExercises();
+    updateQuickCleanButton();
+    showToast(`Cargas previas copiadas en ${filled} ejercicio${filled === 1 ? '' : 's'}`);
   }
 
   // ---------------------------------------------------------------------------
@@ -1535,22 +2629,12 @@
       if (els.exNotes) els.exNotes.value = '';
     }
 
-    if (typeof els.dialog.showModal === 'function') {
-      if (!els.dialog.open) els.dialog.showModal();
-    } else {
-      els.dialog.setAttribute('open', '');
-    }
-
+    openDialog(els.dialog);
     setTimeout(() => els.exName?.focus(), 40);
   }
 
   function closeExerciseDialog() {
-    if (!els.dialog) return;
-    if (typeof els.dialog.close === 'function') {
-      if (els.dialog.open) els.dialog.close();
-    } else {
-      els.dialog.removeAttribute('open');
-    }
+    closeDialog(els.dialog);
     editingExerciseId = null;
   }
 
@@ -1563,6 +2647,10 @@
       return;
     }
 
+    const prev = editingExerciseId
+      ? currentExercises.find((item) => item.id === editingExerciseId)
+      : null;
+
     const payload = normalizeExercise({
       id: editingExerciseId || uid('ex'),
       name,
@@ -1573,6 +2661,7 @@
       rir: els.exRir ? els.exRir.value : '1',
       superset: els.exSuperset ? els.exSuperset.checked : false,
       notes: els.exNotes ? els.exNotes.value.trim() : '',
+      quickLog: Boolean(prev?.quickLog),
     });
 
     if (editingExerciseId) {
@@ -1588,12 +2677,16 @@
 
     closeExerciseDialog();
     persistCurrentEdits();
+    renderSupersetBar();
     renderExercises();
+    renderQuickSetsList();
+    updateQuickCleanButton();
     updateSessionTotalSets();
+    renderHeader();
   }
 
   // ---------------------------------------------------------------------------
-  // Rest Timer (Web Audio API gentle beep)
+  // Rest Timer (with 2-phase superset chaining)
   // ---------------------------------------------------------------------------
   function formatTime(sec) {
     const safe = Math.max(0, Math.floor(sec));
@@ -1604,6 +2697,9 @@
 
   function renderTimer() {
     const isDone = !timerRunning && timerRemaining === 0;
+    if (els.timerLabel) {
+      els.timerLabel.textContent = timerPhaseLabel;
+    }
     if (els.timerDisplay) {
       els.timerDisplay.textContent = formatTime(timerRemaining);
       els.timerDisplay.classList.toggle('is-running', timerRunning);
@@ -1622,39 +2718,13 @@
     }
   }
 
-  function playGentleBeep() {
-    if (!state.soundEnabled) return;
-    try {
-      const ctx = getAudioContext();
-      if (!ctx) return;
-
-      const now = ctx.currentTime;
-      const playTone = (freq, start, duration, gainPeak = 0.14) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(gainPeak, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + duration + 0.02);
-      };
-
-      // Gym bell double chime
-      playTone(880, now, 0.55, 0.14);
-      playTone(1318.5, now, 0.32, 0.07);
-      playTone(880, now + 0.28, 0.65, 0.13);
-    } catch {
-      // Audio blocked or unsupported
-    }
-  }
-
-  function stopTimer() {
+  function stopTimer(keepQueue = false) {
     timerRunning = false;
     timerEndAt = null;
+    if (!keepQueue) {
+      timerQueueNext = null;
+      timerPhaseLabel = 'Descanso';
+    }
     if (timerIntervalId) {
       clearInterval(timerIntervalId);
       timerIntervalId = null;
@@ -1673,15 +2743,25 @@
     timerIntervalId = setInterval(() => {
       const left = Math.ceil((timerEndAt - Date.now()) / 1000);
       if (left <= 0) {
+        if (timerQueueNext && timerQueueNext > 0) {
+          const nextSec = timerQueueNext;
+          timerQueueNext = null;
+          timerDuration = nextSec;
+          timerRemaining = nextSec;
+          timerPhaseLabel = 'Descanso biserie';
+          playGentleBeep();
+          if (navigator.vibrate) {
+            try { navigator.vibrate([100, 60, 100]); } catch { /* ignore */ }
+          }
+          showToast('¡Cambia al 2º ejercicio! Descanso 2:00 en marcha');
+          startTimer();
+          return;
+        }
         timerRemaining = 0;
-        stopTimer();
+        stopTimer(false);
         playGentleBeep();
         if (navigator.vibrate) {
-          try {
-            navigator.vibrate([120, 80, 120]);
-          } catch {
-            // ignore
-          }
+          try { navigator.vibrate([120, 80, 120]); } catch { /* ignore */ }
         }
         showToast('Descanso terminado · ¡a por la siguiente serie!');
         return;
@@ -1695,115 +2775,38 @@
 
   function toggleTimer() {
     if (timerRunning) {
-      stopTimer();
+      stopTimer(true);
     } else {
       startTimer();
     }
   }
 
-  function setTimerPreset(seconds) {
+  function setTimerPreset(seconds, autoStart = false, phaseLabel = 'Descanso', queueNext = null) {
     const val = clampInt(seconds, 5, 600, 90);
     timerDuration = val;
     timerRemaining = val;
-    stopTimer();
-    renderTimer();
+    timerPhaseLabel = phaseLabel;
+    timerQueueNext = queueNext;
+    stopTimer(true);
+    if (autoStart) startTimer();
+    else renderTimer();
   }
 
   function resetTimer() {
     timerRemaining = timerDuration;
-    stopTimer();
+    stopTimer(false);
     renderTimer();
   }
 
+  function startSupersetRound() {
+    setTimerPreset(25, true, 'Transición biserie', 120);
+    playMetallicClick(true);
+    showToast('Biserie: 25 s de transición → 2:00 de descanso');
+  }
+
   // ---------------------------------------------------------------------------
-  // Weekly Calculation & View (Rolling 7d / Calendar L-D + Monthly Calendar)
+  // Weekly View + Cycle Summary + Regional Coverage + Pelland Ref
   // ---------------------------------------------------------------------------
-  const MONTH_LONG = [
-    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-  ];
-  const WEEKDAY_LETTER_BY_JS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-
-  function formatDateRange(startDate, endDate) {
-    const mDay = startDate.getDate();
-    const sDay = endDate.getDate();
-    const mMonth = MONTH_SHORT[startDate.getMonth()];
-    const sMonth = MONTH_SHORT[endDate.getMonth()];
-    if (startDate.getMonth() === endDate.getMonth() && startDate.getFullYear() === endDate.getFullYear()) {
-      return `${mDay} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
-    }
-    if (startDate.getFullYear() === endDate.getFullYear()) {
-      return `${mDay} ${mMonth} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
-    }
-    return `${mDay} ${mMonth} ${startDate.getFullYear()} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
-  }
-
-  function getActiveWindowRange() {
-    if (state.windowMode === 'calendar') {
-      const startDate = getMondayOfWeek(weekAnchorDate);
-      const endDate = addDays(startDate, 6);
-      return {
-        startDate,
-        endDate,
-        startISO: toLocalISO(startDate),
-        endISO: toLocalISO(endDate),
-      };
-    }
-    // rolling 7 days ending on weekAnchorDate
-    const endDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), weekAnchorDate.getDate());
-    const startDate = addDays(endDate, -6);
-    return {
-      startDate,
-      endDate,
-      startISO: toLocalISO(startDate),
-      endISO: toLocalISO(endDate),
-    };
-  }
-
-  function computeRangeStats(startDate, endDate) {
-    const startISO = toLocalISO(startDate);
-    const endISO = toLocalISO(endDate);
-
-    const weekSessions = state.sessions.filter(
-      (s) => s.date >= startISO && s.date <= endISO
-    );
-
-    const byMuscle = {};
-    for (const m of DEFAULT_MUSCLES) byMuscle[m.id] = 0;
-
-    let totalSets = 0;
-    let prioritySets = 0;
-    const daysWithSession = {};
-
-    for (const s of weekSessions) {
-      daysWithSession[s.date] = (daysWithSession[s.date] || 0) + countSessionSets(s.exercises);
-      for (const ex of s.exercises) {
-        const sets = clampInt(ex.sets, 0, 20, 0);
-        // Rule: 1.0 direct set, 0.0 indirect
-        if (byMuscle[ex.muscle] !== undefined) {
-          byMuscle[ex.muscle] += sets;
-        }
-        totalSets += sets;
-        if (isPriorityMuscle(ex.muscle)) prioritySets += sets;
-      }
-    }
-
-    return {
-      startISO,
-      endISO,
-      sessions: weekSessions,
-      sessionCount: weekSessions.length,
-      totalSets,
-      prioritySets,
-      byMuscle,
-      daysWithSession,
-    };
-  }
-
-  function computeWeekStats(monday) {
-    return computeRangeStats(monday, addDays(monday, 6));
-  }
-
   function renderMonthCalendar(win) {
     if (!els.monthCalendar) return;
     const year = calendarMonthDate.getFullYear();
@@ -1814,13 +2817,18 @@
 
     const firstDay = new Date(year, month, 1);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const startOffset = (firstDay.getDay() + 6) % 7; // Monday-first
+    const startOffset = (firstDay.getDay() + 6) % 7;
     const todayISO = getTodayLocalISO();
 
     const sessionsByDate = {};
     for (const s of state.sessions) {
       if (!sessionsByDate[s.date]) sessionsByDate[s.date] = [];
       sessionsByDate[s.date].push(s);
+    }
+
+    const draftDates = new Set();
+    for (const d of Object.values(state.drafts || {})) {
+      if (hasNonEmptyDraft(d)) draftDates.add(d.date);
     }
 
     const cells = [];
@@ -1833,6 +2841,7 @@
       const iso = toLocalISO(d);
       const daySessions = sessionsByDate[iso] || [];
       const hasSession = daySessions.length > 0;
+      const hasDraft = !hasSession && draftDates.has(iso);
       const isRest = Boolean(state.restDays[iso]);
       const isInWindow = win && iso >= win.startISO && iso <= win.endISO;
 
@@ -1845,14 +2854,18 @@
 
       let badge = '';
       if (hasSession) {
-        const splitCode = daySessions[0].split === 'C' ? 'E' : daySessions[0].split;
-        badge = `<span class="cal-badge mono">${daySessions.length > 1 ? `${daySessions.length}x` : splitCode}</span>`;
+        const splitCode = daySessions[0].split === 'C' ? 'E' : daySessions[0].split.slice(0, 2);
+        badge = `<span class="cal-badge mono">${daySessions.length > 1 ? `${daySessions.length}x` : escapeHtml(splitCode)}</span>`;
       } else if (isRest) {
         badge = '<span class="cal-badge mono">D</span>';
+      } else if (hasDraft) {
+        badge = '<span class="cal-badge mono">·</span>';
       }
 
       const title = hasSession
         ? `${formatShortDate(iso)}: ${daySessions.length} sesión(es)`
+        : hasDraft
+        ? `${formatShortDate(iso)}: borrador pendiente`
         : isRest
         ? `${formatShortDate(iso)}: descanso`
         : `${formatShortDate(iso)}: sin registro`;
@@ -1863,6 +2876,200 @@
     }
 
     els.monthCalendar.innerHTML = cells.join('');
+  }
+
+  function renderMuscleCardHtml(m, stats) {
+    const actual = stats.byMuscle[m.id] || 0;
+    const target = getMuscleTarget(m.id);
+    const isPriority = isPriorityMuscle(m.id);
+    let statusClass = 'is-ok';
+    let statusLabel = 'En rango';
+
+    if (actual < target.min) {
+      statusClass = 'is-low';
+      statusLabel = 'Bajo';
+    } else if (actual > target.max) {
+      statusClass = 'is-high';
+      statusLabel = 'Alto';
+    }
+
+    const scaleMax = Math.max(target.max, actual, 1);
+    const pct = Math.min(100, Math.round((actual / scaleMax) * 100));
+
+    return `
+      <article class="muscle-card ${isPriority ? 'is-priority' : ''}">
+        <div class="muscle-card-head">
+          <div class="muscle-title">
+            ${isPriority ? '<span class="priority-star" aria-label="Prioridad">⭐</span>' : ''}
+            <span>${escapeHtml(m.name)}</span>
+          </div>
+          <div class="muscle-meta">
+            <span class="muscle-count mono">${actual} / ${target.min}–${target.max}</span>
+            <span class="status-pill ${statusClass}">${statusLabel}</span>
+          </div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuenow="${actual}" aria-valuemin="0" aria-valuemax="${scaleMax}">
+          <div class="progress-fill ${statusClass}" style="width: ${pct}%"></div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderCycleSummaryBar(win, stats) {
+    if (!els.cycleSummaryBar) return;
+
+    const prioIds = Array.isArray(state.profile?.priorityIds) ? state.profile.priorityIds : [];
+    const prioInRange = prioIds.filter((id) => {
+      const t = getMuscleTarget(id);
+      const a = stats.byMuscle[id] || 0;
+      return a >= t.min && a <= t.max;
+    }).length;
+
+    // Progression ↑ / ↓ across window sessions
+    let upCount = 0;
+    let downCount = 0;
+    for (const s of stats.sessions) {
+      for (const ex of s.exercises) {
+        if (ex.quickLog) continue;
+        const prev = findPreviousExercise(ex.name, ex.muscle, s.date);
+        const trend = computeTrendMeta(ex, prev);
+        if (trend?.dir === 'up') upCount++;
+        else if (trend?.dir === 'down') downCount++;
+      }
+    }
+
+    // Rest days & A->B overlaps inside window
+    let restCount = 0;
+    let overlapCount = 0;
+    for (let i = 0; i < 7; i++) {
+      const iso = toLocalISO(addDays(win.startDate, i));
+      if (state.restDays[iso]) restCount++;
+      const daySessions = stats.sessions.filter((s) => s.date === iso);
+      if (daySessions.length > 0) {
+        const allEx = daySessions.flatMap((s) => s.exercises);
+        if (isOverlapDay(iso, allEx, daySessions[0].split)) {
+          overlapCount++;
+        }
+      }
+    }
+
+    // Fatigue alerts
+    const orderedSessions = [...stats.sessions].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.updatedAt || '').localeCompare(b.updatedAt || '');
+    });
+    let consecutiveFatigue = false;
+    let streak = 0;
+    for (const s of orderedSessions) {
+      if (s.recovery === 'tocado' || s.jointPain) {
+        streak++;
+        if (streak >= 2) {
+          consecutiveFatigue = true;
+          break;
+        }
+      } else {
+        streak = 0;
+      }
+    }
+
+    const rirFailHighMuscles = [];
+    for (const m of DEFAULT_MUSCLES) {
+      const actual = stats.byMuscle[m.id] || 0;
+      const t = getMuscleTarget(m.id);
+      if (actual > Math.max(t.max, 0) || actual > 20) {
+        const hasZeroOrFail = stats.sessions.some((s) =>
+          s.exercises.some((ex) => ex.muscle === m.id && (ex.rir === '0' || ex.rir === 'F'))
+        );
+        if (hasZeroOrFail) rirFailHighMuscles.push(m.name);
+      }
+    }
+
+    const alerts = [];
+    if (consecutiveFatigue) {
+      alerts.push('⚠️ 2+ sesiones seguidas en «Tocado» o con molestia articular: valora recortar 1–2 series o descargar ligero.');
+    }
+    if (rirFailHighMuscles.length > 0) {
+      alerts.push(`⚠️ Alto volumen a RIR 0/F en ${rirFailHighMuscles.join(', ')}: sube a RIR 1–2 para frenar fatiga.`);
+    }
+
+    els.cycleSummaryBar.innerHTML = `
+      <div class="cycle-pills">
+        <span class="cycle-pill">Prioridades <strong>${prioInRange}/${prioIds.length}</strong></span>
+        <span class="cycle-pill">Progresión <strong class="mono">↑${upCount} / ↓${downCount}</strong></span>
+        <span class="cycle-pill">Descansos <strong>${restCount}</strong> · Solapes A→B <strong>${overlapCount}</strong></span>
+      </div>
+      ${alerts.length > 0 ? `<div class="cycle-alerts">${alerts.map((a) => `<p class="fatigue-alert-line">${escapeHtml(a)}</p>`).join('')}</div>` : ''}
+    `;
+  }
+
+  function renderRegionalCoverage(stats) {
+    if (!els.regionalCoverage) return;
+    const exercises = stats.sessions
+      .flatMap((s) => s.exercises)
+      .filter((ex) => !ex.quickLog && clampInt(ex.sets, 0, 20, 0) > 0);
+
+    const rowsHtml = REGIONAL_CHECKS.map((group) => {
+      const mEx = exercises.filter((ex) => ex.muscle === group.muscle);
+      const pills = group.points
+        .map((pt) => {
+          const hit = mEx.some((ex) => pt.re.test(ex.name) && (!pt.excludeRe || !pt.excludeRe.test(ex.name)));
+          return `<span class="cov-pill ${hit ? 'is-hit' : ''}">${hit ? '✓' : '○'} ${escapeHtml(pt.label)}</span>`;
+        })
+        .join('');
+      return `
+        <div class="cov-row">
+          <span class="cov-label">${escapeHtml(group.title)}</span>
+          <div class="cov-pills">${pills}</div>
+        </div>
+      `;
+    }).join('');
+
+    els.regionalCoverage.innerHTML = `
+      <div class="section-head">
+        <h3 class="chart-title">Cobertura regional (7 días)</h3>
+        <span class="section-meta">Patrones básicos</span>
+      </div>
+      <div class="cov-grid">${rowsHtml}</div>
+    `;
+  }
+
+  function renderPellandReference(stats) {
+    if (!els.pellandRefBody) return;
+    const pechoDir = stats.byMuscle.pecho || 0;
+    const espaldaDir = stats.byMuscle.espalda || 0;
+
+    const rows = [
+      { name: 'Bíceps', id: 'biceps', direct: stats.byMuscle.biceps || 0, indirect: +(espaldaDir * 0.5).toFixed(1), from: 'Espalda' },
+      { name: 'Tríceps', id: 'triceps', direct: stats.byMuscle.triceps || 0, indirect: +(pechoDir * 0.5).toFixed(1), from: 'Pecho' },
+      { name: 'Deltoide anterior', id: 'deltoide_ant', direct: stats.byMuscle.deltoide_ant || 0, indirect: +(pechoDir * 0.5).toFixed(1), from: 'Pecho' },
+      { name: 'Deltoide posterior', id: 'deltoide_post', direct: stats.byMuscle.deltoide_post || 0, indirect: +(espaldaDir * 0.5).toFixed(1), from: 'Espalda' },
+    ];
+
+    const warnings = [];
+    if (espaldaDir >= getMuscleTarget('espalda').max && (stats.byMuscle.biceps || 0) >= getMuscleTarget('biceps').max) {
+      warnings.push('Espalda y bíceps en el techo semanal: vigila fatiga en flexores de codo.');
+    }
+    if (pechoDir >= getMuscleTarget('pecho').max && (stats.byMuscle.deltoide_ant || 0) >= getMuscleTarget('deltoide_ant').max) {
+      warnings.push('Pecho y deltoide anterior en el techo semanal: revisa molestia de hombro.');
+    }
+
+    els.pellandRefBody.innerHTML = `
+      <p class="section-meta">Solo informativo (0,5× indirecta según Pelland et al. 2026). <strong>NO suma</strong> a KPIs, gráficos ni Rango de Forja.</p>
+      <div class="pelland-rows">
+        ${rows
+          .map((r) => {
+            const totalRef = +(r.direct + r.indirect).toFixed(1);
+            return `
+              <div class="pelland-row">
+                <span class="pelland-name">${escapeHtml(r.name)}</span>
+                <span class="pelland-val mono">${r.direct} dir. + ~${r.indirect} (${escapeHtml(r.from)}) = <strong>${totalRef}</strong></span>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+      ${warnings.length > 0 ? `<div class="pelland-warns">${warnings.map((w) => `<p class="fatigue-alert-line">⚠️ ${escapeHtml(w)}</p>`).join('')}</div>` : ''}
+    `;
   }
 
   function renderWeekView() {
@@ -1886,21 +3093,29 @@
     if (els.kpiSessions) els.kpiSessions.textContent = `${stats.sessionCount} / ${cycleDaysGoal}`;
     if (els.kpiPrioritySets) els.kpiPrioritySets.textContent = String(stats.prioritySets);
 
-    // Rango de Forja (XP weekly rank)
-    const rank = FORGE_RANKS.find((r) => stats.totalSets >= r.min && stats.totalSets <= r.max) || FORGE_RANKS[0];
+    // Forge Rank XP capped at target.max per muscle (anti-junk volume)
+    const cappedSets = DEFAULT_MUSCLES.reduce(
+      (sum, m) => sum + Math.min(stats.byMuscle[m.id] || 0, getMuscleTarget(m.id).max),
+      0
+    );
+    const overflowSets = Math.max(0, stats.totalSets - cappedSets);
+
+    const rank = FORGE_RANKS.find((r) => cappedSets >= r.min && cappedSets <= r.max) || FORGE_RANKS[0];
     if (els.rankBadge) els.rankBadge.textContent = rank.badge;
     if (els.rankTitle) els.rankTitle.textContent = rank.title;
+    const overflowNote = overflowSets > 0 ? ` (+${overflowSets} sobre el máx no suman XP)` : '';
+
     if (rank.nextMin !== null) {
       const span = Math.max(1, rank.nextMin - rank.min);
-      const pct = Math.min(100, Math.round(((stats.totalSets - rank.min) / span) * 100));
-      const remaining = Math.max(0, rank.nextMin - stats.totalSets);
-      if (els.rankXpLabel) els.rankXpLabel.textContent = `${stats.totalSets} / ${rank.nextMin} series`;
+      const pct = Math.min(100, Math.round(((cappedSets - rank.min) / span) * 100));
+      const remaining = Math.max(0, rank.nextMin - cappedSets);
+      if (els.rankXpLabel) els.rankXpLabel.textContent = `${cappedSets} / ${rank.nextMin} XP`;
       if (els.rankProgressFill) els.rankProgressFill.style.width = `${pct}%`;
-      if (els.rankNextHint) els.rankNextHint.textContent = `Faltan ${remaining} series directas para subir de rango`;
+      if (els.rankNextHint) els.rankNextHint.textContent = `Faltan ${remaining} series efectivas (≤ máx) para subir de rango${overflowNote}`;
     } else {
-      if (els.rankXpLabel) els.rankXpLabel.textContent = `${stats.totalSets} series · MAX`;
+      if (els.rankXpLabel) els.rankXpLabel.textContent = `${cappedSets} XP · MAX`;
       if (els.rankProgressFill) els.rankProgressFill.style.width = '100%';
-      if (els.rankNextHint) els.rankNextHint.textContent = 'Rango máximo alcanzado en estos 7 días. Mantén la sobrecarga.';
+      if (els.rankNextHint) els.rankNextHint.textContent = `Rango máximo alcanzado en estos 7 días. Mantén la sobrecarga${overflowNote}`;
     }
 
     if (els.weekDaysStrip) {
@@ -1931,49 +3146,27 @@
 
     renderMonthCalendar(win);
     renderVolumeCharts(stats);
+    renderCycleSummaryBar(win, stats);
+    renderRegionalCoverage(stats);
+    renderPellandReference(stats);
 
     if (els.weeklyMuscles) {
-      els.weeklyMuscles.innerHTML = DEFAULT_MUSCLES.map((m) => {
-        const actual = stats.byMuscle[m.id] || 0;
-        const target = getMuscleTarget(m.id);
-        const isPriority = isPriorityMuscle(m.id);
-        let statusClass = 'is-ok';
-        let statusLabel = 'En rango';
-
-        if (actual < target.min) {
-          statusClass = 'is-low';
-          statusLabel = 'Bajo';
-        } else if (actual > target.max) {
-          statusClass = 'is-high';
-          statusLabel = 'Alto';
-        }
-
-        const scaleMax = Math.max(target.max, actual, 1);
-        const pct = Math.min(100, Math.round((actual / scaleMax) * 100));
-
-        return `
-          <article class="muscle-card ${isPriority ? 'is-priority' : ''}">
-            <div class="muscle-card-head">
-              <div class="muscle-title">
-                ${isPriority ? '<span class="priority-star" aria-label="Prioridad">⭐</span>' : ''}
-                <span>${escapeHtml(m.name)}</span>
-              </div>
-              <div class="muscle-meta">
-                <span class="muscle-count mono">${actual} / ${target.min}–${target.max}</span>
-                <span class="status-pill ${statusClass}">${statusLabel}</span>
-              </div>
-            </div>
-            <div class="progress-track" role="progressbar" aria-valuenow="${actual}" aria-valuemin="0" aria-valuemax="${scaleMax}">
-              <div class="progress-fill ${statusClass}" style="width: ${pct}%"></div>
-            </div>
-          </article>
-        `;
-      }).join('');
+      els.weeklyMuscles.innerHTML = BASE_MUSCLES.map((m) => renderMuscleCardHtml(m, stats)).join('');
+    }
+    if (els.weeklyOptionalMuscles) {
+      els.weeklyOptionalMuscles.innerHTML = `
+        <div class="section-head optional-head">
+          <h3 class="chart-title">Opcionales</h3>
+          <span class="section-meta">4 añadidos v4 · no penalizan el % principal</span>
+        </div>
+        <div class="weekly-muscles">
+          ${OPTIONAL_MUSCLES.map((m) => renderMuscleCardHtml(m, stats)).join('')}
+        </div>
+      `;
     }
   }
 
   function renderVolumeCharts(stats) {
-    // 1. Donut / Pie Chart (#volume-pie-chart, #volume-pie-legend, #pie-total-label)
     const entries = DEFAULT_MUSCLES
       .map((m) => ({
         id: m.id,
@@ -2046,13 +3239,13 @@
       }
     }
 
-    // 2. Compliance Summary (#volume-status-chart, #compliance-pct)
+    // Compliance % computed strictly over the 10 base muscles
     let okCount = 0;
     let lowCount = 0;
     let highCount = 0;
     let zeroCount = 0;
 
-    for (const m of DEFAULT_MUSCLES) {
+    for (const m of BASE_MUSCLES) {
       const actual = stats.byMuscle[m.id] || 0;
       const target = getMuscleTarget(m.id);
       if (actual === 0) {
@@ -2067,17 +3260,17 @@
       }
     }
 
-    const totalMuscles = DEFAULT_MUSCLES.length || 1;
-    const compliancePct = Math.round((okCount / totalMuscles) * 100);
+    const totalBase = BASE_MUSCLES.length || 1;
+    const compliancePct = Math.round((okCount / totalBase) * 100);
     if (els.compliancePct) {
       els.compliancePct.textContent = `${compliancePct}%`;
     }
 
     if (els.volumeStatusChart) {
-      const okW = (okCount / totalMuscles) * 100;
-      const lowW = (lowCount / totalMuscles) * 100;
-      const highW = (highCount / totalMuscles) * 100;
-      const zeroW = (zeroCount / totalMuscles) * 100;
+      const okW = (okCount / totalBase) * 100;
+      const lowW = (lowCount / totalBase) * 100;
+      const highW = (highCount / totalBase) * 100;
+      const zeroW = (zeroCount / totalBase) * 100;
 
       els.volumeStatusChart.innerHTML = `
         <div class="compliance-bar" role="img" aria-label="En rango: ${okCount}, Bajo: ${lowCount}, Alto: ${highCount}, Sin series: ${zeroCount}">
@@ -2092,18 +3285,122 @@
           <div class="compliance-stat is-high"><span class="stat-label">Alto</span><strong class="mono">${highCount}</strong></div>
           <div class="compliance-stat is-zero"><span class="stat-label">Sin series</span><strong class="mono">${zeroCount}</strong></div>
         </div>
+        <p class="section-meta compliance-note">Calculado sobre los 10 músculos base (4 opcionales aparte).</p>
       `;
     }
   }
 
   // ---------------------------------------------------------------------------
-  // History View (Historial)
+  // Multi-Session Picker for Days with >1 Session
+  // ---------------------------------------------------------------------------
+  function openMultiSessionPicker(iso, sessions) {
+    if (!multiSessionDialogEl) {
+      multiSessionDialogEl = document.createElement('dialog');
+      multiSessionDialogEl.id = 'multi-session-dialog';
+      multiSessionDialogEl.className = 'modal-dialog';
+      document.body.appendChild(multiSessionDialogEl);
+      multiSessionDialogEl.addEventListener('click', (e) => {
+        if (e.target === multiSessionDialogEl) closeDialog(multiSessionDialogEl);
+      });
+    }
+
+    const itemsHtml = sessions
+      .map((s) => {
+        const meta = getSplitById(s.split);
+        const total = countSessionSets(s.exercises);
+        const hasQuick = s.exercises.some((ex) => ex.quickLog);
+        return `
+          <button type="button" class="btn btn-ghost btn-block multi-session-choice" data-pick-sid="${escapeHtml(s.id)}">
+            <span><strong>${escapeHtml(meta.label)}</strong> · ${total} series ${hasQuick ? '<span class="quick-badge">Rápido</span>' : ''}</span>
+            ${s.notes ? `<span class="muted">${escapeHtml(s.notes.slice(0, 40))}</span>` : ''}
+          </button>
+        `;
+      })
+      .join('');
+
+    multiSessionDialogEl.innerHTML = `
+      <div class="dialog-form session-multi-picker">
+        <div class="dialog-head">
+          <h3 class="dialog-title">Sesiones del ${escapeHtml(formatShortDate(iso))}</h3>
+        </div>
+        <p class="section-meta">Este día tiene ${sessions.length} sesiones guardadas. Elige cuál abrir:</p>
+        <div class="multi-session-list">${itemsHtml}</div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-pick-close="1">Cancelar</button>
+        </div>
+      </div>
+    `;
+
+    multiSessionDialogEl.querySelectorAll('[data-pick-sid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.dataset.pickSid;
+        closeDialog(multiSessionDialogEl);
+        loadSessionById(sid);
+        switchTab('hoy');
+        playMetallicClick(true);
+        showToast(`${formatLongDate(iso)}`);
+      });
+    });
+    multiSessionDialogEl.querySelector('[data-pick-close]')?.addEventListener('click', () => {
+      closeDialog(multiSessionDialogEl);
+    });
+
+    openDialog(multiSessionDialogEl);
+  }
+
+  function handleDayNavigation(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    const savedOnDay = state.sessions.filter((s) => s.date === iso);
+    if (savedOnDay.length > 1) {
+      openMultiSessionPicker(iso, savedOnDay);
+      return;
+    }
+    if (savedOnDay.length === 1) {
+      loadSessionForContext(iso, savedOnDay[0].split);
+    } else {
+      const draftOnDay = Object.values(state.drafts || {}).find(
+        (d) => d.date === iso && hasNonEmptyDraft(d)
+      );
+      const targetSplit = draftOnDay ? draftOnDay.split : ensureValidCurrentSplit();
+      loadSessionForContext(iso, targetSplit);
+    }
+    switchTab('hoy');
+    playMetallicClick(true);
+    showToast(`${formatLongDate(iso)}`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // History View (PR Strip + Enriched <details>)
   // ---------------------------------------------------------------------------
   function renderHistoryView() {
-    for (const btn of els.historyFilters) {
-      const active = btn.dataset.historyFilter === historyFilter;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
+    renderHistoryFilterBar();
+
+    if (els.historyPrStrip) {
+      const prs = computeBestPRs().slice(0, 10);
+      if (prs.length === 0) {
+        els.historyPrStrip.innerHTML = '';
+        els.historyPrStrip.hidden = true;
+      } else {
+        els.historyPrStrip.hidden = false;
+        els.historyPrStrip.innerHTML = `
+          <div class="pr-strip-head">
+            <span class="field-label">Mejores 1RM estimados (Epley)</span>
+          </div>
+          <div class="pr-strip-scroll">
+            ${prs
+              .map(
+                (p) => `
+                  <div class="pr-chip">
+                    <strong class="pr-chip-name">${escapeHtml(p.name)}</strong>
+                    <span class="pr-chip-val mono">${fmtKg(p.e1rm)} kg</span>
+                    <span class="pr-chip-meta mono">${fmtKg(p.weight)}×${escapeHtml(p.reps)} · ${escapeHtml(formatShortDate(p.date))}</span>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        `;
+      }
     }
 
     if (!els.historyList) return;
@@ -2118,7 +3415,7 @@
     if (filtered.length === 0) {
       els.historyList.innerHTML = `
         <div class="empty-state">
-          <p>No hay sesiones guardadas${historyFilter !== 'all' ? ` del ${escapeHtml(SPLIT_META[historyFilter]?.label || historyFilter)}` : ''}.</p>
+          <p>No hay sesiones guardadas${historyFilter !== 'all' ? ` del ${escapeHtml(getSplitById(historyFilter).label)}` : ''}.</p>
           <p class="muted">Guarda una sesión en «Hoy» o carga la semana de ejemplo en «Ajustes».</p>
         </div>
       `;
@@ -2128,25 +3425,63 @@
     els.historyList.innerHTML = filtered
       .map((s) => {
         const total = countSessionSets(s.exercises);
-        const meta = SPLIT_META[s.split] || SPLIT_META.A;
+        const meta = getSplitById(s.split);
+        const quickCount = s.exercises.filter((ex) => ex.quickLog).length;
+        const normalCount = s.exercises.length - quickCount;
+        const modeBadge = quickCount > 0
+          ? `<span class="quick-badge">${normalCount > 0 ? 'Mixta · Rápido' : 'Rápido'}</span>`
+          : '';
+        const recLabel = s.recovery
+          ? `Recuperación: ${s.recovery.charAt(0).toUpperCase() + s.recovery.slice(1)}${s.jointPain ? ' · Molestia articular' : ''}`
+          : s.jointPain
+          ? 'Molestia articular registrada'
+          : '';
+
         const preview = s.exercises
           .filter((ex) => ex.sets > 0)
           .slice(0, 4)
-          .map((ex) => `${escapeHtml(ex.name)} <span class="mono">${ex.sets}s</span>`)
+          .map((ex) => {
+            const load = !ex.quickLog && ex.weight ? ` · ${escapeHtml(ex.weight)}×${escapeHtml(ex.reps || '—')}` : '';
+            return `${escapeHtml(ex.name)} <span class="mono">${ex.sets}s${load}</span>`;
+          })
           .join(' · ');
         const extraCount = Math.max(0, s.exercises.filter((ex) => ex.sets > 0).length - 4);
+
+        const detailsRows = s.exercises
+          .map((ex) => {
+            const m = getMuscleById(ex.muscle);
+            const loadStr = ex.quickLog
+              ? 'Rápido'
+              : `${ex.weight ? `${escapeHtml(ex.weight)} kg` : '—'} × ${escapeHtml(ex.reps || '—')} · RIR ${escapeHtml(ex.rir)}`;
+            return `
+              <li class="history-detail-row">
+                <div>
+                  <strong>${escapeHtml(ex.name)}</strong>
+                  <span class="muted"> (${escapeHtml(m.name)}${ex.superset ? ' · Biserie' : ''})</span>
+                  ${ex.notes ? `<div class="muted history-ex-note">${escapeHtml(ex.notes)}</div>` : ''}
+                </div>
+                <span class="mono">${ex.sets}s · ${loadStr}</span>
+              </li>
+            `;
+          })
+          .join('');
 
         return `
           <article class="history-card" data-session-id="${escapeHtml(s.id)}" data-split-type="${escapeHtml(s.split)}">
             <div class="history-card-head">
               <div>
                 <h3 class="history-date">${escapeHtml(formatLongDate(s.date))}</h3>
-                <span class="history-split">${escapeHtml(meta.label)} · ${escapeHtml(meta.subtitle)}</span>
+                <span class="history-split">${escapeHtml(meta.label)} · ${escapeHtml(meta.subtitle || 'Libre')} ${modeBadge}</span>
               </div>
               <div class="history-total mono">${total} series</div>
             </div>
             ${preview ? `<p class="history-exercises">${preview}${extraCount > 0 ? ` +${extraCount}` : ''}</p>` : ''}
+            ${recLabel ? `<p class="muted history-recovery-note">${escapeHtml(recLabel)}</p>` : ''}
             ${s.notes ? `<p class="history-notes">«${escapeHtml(s.notes)}»</p>` : ''}
+            <details class="history-details">
+              <summary>Ver detalle completo (${s.exercises.length})</summary>
+              <ul class="history-detail-list">${detailsRows}</ul>
+            </details>
             <div class="history-actions">
               <button type="button" class="btn btn-ghost btn-sm" data-history-action="load">Cargar / Editar</button>
               <button type="button" class="btn btn-danger btn-sm" data-history-action="delete">Eliminar</button>
@@ -2158,7 +3493,361 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Settings / Targets Editor (Ajustes)
+  // Splits Editor & Sharing (#tpl= / FM1:)
+  // ---------------------------------------------------------------------------
+  function renderSplitsEditor() {
+    if (!els.splitsEditor) return;
+    const splits = getSplits();
+    els.splitsEditor.innerHTML = splits
+      .map(
+        (s) => `
+          <div class="split-edit-row" data-split-row-id="${escapeHtml(s.id)}">
+            <div class="split-edit-info">
+              <strong>${escapeHtml(s.label)}</strong> <span class="mono muted">(${escapeHtml(s.id)})</span>
+              <div class="muted">${escapeHtml(s.subtitle || 'Libre')} · ${s.exercises.length} ejercicio${s.exercises.length === 1 ? '' : 's'}</div>
+            </div>
+            <div class="split-edit-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-split-row-action="edit">Editar</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-split-row-action="duplicate" ${splits.length >= MAX_SPLITS ? 'disabled' : ''}>Duplicar</button>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+    if (els.btnAddSplit) {
+      els.btnAddSplit.disabled = splits.length >= MAX_SPLITS;
+    }
+  }
+
+  function renderSplitEditorExercises() {
+    if (!els.splitEdExercises || !editingSplitDraft) return;
+    if (editingSplitDraft.exercises.length === 0) {
+      els.splitEdExercises.innerHTML = '<p class="muted">Sin ejercicios base. Pulsa «+ Añadir ejercicio».</p>';
+      return;
+    }
+
+    els.splitEdExercises.innerHTML = editingSplitDraft.exercises
+      .map((ex, idx) => {
+        const muscleOpts = DEFAULT_MUSCLES.map(
+          (m) => `<option value="${m.id}" ${ex.muscle === m.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`
+        ).join('');
+        const rirOpts = RIR_OPTIONS.map(
+          (r) => `<option value="${r}" ${ex.rir === r ? 'selected' : ''}>${r}</option>`
+        ).join('');
+        return `
+          <div class="split-ed-ex-row" data-ed-ex-idx="${idx}">
+            <input type="text" class="text-input" data-ed-field="name" value="${escapeHtml(ex.name)}" placeholder="Nombre del ejercicio" maxlength="80">
+            <select class="select-input" data-ed-field="muscle">${muscleOpts}</select>
+            <input type="number" class="number-input" data-ed-field="sets" min="0" max="20" value="${ex.sets}" title="Series">
+            <input type="text" class="text-input" data-ed-field="reps" value="${escapeHtml(ex.reps)}" placeholder="8-12" maxlength="16" title="Reps">
+            <select class="select-input" data-ed-field="rir" title="RIR">${rirOpts}</select>
+            <label class="checkbox-row split-ed-ss" title="Biserie">
+              <input type="checkbox" data-ed-field="superset" ${ex.superset ? 'checked' : ''}>
+              <span>BS</span>
+            </label>
+            <button type="button" class="btn-icon btn-icon-danger" data-ed-action="remove" aria-label="Quitar ejercicio">✕</button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function openSplitEditorDialog(splitObj = null) {
+    if (!els.splitEditorDialog) return;
+    if (splitObj) {
+      editingSplitDraft = {
+        isNew: false,
+        originalId: splitObj.id,
+        id: splitObj.id,
+        label: splitObj.label,
+        subtitle: splitObj.subtitle || '',
+        exercises: (splitObj.exercises || []).map((ex) => normalizeExercise({ ...ex, weight: '' })),
+      };
+      if (els.splitEditorTitle) els.splitEditorTitle.textContent = `Editar ${splitObj.label}`;
+      if (els.splitEdId) {
+        els.splitEdId.value = splitObj.id;
+        els.splitEdId.readOnly = true;
+      }
+      if (els.btnSplitEdDelete) {
+        els.btnSplitEdDelete.hidden = getSplits().length <= 1;
+      }
+    } else {
+      if (getSplits().length >= MAX_SPLITS) {
+        showToast(`Máximo ${MAX_SPLITS} splits`);
+        return;
+      }
+      const nextId = generateUniqueSplitId(`S${getSplits().length + 1}`);
+      editingSplitDraft = {
+        isNew: true,
+        originalId: null,
+        id: nextId,
+        label: `Día ${nextId}`,
+        subtitle: '',
+        exercises: [],
+      };
+      if (els.splitEditorTitle) els.splitEditorTitle.textContent = 'Nuevo split';
+      if (els.splitEdId) {
+        els.splitEdId.value = nextId;
+        els.splitEdId.readOnly = false;
+      }
+      if (els.btnSplitEdDelete) {
+        els.btnSplitEdDelete.hidden = true;
+      }
+    }
+
+    if (els.splitEdLabel) els.splitEdLabel.value = editingSplitDraft.label;
+    if (els.splitEdSubtitle) els.splitEdSubtitle.value = editingSplitDraft.subtitle;
+    renderSplitEditorExercises();
+    openDialog(els.splitEditorDialog);
+  }
+
+  function saveSplitFromEditor(e) {
+    if (e) e.preventDefault();
+    if (!editingSplitDraft) return;
+    const rawId = (els.splitEdId?.value || editingSplitDraft.id || '').trim();
+    const label = (els.splitEdLabel?.value || '').trim().slice(0, 32);
+    const subtitle = (els.splitEdSubtitle?.value || '').trim().slice(0, 64);
+
+    if (!isValidSplitId(rawId)) {
+      showToast('El ID debe ser alfanumérico (máx. 16 caracteres, sin espacios)');
+      els.splitEdId?.focus();
+      return;
+    }
+    if (!label) {
+      showToast('Escribe un nombre para la rutina');
+      els.splitEdLabel?.focus();
+      return;
+    }
+
+    const splits = getSplits();
+    if (editingSplitDraft.isNew && splits.some((s) => s.id.toLowerCase() === rawId.toLowerCase())) {
+      showToast(`Ya existe un split con ID "${rawId}"`);
+      els.splitEdId?.focus();
+      return;
+    }
+
+    const cleanExercises = editingSplitDraft.exercises
+      .filter((ex) => String(ex.name || '').trim() !== '')
+      .slice(0, 25)
+      .map((ex) => normalizeExercise({ ...ex, weight: '' }));
+
+    const nextObj = { id: rawId, label, subtitle, exercises: cleanExercises };
+    if (editingSplitDraft.isNew) {
+      splits.push(nextObj);
+    } else {
+      const idx = splits.findIndex((s) => s.id === editingSplitDraft.originalId);
+      if (idx !== -1) splits[idx] = nextObj;
+    }
+
+    touchConfigTimestamp();
+    saveState();
+    editingSplitDraft = null;
+    closeDialog(els.splitEditorDialog);
+    renderSplitSwitcher();
+    renderHistoryFilterBar();
+    renderSplitsEditor();
+    renderCoachBanner();
+    showToast(`Rutina "${label}" guardada`);
+  }
+
+  function deleteSplitFromEditor() {
+    if (!editingSplitDraft || editingSplitDraft.isNew) return;
+    const splits = getSplits();
+    if (splits.length <= 1) {
+      showToast('Debe quedar al menos 1 rutina');
+      return;
+    }
+    if (!confirm(`¿Eliminar la rutina "${editingSplitDraft.label}"?\n\nLas sesiones ya guardadas en el Historial se conservarán intactas.`)) {
+      return;
+    }
+    const targetId = editingSplitDraft.originalId;
+    state.splits = splits.filter((s) => s.id !== targetId);
+    touchConfigTimestamp();
+    saveState();
+    editingSplitDraft = null;
+    closeDialog(els.splitEditorDialog);
+    if (currentSplit === targetId) {
+      currentSplit = state.splits[0].id;
+      loadSessionForContext(currentDate, currentSplit);
+    } else {
+      renderSplitSwitcher();
+    }
+    renderHistoryFilterBar();
+    renderSplitsEditor();
+    renderCoachBanner();
+    showToast('Rutina eliminada (historial intacto)');
+  }
+
+  function duplicateSplit(splitId) {
+    const splits = getSplits();
+    if (splits.length >= MAX_SPLITS) {
+      showToast(`Máximo ${MAX_SPLITS} splits`);
+      return;
+    }
+    const idx = splits.findIndex((s) => s.id === splitId);
+    if (idx === -1) return;
+    const orig = splits[idx];
+    const newId = generateUniqueSplitId(`${orig.id}2`);
+    const copy = {
+      id: newId,
+      label: `${orig.label.slice(0, 29)} 2`,
+      subtitle: orig.subtitle || '',
+      exercises: orig.exercises.map((ex) => normalizeExercise({ ...ex, id: uid('ex'), weight: '' })),
+    };
+    splits.splice(idx + 1, 0, copy);
+    touchConfigTimestamp();
+    saveState();
+    renderSplitSwitcher();
+    renderHistoryFilterBar();
+    renderSplitsEditor();
+    showToast(`Duplicado como "${copy.label}" (${copy.id})`);
+  }
+
+  function utf8ToBase64Url(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function base64UrlToUtf8(b64) {
+    let norm = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (norm.length % 4) norm += '=';
+    const binary = atob(norm);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function shareActiveSplit() {
+    const split = getSplitById(currentSplit);
+    const payload = {
+      v: 1,
+      label: split.label,
+      subtitle: split.subtitle || '',
+      exercises: (split.exercises || []).slice(0, 25).map((ex) => ({
+        name: ex.name,
+        muscle: ex.muscle,
+        sets: clampInt(ex.sets, 0, 20, 3),
+        reps: ex.reps || '8-12',
+        rir: RIR_OPTIONS.includes(ex.rir) ? ex.rir : '1',
+        superset: Boolean(ex.superset),
+      })),
+    };
+    try {
+      const encoded = utf8ToBase64Url(JSON.stringify(payload));
+      const code = `FM1:${encoded}`;
+      const baseUrl = location.origin && location.origin !== 'null' ? `${location.origin}${location.pathname}` : '';
+      const shareText = baseUrl ? `${baseUrl}#tpl=${encoded}\n\nCódigo: ${code}` : code;
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard
+          .writeText(shareText)
+          .then(() => showToast(`Plantilla "${split.label}" copiada (sin pesos ni historial)`))
+          .catch(() => prompt(`Copia este enlace o código (${split.label}):`, shareText));
+      } else {
+        prompt(`Copia este enlace o código (${split.label}):`, shareText);
+      }
+    } catch {
+      showToast('No se pudo generar el código de plantilla');
+    }
+  }
+
+  function parseSharedTemplate(rawInput) {
+    const raw = String(rawInput || '').trim();
+    if (!raw) return null;
+
+    let b64 = '';
+    const hashIdx = raw.indexOf('#tpl=');
+    if (hashIdx !== -1) {
+      b64 = raw.slice(hashIdx + 5).split(/[&\s]/)[0];
+    } else if (raw.startsWith('FM1:')) {
+      b64 = raw.slice(4).replace(/\s+/g, '');
+    } else {
+      return null;
+    }
+
+    if (!b64 || b64.length > 16000 || !/^[A-Za-z0-9\-_]+$/.test(b64)) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(base64UrlToUtf8(b64));
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.exercises)) return null;
+      const label = typeof parsed.label === 'string' && parsed.label.trim() ? parsed.label.trim().slice(0, 32) : '';
+      if (!label) return null;
+      const subtitle = typeof parsed.subtitle === 'string' ? parsed.subtitle.trim().slice(0, 64) : '';
+      const exercises = [];
+      for (const item of parsed.exercises.slice(0, 25)) {
+        if (!item || typeof item !== 'object') continue;
+        const name = typeof item.name === 'string' ? item.name.trim().slice(0, 80) : '';
+        if (!name || !VALID_MUSCLE_IDS.has(item.muscle)) continue;
+        const rirStr = String(item.rir ?? '1').trim().toUpperCase();
+        exercises.push(
+          normalizeExercise({
+            id: uid('ex'),
+            name,
+            muscle: item.muscle,
+            sets: clampInt(item.sets, 0, 20, 3),
+            weight: '', // strictly drop any weights
+            reps: typeof item.reps === 'string' ? item.reps.trim().slice(0, 16) : '8-12',
+            rir: RIR_OPTIONS.includes(rirStr) ? rirStr : '1',
+            superset: Boolean(item.superset),
+            notes: '', // strictly drop personal notes
+          })
+        );
+      }
+      return { label, subtitle, exercises };
+    } catch {
+      return null;
+    }
+  }
+
+  function importSharedTemplateObject(tpl) {
+    if (!tpl) {
+      showToast('Código o enlace de plantilla no válido');
+      return false;
+    }
+    if (getSplits().length >= MAX_SPLITS) {
+      showToast(`Ya tienes el máximo de ${MAX_SPLITS} splits. Elimina uno antes de importar.`);
+      return false;
+    }
+    const musclesSummary = Array.from(new Set(tpl.exercises.map((ex) => getMuscleById(ex.muscle).name))).join(', ');
+    const ok = confirm(
+      `¿Importar la plantilla "${tpl.label}"?\n\n${tpl.exercises.length} ejercicios${musclesSummary ? ` (${musclesSummary})` : ''}.\nSe añadirá como un split nuevo sin tocar tus sesiones.`
+    );
+    if (!ok) return false;
+
+    const newId = generateUniqueSplitId(tpl.label.replace(/\s+/g, '').slice(0, 8) || 'IMP');
+    state.splits.push({ id: newId, label: tpl.label, subtitle: tpl.subtitle, exercises: tpl.exercises });
+    touchConfigTimestamp();
+    saveState();
+    renderSplitSwitcher();
+    renderHistoryFilterBar();
+    renderSplitsEditor();
+    showToast(`Plantilla "${tpl.label}" añadida (${newId})`);
+    return true;
+  }
+
+  function checkHashTemplate() {
+    if (!location.hash || !location.hash.startsWith('#tpl=')) return;
+    if (document.body.classList.contains('auth-locked')) return;
+    const rawHash = location.hash;
+    const tpl = parseSharedTemplate(rawHash);
+    try {
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+    } catch {
+      // ignore
+    }
+    if (!tpl) {
+      showToast('El enlace de plantilla #tpl= no es válido');
+      return;
+    }
+    importSharedTemplateObject(tpl);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Settings: Targets Editor & Backups List
   // ---------------------------------------------------------------------------
   function renderTargetsEditor() {
     if (!els.targetsEditor) return;
@@ -2186,27 +3875,34 @@
     }).join('');
   }
 
+  function renderBackupsList() {
+    if (!els.backupsList) return;
+    const list = loadBackups();
+    if (list.length === 0) {
+      els.backupsList.innerHTML = '<p class="muted">Aún no hay copias automáticas guardadas. Se generan antes de borrados, importaciones y 1 vez al día.</p>';
+      return;
+    }
+    els.backupsList.innerHTML = list
+      .map(
+        (b, idx) => `
+          <div class="backup-row" data-backup-idx="${idx}">
+            <div class="backup-info">
+              <strong>${escapeHtml(b.reason || 'Copia automática')}</strong>
+              <span class="muted mono">${escapeHtml(formatDateTimeShort(b.createdAt) || b.date || '')} · ${clampInt(b.sessionCount, 0, 99999, 0)} ses.</span>
+            </div>
+            <div class="backup-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-backup-action="restore">Restaurar</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-backup-action="download">Descargar</button>
+            </div>
+          </div>
+        `
+      )
+      .join('');
+  }
+
   // ---------------------------------------------------------------------------
   // Iron Tools: Plate Calculator & 1RM Estimator (Ajustes)
   // ---------------------------------------------------------------------------
-  const PLATE_SPECS = [
-    { weight: 25, cls: 'p-25', label: '25' },
-    { weight: 20, cls: 'p-20', label: '20' },
-    { weight: 15, cls: 'p-15', label: '15' },
-    { weight: 10, cls: 'p-10', label: '10' },
-    { weight: 5, cls: 'p-5', label: '5' },
-    { weight: 2.5, cls: 'p-25d', label: '2.5' },
-    { weight: 1.25, cls: 'p-125', label: '1.25' },
-  ];
-
-  function roundHalf(val) {
-    return Math.round(val * 2) / 2;
-  }
-
-  function fmtKg(val) {
-    return Number.isInteger(val) ? String(val) : val.toFixed(1).replace(/\.0$/, '');
-  }
-
   function renderPlateCalculator() {
     if (!els.plateResult) return;
     const targetRaw = els.plateTarget ? parseFloat(els.plateTarget.value) : 80;
@@ -2229,7 +3925,7 @@
       return;
     }
 
-    let remaining = Math.round(perSide * 1000); // milligrams-like integer math
+    let remaining = Math.round(perSide * 1000);
     const chips = [];
     for (const p of PLATE_SPECS) {
       const pInt = Math.round(p.weight * 1000);
@@ -2268,9 +3964,7 @@
       return;
     }
 
-    const clampedReps = Math.min(30, Math.max(1, reps));
-    const raw1RM = clampedReps === 1 ? w : w * (1 + clampedReps / 30);
-    const est = roundHalf(raw1RM);
+    const est = roundHalf(estimate1RM(w, reps));
     const p90 = roundHalf(est * 0.9);
     const p80 = roundHalf(est * 0.8);
     const p70 = roundHalf(est * 0.7);
@@ -2291,7 +3985,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Backup: Export JSON / Import JSON / Export CSV / Seed Demo / Clear All
+  // Exports / Imports: JSON, CSV (sanitized), XLSX (lazy SheetJS), Demo, Clear
   // ---------------------------------------------------------------------------
   function downloadFile(filename, content, mimeType) {
     const blob = new Blob([content], { type: mimeType });
@@ -2311,6 +4005,24 @@
     showToast('Respaldo JSON exportado');
   }
 
+  function refreshAllViews() {
+    applyPalette(state.palette);
+    renderSoundControls();
+    populateMuscleSelect();
+    populateExercisePresetSelect();
+    ensureValidCurrentSplit();
+    setLogMode(state.logMode || 'exercises', false);
+    loadSessionForContext(currentDate, currentSplit);
+    renderHeader();
+    renderWeekView();
+    renderHistoryView();
+    renderSplitsEditor();
+    renderTargetsEditor();
+    renderBackupsList();
+    renderPlateCalculator();
+    renderRmEstimator();
+  }
+
   function handleImportJSON(file) {
     if (!file) return;
     const reader = new FileReader();
@@ -2321,50 +4033,20 @@
           showToast('Archivo JSON no válido');
           return;
         }
-        const next = defaultState();
-        next.palette = PALETTES.includes(parsed.palette)
-          ? parsed.palette
-          : parsed.theme === 'light'
-          ? 'tiza'
-          : state.palette;
-        next.lastDarkPalette = PALETTES.includes(parsed.lastDarkPalette) && parsed.lastDarkPalette !== 'tiza'
-          ? parsed.lastDarkPalette
-          : next.palette !== 'tiza'
-          ? next.palette
-          : state.lastDarkPalette;
-        next.theme = next.palette === 'tiza' ? 'light' : 'dark';
-        next.soundEnabled = parsed.soundEnabled !== undefined ? Boolean(parsed.soundEnabled) : state.soundEnabled;
-        next.windowMode = parsed.windowMode === 'calendar' ? 'calendar' : 'rolling';
-        next.profile = normalizeProfile(parsed.profile);
-        if (parsed.targets && typeof parsed.targets === 'object') {
-          for (const m of DEFAULT_MUSCLES) {
-            const t = parsed.targets[m.id];
-            if (t && typeof t === 'object') {
-              const min = clampInt(t.min, 0, 40, m.min);
-              const max = clampInt(t.max, min, 50, Math.max(min, m.max));
-              next.targets[m.id] = { min, max };
-            }
-          }
-        }
-        next.sessions = parsed.sessions.filter(isValidSession).map(normalizeSession);
-        next.restDays = {};
-        if (parsed.restDays && typeof parsed.restDays === 'object') {
-          for (const [iso, val] of Object.entries(parsed.restDays)) {
-            if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && val) {
-              next.restDays[iso] = true;
-            }
-          }
-        }
+        const next = normalizeLoadedState(parsed, state.palette);
+        const curDraftCount = Object.values(state.drafts || {}).filter(hasNonEmptyDraft).length;
+        const nextDraftCount = Object.values(next.drafts || {}).filter(hasNonEmptyDraft).length;
+
+        const ok = confirm(
+          `¿Importar respaldo JSON?\n\nActual: ${state.sessions.length} sesiones · ${curDraftCount} borrador(es)\nEntrante: ${next.sessions.length} sesiones · ${nextDraftCount} borrador(es)\n\nSe guardará una copia automática antes de reemplazar.`
+        );
+        if (!ok) return;
+
+        saveBackup('Antes de importar JSON');
         state = next;
         saveState();
-        applyPalette(state.palette);
-        renderSoundControls();
-        loadSessionForContext(currentDate, currentSplit);
-        renderHeader();
-        renderWeekView();
-        renderHistoryView();
-        renderTargetsEditor();
-        showToast(`Importadas ${state.sessions.length} sesiones`);
+        refreshAllViews();
+        showToast(`Importadas ${state.sessions.length} sesiones y ${nextDraftCount} borrador(es)`);
       } catch {
         showToast('Error al leer el archivo JSON');
       } finally {
@@ -2375,7 +4057,10 @@
   }
 
   function csvCell(val) {
-    const str = String(val ?? '');
+    let str = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = `'${str}`;
+    }
     if (/[;"\r\n]/.test(str)) {
       return `"${str.replace(/"/g, '""')}"`;
     }
@@ -2393,7 +4078,7 @@
         const muscle = getMuscleById(ex.muscle);
         rows.push([
           s.date,
-          SPLIT_META[s.split]?.label || s.split,
+          getSplitById(s.split).label,
           ex.name,
           muscle.name,
           ex.sets,
@@ -2413,7 +4098,290 @@
     showToast('CSV exportado (listo para Excel)');
   }
 
+  function loadSheetJS() {
+    if (window.XLSX && typeof window.XLSX.utils === 'object') {
+      return Promise.resolve(window.XLSX);
+    }
+    if (sheetJsPromise) return sheetJsPromise;
+    sheetJsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = SHEETJS_URL;
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.onload = () => {
+        if (window.XLSX) resolve(window.XLSX);
+        else reject(new Error('XLSX no disponible'));
+      };
+      script.onerror = () => {
+        sheetJsPromise = null;
+        reject(new Error('No se pudo cargar SheetJS'));
+      };
+      document.head.appendChild(script);
+    });
+    return sheetJsPromise;
+  }
+
+  async function exportXLSX() {
+    showToast('Preparando Excel (.xlsx)…');
+    let XLSX;
+    try {
+      XLSX = await loadSheetJS();
+    } catch {
+      showToast('Sin conexión para cargar el motor Excel (.xlsx). Usa CSV o JSON.');
+      return;
+    }
+
+    // 1. Sesiones
+    const sessionRows = [];
+    const sorted = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
+    for (const s of sorted) {
+      const splitLabel = getSplitById(s.split).label;
+      for (const ex of s.exercises) {
+        sessionRows.push({
+          Fecha: s.date,
+          Split_ID: s.split,
+          Dia: splitLabel,
+          Ejercicio: ex.name,
+          Musculo: getMuscleById(ex.muscle).name,
+          Series: ex.sets,
+          Peso_kg: ex.weight === '' ? '' : parseWeightNumber(ex.weight) || ex.weight,
+          Reps: ex.reps,
+          RIR: ex.rir,
+          Biserie: ex.superset ? 'Sí' : 'No',
+          Rapido: ex.quickLog ? 'Sí' : 'No',
+          Notas_ejercicio: ex.notes || '',
+          Notas_sesion: s.notes || '',
+          Recuperacion: s.recovery || '',
+          Molestia_articular: s.jointPain ? 'Sí' : 'No',
+          Session_ID: s.id,
+        });
+      }
+    }
+
+    // 2. Resumen_7d
+    const win = getActiveWindowRange();
+    const stats = computeRangeStats(win.startDate, win.endDate);
+    const pechoDir = stats.byMuscle.pecho || 0;
+    const espaldaDir = stats.byMuscle.espalda || 0;
+    const pellandMap = {
+      biceps: +(espaldaDir * 0.5).toFixed(1),
+      deltoide_post: +(espaldaDir * 0.5).toFixed(1),
+      triceps: +(pechoDir * 0.5).toFixed(1),
+      deltoide_ant: +(pechoDir * 0.5).toFixed(1),
+    };
+    const resumenRows = DEFAULT_MUSCLES.map((m) => {
+      const actual = stats.byMuscle[m.id] || 0;
+      const t = getMuscleTarget(m.id);
+      const estado = actual < t.min ? 'Bajo' : actual > t.max ? 'Alto' : 'En rango';
+      return {
+        Periodo: `${win.startISO} a ${win.endISO}`,
+        Musculo: m.name,
+        Grupo: OPTIONAL_MUSCLE_IDS.has(m.id) ? 'Opcional' : 'Base',
+        Directas_7d: actual,
+        Min_obj: t.min,
+        Max_obj: t.max,
+        Estado: estado,
+        Ref_Pelland_0_5_no_suma: pellandMap[m.id] || 0,
+      };
+    });
+
+    // 3. Progresion_PRs
+    const prRows = computeBestPRs().map((p) => ({
+      Ejercicio: p.name,
+      Musculo: getMuscleById(p.muscle).name,
+      e1RM_Epley_kg: p.e1rm,
+      Mejor_peso_kg: p.weight,
+      Reps: p.reps,
+      Fecha: p.date,
+    }));
+
+    // 4. Config
+    const configRows = [
+      { Clave: 'windowMode', Valor: state.windowMode },
+      { Clave: 'cycleDays', Valor: state.profile?.cycleDays ?? 4 },
+      { Clave: 'priorityIds', Valor: (state.profile?.priorityIds || []).join(', ') },
+      { Clave: 'restDays', Valor: Object.keys(state.restDays || {}).sort().join(', ') },
+      { Clave: 'splits', Valor: getSplits().map((s) => `${s.id}:${s.label}`).join(' | ') },
+      ...DEFAULT_MUSCLES.map((m) => {
+        const t = getMuscleTarget(m.id);
+        return { Clave: `target_${m.id}`, Valor: `${t.min}-${t.max}` };
+      }),
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sessionRows.length ? sessionRows : [{ Fecha: '', Ejercicio: 'Sin sesiones' }]), 'Sesiones');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumenRows), 'Resumen_7d');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(prRows.length ? prRows : [{ Ejercicio: 'Sin datos de peso' }]), 'Progresion_PRs');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(configRows), 'Config');
+
+    const filename = `forja-meseta-${getTodayLocalISO()}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    showToast('Excel (.xlsx) exportado con 4 hojas');
+  }
+
+  function normalizeRowKeys(row) {
+    const out = {};
+    for (const [k, v] of Object.entries(row || {})) {
+      out[normalizeExerciseName(k).replace(/\s+/g, '_')] = v;
+    }
+    return out;
+  }
+
+  function normalizeExcelDate(val) {
+    if (typeof val === 'number' && val > 20000 && val < 80000) {
+      const utcMs = Math.round((val - 25569) * 86400 * 1000);
+      const d = new Date(utcMs);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    }
+    const str = String(val || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+    return '';
+  }
+
+  async function handleImportXlsxFile(file) {
+    if (!file) return;
+    let XLSX;
+    try {
+      XLSX = await loadSheetJS();
+    } catch {
+      showToast('Sin conexión para leer Excel (.xlsx).');
+      if (els.inputImportXlsx) els.inputImportXlsx.value = '';
+      return;
+    }
+
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const sheetName = wb.SheetNames.find((n) => n.toLowerCase() === 'sesiones') || wb.SheetNames[0];
+      if (!sheetName) {
+        showToast('El archivo Excel no contiene hojas');
+        return;
+      }
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+      const grouped = new Map();
+      let ignored = 0;
+
+      for (const rawRow of rows) {
+        const r = normalizeRowKeys(rawRow);
+        const date = normalizeExcelDate(r.fecha);
+        const exName = String(r.ejercicio || '').trim();
+        const muscleId = matchMuscleIdByInput(r.musculo);
+        if (!date || !exName || !muscleId) {
+          ignored++;
+          continue;
+        }
+        const rawSplit = String(r.split_id || r.dia || 'A').trim();
+        let splitId = isValidSplitId(rawSplit) ? rawSplit : '';
+        if (!splitId) {
+          const matched = getSplits().find((s) => normalizeExerciseName(s.label) === normalizeExerciseName(rawSplit));
+          splitId = matched ? matched.id : 'A';
+        }
+        const sid = String(r.session_id || '').trim() || `xlsx_${date}_${splitId}`;
+        const key = sid;
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            id: sid.startsWith('xlsx_') ? uid('ses') : sid,
+            date,
+            split: splitId,
+            notes: String(r.notas_sesion || '').trim(),
+            recovery: normalizeRecovery(String(r.recuperacion || '').toLowerCase().trim()),
+            jointPain: /^(si|sí|true|1)$/i.test(String(r.molestia_articular || '').trim()),
+            exercises: [],
+            updatedAt: new Date().toISOString(),
+          });
+        }
+        grouped.get(key).exercises.push(
+          normalizeExercise({
+            id: uid('ex'),
+            name: exName,
+            muscle: muscleId,
+            sets: clampInt(r.series ?? r.series_directas, 0, 20, 0),
+            weight: r.peso_kg ?? r['peso_(kg)'] ?? '',
+            reps: String(r.reps ?? '').trim(),
+            rir: String(r.rir ?? '1').trim().toUpperCase(),
+            superset: /^(si|sí|true|1)$/i.test(String(r.biserie || '').trim()),
+            notes: String(r.notas_ejercicio || '').trim(),
+            quickLog: /^(si|sí|true|1)$/i.test(String(r.rapido || '').trim()),
+          })
+        );
+      }
+
+      const incoming = Array.from(grouped.values()).map(normalizeSession);
+      const existingIds = new Set(state.sessions.map((s) => s.id));
+      const existingDateSplits = new Set(state.sessions.map((s) => sessionKey(s.date, s.split)));
+      let newCount = 0;
+      let updateCount = 0;
+      for (const s of incoming) {
+        if (existingIds.has(s.id) || existingDateSplits.has(sessionKey(s.date, s.split))) updateCount++;
+        else newCount++;
+      }
+
+      pendingXlsxImport = { incoming, newCount, updateCount, ignored, filename: file.name };
+
+      if (els.xlsxPreviewBody) {
+        els.xlsxPreviewBody.innerHTML = `
+          <p>Archivo: <strong>${escapeHtml(file.name)}</strong></p>
+          <ul class="doctrine-list">
+            <li><strong>+${newCount}</strong> sesiones nuevas</li>
+            <li><strong>${updateCount}</strong> sesiones existentes que se actualizarían</li>
+            <li><strong>${ignored}</strong> filas ignoradas (incompletas o inválidas)</li>
+          </ul>
+          <div class="xlsx-mode-group" role="radiogroup" aria-label="Modo de importación">
+            <label class="checkbox-row">
+              <input type="radio" name="xlsx-mode" value="merge" checked>
+              <span>Combinar (mantener resto de sesiones actuales)</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="radio" name="xlsx-mode" value="replace">
+              <span>Reemplazar todas las sesiones actuales</span>
+            </label>
+          </div>
+          <p class="section-meta">Se guardará una copia automática antes de aplicar.</p>
+        `;
+      }
+      if (els.btnXlsxConfirm) {
+        els.btnXlsxConfirm.disabled = incoming.length === 0;
+      }
+      openDialog(els.xlsxPreviewDialog);
+    } catch {
+      showToast('Error al leer el archivo Excel (.xlsx)');
+    } finally {
+      if (els.inputImportXlsx) els.inputImportXlsx.value = '';
+    }
+  }
+
+  function confirmXlsxImport() {
+    if (!pendingXlsxImport || pendingXlsxImport.incoming.length === 0) return;
+    const modeEl = els.xlsxPreviewBody?.querySelector('input[name="xlsx-mode"]:checked');
+    const mode = modeEl?.value === 'replace' ? 'replace' : 'merge';
+
+    saveBackup('Antes de importar Excel');
+
+    if (mode === 'replace') {
+      state.sessions = pendingXlsxImport.incoming;
+    } else {
+      for (const s of pendingXlsxImport.incoming) {
+        const idx = state.sessions.findIndex(
+          (cur) => cur.id === s.id || (cur.date === s.date && cur.split === s.split)
+        );
+        if (idx !== -1) state.sessions[idx] = { ...s, id: state.sessions[idx].id };
+        else state.sessions.push(s);
+      }
+    }
+
+    const totalImported = pendingXlsxImport.incoming.length;
+    pendingXlsxImport = null;
+    closeDialog(els.xlsxPreviewDialog);
+    saveState();
+    refreshAllViews();
+    showToast(`Importadas ${totalImported} sesiones desde Excel`);
+  }
+
   function seedDemoWeek() {
+    if (!confirm('¿Cargar semana de ejemplo?\n\nSe guardará una copia automática antes de empezar.')) {
+      return;
+    }
+
     const mon = getMondayOfWeek(parseLocalISO(getTodayLocalISO()));
     const tue = addDays(mon, 1);
     const thu = addDays(mon, 3);
@@ -2490,61 +4458,70 @@
       },
     ];
 
+    const conflicts = demoSessions.filter((demo) =>
+      state.sessions.some((s) => s.date === demo.date && s.split === demo.split)
+    );
+    let allowOverwrite = true;
+    if (conflicts.length > 0) {
+      allowOverwrite = confirm(
+        `Hay ${conflicts.length} día(s) de esta semana que ya tienen una sesión real guardada.\n\nPulsa Aceptar para sobrescribirlos o Cancelar para cargar SOLO los días libres.`
+      );
+    }
+
+    saveBackup('Antes de cargar demo');
+
+    let added = 0;
     for (const demo of demoSessions) {
       const idx = state.sessions.findIndex(
         (s) => s.date === demo.date && s.split === demo.split
       );
+      if (idx !== -1 && !allowOverwrite) continue;
       const record = normalizeSession({
         id: idx !== -1 ? state.sessions[idx].id : uid('ses'),
         ...demo,
         updatedAt: new Date().toISOString(),
       });
-      if (idx !== -1) {
-        state.sessions[idx] = record;
-      } else {
-        state.sessions.push(record);
-      }
+      if (idx !== -1) state.sessions[idx] = record;
+      else state.sessions.push(record);
       delete state.drafts[sessionKey(demo.date, demo.split)];
+      added++;
     }
 
     selectedWeekMonday = mon;
     saveState();
-    renderHeader();
-    loadSessionForContext(currentDate, currentSplit);
-    renderWeekView();
-    renderHistoryView();
-    showToast('Semana de ejemplo cargada');
-    switchTab('semana');
+    refreshAllViews();
+    showToast(added > 0 ? `Cargadas ${added} sesiones de ejemplo` : 'No había días libres para la demo');
+    if (added > 0) switchTab('semana');
   }
 
   function clearAllData() {
-    if (!confirm('¿Seguro que quieres borrar todas las sesiones y restaurar los objetivos por defecto? Esta acción no se puede deshacer.')) {
+    const typed = prompt(
+      'Esta acción borrará todas las sesiones, borradores y descansos.\nSe guardará una copia automática antes de borrar.\n\nEscribe BORRAR en mayúsculas para confirmar:'
+    );
+    if (typed !== 'BORRAR') {
+      if (typed !== null) showToast('Borrado cancelado (escribe BORRAR exacto)');
       return;
     }
-    const theme = state.theme;
-    const palette = state.palette;
-    const lastDarkPalette = state.lastDarkPalette;
-    const soundEnabled = state.soundEnabled;
+
+    saveBackup('Antes de borrar todo');
+    const keep = {
+      theme: state.theme,
+      palette: state.palette,
+      lastDarkPalette: state.lastDarkPalette,
+      soundEnabled: state.soundEnabled,
+    };
     state = defaultState();
-    state.theme = theme;
-    state.palette = palette;
-    state.lastDarkPalette = lastDarkPalette;
-    state.soundEnabled = soundEnabled;
+    Object.assign(state, keep);
     saveState();
     selectedWeekMonday = getMondayOfWeek(parseLocalISO(currentDate));
-    loadSessionForContext(currentDate, currentSplit);
-    renderHeader();
-    renderWeekView();
-    renderHistoryView();
-    renderTargetsEditor();
-    showToast('Todos los datos han sido borrados');
+    refreshAllViews();
+    showToast('Todos los datos borrados (copia guardada en Historial de copias)');
   }
 
   // ---------------------------------------------------------------------------
   // Event Binding
   // ---------------------------------------------------------------------------
   function bindEvents() {
-    // Theme & Palette switcher
     els.themeToggle?.addEventListener('click', toggleTheme);
     for (const btn of els.paletteBtns) {
       btn.addEventListener('click', () => {
@@ -2556,10 +4533,8 @@
       });
     }
 
-    // Legend banner
     els.btnNextLegend?.addEventListener('click', nextLegend);
 
-    // Sound toggles (header + Ajustes synced)
     els.headerSoundBtn?.addEventListener('click', toggleSound);
     els.soundToggle?.addEventListener('change', (e) => {
       state.soundEnabled = Boolean(e.target.checked);
@@ -2569,7 +4544,7 @@
       showToast(state.soundEnabled ? 'Sonidos metálicos activados' : 'Sonidos silenciados');
     });
 
-    // Onboarding wizard
+    // Onboarding
     els.btnOpenOnboarding?.addEventListener('click', openOnboardingDialog);
     els.btnOnboardingSkip?.addEventListener('click', skipOnboarding);
     els.btnOnboardingSave?.addEventListener('click', saveOnboarding);
@@ -2601,19 +4576,62 @@
       });
     }
 
-    // Tab navigation
+    // Tabs
     for (const btn of els.tabBtns) {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     }
 
-    // Split switcher
-    for (const btn of els.splitBtns) {
-      btn.addEventListener('click', () => {
-        const nextSplit = btn.dataset.split;
-        if (!nextSplit || nextSplit === currentSplit) return;
-        loadSessionForContext(currentDate, nextSplit);
-      });
-    }
+    // Dynamic split switcher delegation
+    els.splitSwitcher?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-split]');
+      if (!btn) return;
+      const nextSplit = btn.dataset.split;
+      if (!nextSplit || nextSplit === currentSplit) return;
+      loadSessionForContext(currentDate, nextSplit);
+    });
+
+    // Coach banner quick switch
+    els.coachBanner?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-coach-split]');
+      if (!btn) return;
+      const sid = btn.dataset.coachSplit;
+      if (sid && sid !== currentSplit) {
+        loadSessionForContext(currentDate, sid);
+        playMetallicClick(true);
+      }
+    });
+
+    // Drafts bar delegation
+    els.draftsBar?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-draft-action]');
+      if (!btn) return;
+      const chip = btn.closest('[data-draft-key]');
+      if (!chip) return;
+      const key = chip.dataset.draftKey;
+      const draft = state.drafts[key];
+      if (!draft) return;
+
+      const action = btn.dataset.draftAction;
+      if (action === 'open') {
+        loadSessionForContext(draft.date, draft.split);
+        playMetallicClick(true);
+        showToast(`Borrador retomado (${formatShortDate(draft.date)})`);
+      } else if (action === 'discard') {
+        if (!confirm(`¿Descartar el borrador del ${formatShortDate(draft.date)} (${getSplitById(draft.split).label})?`)) {
+          return;
+        }
+        delete state.drafts[key];
+        saveState();
+        if (draft.date === currentDate && draft.split === currentSplit && !currentSessionId) {
+          loadSessionForContext(currentDate, currentSplit);
+        } else {
+          renderDraftsBar();
+          renderSessionStatusBadge();
+        }
+        renderWeekView();
+        showToast('Borrador descartado');
+      }
+    });
 
     // Date change, Back to today & Rest day toggle
     els.sessionDate?.addEventListener('change', (e) => {
@@ -2622,8 +4640,7 @@
       loadSessionForContext(val, currentSplit);
     });
     els.btnBackToday?.addEventListener('click', () => {
-      const todayISO = getTodayLocalISO();
-      loadSessionForContext(todayISO, currentSplit);
+      loadSessionForContext(getTodayLocalISO(), currentSplit);
       showToast('De vuelta al día de hoy');
     });
     els.btnToggleRestDay?.addEventListener('click', toggleRestDay);
@@ -2634,7 +4651,7 @@
       if (!raw || !raw.includes('::')) return;
       const [muscleId, ...nameParts] = raw.split('::');
       const exName = nameParts.join('::');
-      if (els.exMuscle && DEFAULT_MUSCLES.some((m) => m.id === muscleId)) {
+      if (els.exMuscle && VALID_MUSCLE_IDS.has(muscleId)) {
         els.exMuscle.value = muscleId;
       }
       if (els.exName && exName) {
@@ -2648,23 +4665,63 @@
       persistCurrentEdits();
     });
 
-    // Log mode switcher (Por ejercicios / Modo rápido)
+    // Fatigue controls
+    for (const btn of els.recoveryBtns) {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.recovery;
+        currentSessionRecovery = currentSessionRecovery === val ? '' : normalizeRecovery(val);
+        renderFatigueControls();
+        playMetallicClick(true);
+        persistCurrentEdits();
+      });
+    }
+    els.recoveryJoints?.addEventListener('change', (e) => {
+      currentSessionJointPain = Boolean(e.target.checked);
+      persistCurrentEdits();
+    });
+
+    // Log mode switcher
     for (const btn of els.logModeBtns) {
       btn.addEventListener('click', () => {
-        setLogMode(btn.dataset.logMode);
+        setLogMode(btn.dataset.logMode, true);
         playMetallicClick(true);
       });
     }
+
+    // Copy previous loads & start quick clean
+    els.btnCopyPrevLoads?.addEventListener('click', copyPreviousLoadsAll);
+    els.btnStartQuickClean?.addEventListener('click', startQuickClean);
 
     // Quick sets panel delegation
     els.quickSetsList?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-quick-action]');
       if (!btn) return;
+      const action = btn.dataset.quickAction;
+      if (action === 'view') {
+        setLogMode('exercises', true);
+        playMetallicClick(true);
+        return;
+      }
       const row = btn.closest('[data-quick-muscle]');
       if (!row) return;
       const muscleId = row.dataset.quickMuscle;
-      const delta = btn.dataset.quickAction === 'inc' ? 1 : -1;
+      const delta = action === 'inc' ? 1 : -1;
       adjustQuickSets(muscleId, delta);
+    });
+
+    // Superset bar actions
+    els.supersetBar?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-superset-action]');
+      if (!btn) return;
+      const action = btn.dataset.supersetAction;
+      if (action === 'round') startSupersetRound();
+      else if (action === 't120') {
+        setTimerPreset(120, true, 'Descanso aislado');
+        playMetallicClick(true);
+      } else if (action === 't180') {
+        setTimerPreset(180, true, 'Descanso básico');
+        playMetallicClick(true);
+      }
     });
 
     // Exercise list delegation
@@ -2674,12 +4731,14 @@
       const card = btn.closest('[data-ex-id]');
       if (!card) return;
       const exId = card.dataset.exId;
-      const ex = currentExercises.find((item) => item.id === exId);
-      if (!ex) return;
+      const exIdx = currentExercises.findIndex((item) => item.id === exId);
+      if (exIdx === -1) return;
+      const ex = currentExercises[exIdx];
 
       const action = btn.dataset.action;
       if (action === 'inc-sets') {
-        const prevStats = computeWeekStats(getMondayOfWeek(parseLocalISO(currentDate)));
+        const win = getStatsWindowForDate(currentDate);
+        const prevStats = computeRangeStats(win.startDate, win.endDate);
         const prevMuscleTotal = prevStats.byMuscle[ex.muscle] || 0;
         const target = getMuscleTarget(ex.muscle);
 
@@ -2688,10 +4747,11 @@
         if (valEl) valEl.textContent = String(ex.sets);
         playMetallicClick(true);
         updateSessionTotalSets();
+        updateCardProgressionUI(card, ex);
         persistCurrentEdits();
+        renderHeader();
 
-        // Spark celebration if this bump lands the muscle into optimal range
-        const nextStats = computeWeekStats(getMondayOfWeek(parseLocalISO(currentDate)));
+        const nextStats = computeRangeStats(win.startDate, win.endDate);
         const nextMuscleTotal = nextStats.byMuscle[ex.muscle] || 0;
         if (prevMuscleTotal < target.min && nextMuscleTotal >= target.min && nextMuscleTotal <= target.max) {
           const rect = btn.getBoundingClientRect();
@@ -2704,21 +4764,83 @@
         if (valEl) valEl.textContent = String(ex.sets);
         playMetallicClick(false);
         updateSessionTotalSets();
+        updateCardProgressionUI(card, ex);
         persistCurrentEdits();
+        renderHeader();
+      } else if (action === 'copy-prev') {
+        const prev = findPreviousExercise(ex.name, ex.muscle, currentDate);
+        if (!prev) return;
+        ex.weight = prev.ex.weight || '';
+        ex.reps = prev.ex.reps || ex.reps;
+        ex.rir = RIR_OPTIONS.includes(prev.ex.rir) ? prev.ex.rir : ex.rir;
+        playMetallicClick(true);
+        persistCurrentEdits();
+        renderExercises();
+        updateQuickCleanButton();
+        showToast(`Copiada referencia de ${formatShortDate(prev.date)}`);
+      } else if (action === 'quick-timer') {
+        const sec = clampInt(btn.dataset.sec, 10, 600, 120);
+        setTimerPreset(sec, true, sec >= 180 ? 'Descanso básico' : 'Descanso aislado');
+        playMetallicClick(true);
+        showToast(`Temporizador ${formatTime(sec)} iniciado`);
       } else if (action === 'edit') {
         openExerciseDialog(ex);
       } else if (action === 'delete') {
-        currentExercises = currentExercises.filter((item) => item.id !== exId);
+        const snapshot = {
+          exercise: normalizeExercise({ ...ex }),
+          index: exIdx,
+          date: currentDate,
+          split: currentSplit,
+        };
+        lastDeletedExercise = snapshot;
+        currentExercises.splice(exIdx, 1);
         persistCurrentEdits();
+        renderSupersetBar();
         renderExercises();
+        renderQuickSetsList();
+        updateQuickCleanButton();
         updateSessionTotalSets();
-        showToast('Ejercicio eliminado');
+        renderHeader();
+        showToast('Ejercicio eliminado', {
+          actionLabel: 'Deshacer',
+          duration: 5000,
+          onAction: () => {
+            if (!lastDeletedExercise) return;
+            const snap = lastDeletedExercise;
+            lastDeletedExercise = null;
+            if (currentDate === snap.date && currentSplit === snap.split) {
+              const pos = Math.min(snap.index, currentExercises.length);
+              currentExercises.splice(pos, 0, snap.exercise);
+              persistCurrentEdits();
+              renderSupersetBar();
+              renderExercises();
+              renderQuickSetsList();
+              updateQuickCleanButton();
+              updateSessionTotalSets();
+              renderHeader();
+            } else {
+              const targetSes = state.sessions.find((s) => s.date === snap.date && s.split === snap.split);
+              if (targetSes) {
+                targetSes.exercises.splice(Math.min(snap.index, targetSes.exercises.length), 0, snap.exercise);
+                targetSes.updatedAt = new Date().toISOString();
+                saveState();
+              } else {
+                const k = sessionKey(snap.date, snap.split);
+                const dr = state.drafts[k] || { date: snap.date, split: snap.split, notes: '', exercises: [] };
+                dr.exercises.splice(Math.min(snap.index, dr.exercises.length), 0, snap.exercise);
+                state.drafts[k] = dr;
+                saveState();
+              }
+              renderDraftsBar();
+              renderHeader();
+            }
+            playMetallicClick(true);
+          },
+        });
       }
     });
 
-    els.exerciseList?.addEventListener('change', (e) => {
-      const input = e.target.closest('[data-field]');
-      if (!input) return;
+    const applyInlineFieldChange = (input, immediate) => {
       const card = input.closest('[data-ex-id]');
       if (!card) return;
       const ex = currentExercises.find((item) => item.id === card.dataset.exId);
@@ -2726,9 +4848,37 @@
 
       const field = input.dataset.field;
       if (field === 'weight') ex.weight = input.value.trim();
-      if (field === 'reps') ex.reps = input.value.trim();
-      if (field === 'rir') ex.rir = RIR_OPTIONS.includes(input.value) ? input.value : '1';
-      persistCurrentEdits();
+      else if (field === 'reps') ex.reps = input.value.trim();
+      else if (field === 'rir') ex.rir = RIR_OPTIONS.includes(input.value) ? input.value : '1';
+      else if (field === 'notes') ex.notes = input.value.trim();
+
+      updateCardProgressionUI(card, ex);
+      updateQuickCleanButton();
+
+      if (inlineInputDebounceTimer) {
+        clearTimeout(inlineInputDebounceTimer);
+        inlineInputDebounceTimer = null;
+      }
+      if (immediate) {
+        persistCurrentEdits();
+      } else {
+        inlineInputDebounceTimer = setTimeout(() => {
+          inlineInputDebounceTimer = null;
+          persistCurrentEdits();
+        }, 250);
+      }
+    };
+
+    els.exerciseList?.addEventListener('input', (e) => {
+      const input = e.target.closest('[data-field]');
+      if (!input) return;
+      applyInlineFieldChange(input, false);
+    });
+
+    els.exerciseList?.addEventListener('change', (e) => {
+      const input = e.target.closest('[data-field]');
+      if (!input) return;
+      applyInlineFieldChange(input, true);
     });
 
     // Add / Save / Clear session buttons
@@ -2736,27 +4886,133 @@
     els.btnSaveSession?.addEventListener('click', saveCurrentSession);
     els.btnNewBlank?.addEventListener('click', clearCurrentSession);
 
-    // Dialog buttons
+    // Exercise Dialog
     els.exerciseForm?.addEventListener('submit', handleSaveExercise);
     els.btnCancelExercise?.addEventListener('click', closeExerciseDialog);
     els.btnSaveExercise?.addEventListener('click', handleSaveExercise);
     els.dialog?.addEventListener('click', (e) => {
       if (e.target === els.dialog) closeExerciseDialog();
     });
+
+    // Split Editor Dialog
+    els.btnAddSplit?.addEventListener('click', () => openSplitEditorDialog(null));
+    els.btnShareSplit?.addEventListener('click', shareActiveSplit);
+    els.btnImportTplCode?.addEventListener('click', () => {
+      const raw = els.inputImportTplCode?.value || '';
+      if (importSharedTemplateObject(parseSharedTemplate(raw))) {
+        if (els.inputImportTplCode) els.inputImportTplCode.value = '';
+      }
+    });
+    els.splitsEditor?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-split-row-action]');
+      if (!btn) return;
+      const row = btn.closest('[data-split-row-id]');
+      if (!row) return;
+      const sid = row.dataset.splitRowId;
+      const action = btn.dataset.splitRowAction;
+      if (action === 'edit') {
+        const sp = getSplits().find((s) => s.id === sid);
+        if (sp) openSplitEditorDialog(sp);
+      } else if (action === 'duplicate') {
+        duplicateSplit(sid);
+      }
+    });
+    els.btnSplitEdAddEx?.addEventListener('click', () => {
+      if (!editingSplitDraft) return;
+      if (editingSplitDraft.exercises.length >= 25) {
+        showToast('Máximo 25 ejercicios por split');
+        return;
+      }
+      editingSplitDraft.exercises.push(
+        normalizeExercise({ id: uid('ex'), name: '', muscle: 'espalda', sets: 3, reps: '8-12', rir: '1', superset: false })
+      );
+      renderSplitEditorExercises();
+    });
+    els.splitEdExercises?.addEventListener('input', (e) => {
+      if (!editingSplitDraft) return;
+      const input = e.target.closest('[data-ed-field]');
+      const row = e.target.closest('[data-ed-ex-idx]');
+      if (!input || !row) return;
+      const idx = parseInt(row.dataset.edExIdx, 10);
+      const ex = editingSplitDraft.exercises[idx];
+      if (!ex) return;
+      const field = input.dataset.edField;
+      if (field === 'name') ex.name = input.value;
+      else if (field === 'sets') ex.sets = clampInt(input.value, 0, 20, 3);
+      else if (field === 'reps') ex.reps = input.value;
+    });
+    els.splitEdExercises?.addEventListener('change', (e) => {
+      if (!editingSplitDraft) return;
+      const input = e.target.closest('[data-ed-field]');
+      const row = e.target.closest('[data-ed-ex-idx]');
+      if (!input || !row) return;
+      const idx = parseInt(row.dataset.edExIdx, 10);
+      const ex = editingSplitDraft.exercises[idx];
+      if (!ex) return;
+      const field = input.dataset.edField;
+      if (field === 'muscle' && VALID_MUSCLE_IDS.has(input.value)) ex.muscle = input.value;
+      else if (field === 'rir' && RIR_OPTIONS.includes(input.value)) ex.rir = input.value;
+      else if (field === 'superset') ex.superset = Boolean(input.checked);
+    });
+    els.splitEdExercises?.addEventListener('click', (e) => {
+      if (!editingSplitDraft) return;
+      const btn = e.target.closest('[data-ed-action="remove"]');
+      if (!btn) return;
+      const row = btn.closest('[data-ed-ex-idx]');
+      if (!row) return;
+      const idx = parseInt(row.dataset.edExIdx, 10);
+      editingSplitDraft.exercises.splice(idx, 1);
+      renderSplitEditorExercises();
+    });
+    els.splitEditorForm?.addEventListener('submit', saveSplitFromEditor);
+    els.btnSplitEdSave?.addEventListener('click', saveSplitFromEditor);
+    els.btnSplitEdDelete?.addEventListener('click', deleteSplitFromEditor);
+    els.btnSplitEdCancel?.addEventListener('click', () => {
+      editingSplitDraft = null;
+      closeDialog(els.splitEditorDialog);
+    });
+    els.splitEditorDialog?.addEventListener('click', (e) => {
+      if (e.target === els.splitEditorDialog) {
+        editingSplitDraft = null;
+        closeDialog(els.splitEditorDialog);
+      }
+    });
+
+    // XLSX Preview Dialog
+    els.btnXlsxCancel?.addEventListener('click', () => {
+      pendingXlsxImport = null;
+      closeDialog(els.xlsxPreviewDialog);
+    });
+    els.btnXlsxConfirm?.addEventListener('click', confirmXlsxImport);
+    els.xlsxPreviewDialog?.addEventListener('click', (e) => {
+      if (e.target === els.xlsxPreviewDialog) {
+        pendingXlsxImport = null;
+        closeDialog(els.xlsxPreviewDialog);
+      }
+    });
+
+    // Escape key closes open dialogs
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && els.dialog?.hasAttribute('open')) {
-        closeExerciseDialog();
+      if (e.key !== 'Escape') return;
+      if (els.dialog?.open) closeExerciseDialog();
+      if (els.splitEditorDialog?.open) {
+        editingSplitDraft = null;
+        closeDialog(els.splitEditorDialog);
+      }
+      if (els.xlsxPreviewDialog?.open) {
+        pendingXlsxImport = null;
+        closeDialog(els.xlsxPreviewDialog);
       }
     });
 
     // Timer
     for (const btn of els.timerPresets) {
-      btn.addEventListener('click', () => setTimerPreset(btn.dataset.timer));
+      btn.addEventListener('click', () => setTimerPreset(btn.dataset.timer, false, 'Descanso', null));
     }
     els.timerToggle?.addEventListener('click', toggleTimer);
     els.timerReset?.addEventListener('click', resetTimer);
 
-    // Window mode switcher (Últimos 7 días / Semana L-D)
+    // Window mode switcher
     for (const btn of els.windowModeBtns) {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.windowMode === 'calendar' ? 'calendar' : 'rolling';
@@ -2764,6 +5020,7 @@
         state.windowMode = mode;
         saveState();
         playMetallicClick(true);
+        renderHeader();
         renderWeekView();
       });
     }
@@ -2794,39 +5051,27 @@
     els.monthCalendar?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-cal-iso]');
       if (!btn) return;
-      const iso = btn.dataset.calIso;
-      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
-      const savedOnDay = state.sessions.find((s) => s.date === iso);
-      const targetSplit = savedOnDay ? savedOnDay.split : currentSplit;
-      loadSessionForContext(iso, targetSplit);
-      switchTab('hoy');
-      playMetallicClick(true);
-      showToast(`${formatLongDate(iso)}`);
+      handleDayNavigation(btn.dataset.calIso);
     });
-
-    // Clickable L-D strip: jump to any day in Hoy
     els.weekDaysStrip?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-day-iso]');
       if (!btn) return;
-      const iso = btn.dataset.dayIso;
-      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
-      const savedOnDay = state.sessions.find((s) => s.date === iso);
-      const targetSplit = savedOnDay ? savedOnDay.split : currentSplit;
-      loadSessionForContext(iso, targetSplit);
-      switchTab('hoy');
-      playMetallicClick(true);
-      showToast(`${formatLongDate(iso)}`);
+      handleDayNavigation(btn.dataset.dayIso);
     });
 
-    // History filters & actions
-    for (const btn of els.historyFilters) {
-      btn.addEventListener('click', () => {
-        historyFilter = btn.dataset.historyFilter || 'all';
-        renderHistoryView();
-      });
-    }
+    // History filter bar delegation
+    els.historyFilterBar?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-history-filter]');
+      if (!btn) return;
+      historyFilter = btn.dataset.historyFilter || 'all';
+      renderHistoryView();
+    });
 
+    // History card actions
     els.historyList?.addEventListener('click', (e) => {
+      if (e.target.closest('details summary') || e.target.closest('summary')) {
+        return; // let native <details> toggle smoothly without loading session
+      }
       const card = e.target.closest('[data-session-id]');
       if (!card) return;
       const sid = card.dataset.sessionId;
@@ -2834,25 +5079,56 @@
       if (!session) return;
 
       const btn = e.target.closest('[data-history-action]');
-      const action = btn ? btn.dataset.historyAction : 'load';
+      if (!btn) return;
+      const action = btn.dataset.historyAction;
       if (action === 'load') {
-        loadSessionForContext(session.date, session.split);
+        loadSessionById(session.id);
         switchTab('hoy');
         showToast(`Sesión del ${formatShortDate(session.date)} cargada`);
       } else if (action === 'delete') {
-        if (!confirm(`¿Eliminar la sesión del ${formatShortDate(session.date)} (${SPLIT_META[session.split]?.label || session.split})?`)) {
+        if (!confirm(`¿Eliminar la sesión del ${formatShortDate(session.date)} (${getSplitById(session.split).label})?\nSe guardará una copia automática antes de borrar.`)) {
           return;
         }
+        saveBackup('Antes de borrar sesión');
         state.sessions = state.sessions.filter((s) => s.id !== sid);
         if (currentSessionId === sid) {
           currentSessionId = null;
         }
         saveState();
         renderHeader();
+        renderSessionStatusBadge();
         renderHistoryView();
         renderWeekView();
+        renderCoachBanner();
         renderLastSessionHint();
         showToast('Sesión eliminada');
+      }
+    });
+
+    // Backups list actions
+    els.backupsList?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-backup-action]');
+      if (!btn) return;
+      const row = btn.closest('[data-backup-idx]');
+      if (!row) return;
+      const idx = parseInt(row.dataset.backupIdx, 10);
+      const list = loadBackups();
+      const entry = list[idx];
+      if (!entry || !entry.state) return;
+
+      const action = btn.dataset.backupAction;
+      if (action === 'download') {
+        downloadFile(`forja-backup-${entry.date || 'copia'}-${idx + 1}.json`, JSON.stringify(entry.state, null, 2), 'application/json;charset=utf-8');
+        showToast('Copia descargada');
+      } else if (action === 'restore') {
+        if (!confirm(`¿Restaurar la copia "${entry.reason}" (${entry.sessionCount} sesiones)?\nSe guardará una copia del estado actual antes de restaurar.`)) {
+          return;
+        }
+        saveBackup('Antes de restaurar copia');
+        state = normalizeLoadedState(entry.state, state.palette);
+        saveState();
+        refreshAllViews();
+        showToast(`Copia restaurada (${state.sessions.length} sesiones)`);
       }
     });
 
@@ -2875,35 +5151,45 @@
       state.targets[muscleId] = { min, max };
       if (minInput) minInput.value = String(min);
       if (maxInput) maxInput.value = String(max);
+      touchConfigTimestamp();
       saveState();
       renderWeekView();
+      renderCoachBanner();
       showToast(`Objetivo de ${getMuscleById(muscleId).name} actualizado`);
     });
 
-    // Iron Tools (Calculadoras)
+    // Iron Tools
     els.plateTarget?.addEventListener('input', renderPlateCalculator);
     els.plateBar?.addEventListener('change', renderPlateCalculator);
     els.rmWeight?.addEventListener('input', renderRmEstimator);
     els.rmReps?.addEventListener('input', renderRmEstimator);
 
-    // Backup & Demo buttons
+    // Export / Import / Demo / Clear
     els.btnExportJson?.addEventListener('click', exportJSON);
     if (els.btnImportJson && els.btnImportJson.tagName !== 'LABEL') {
       els.btnImportJson.addEventListener('click', () => els.inputImportJson?.click());
     }
     els.inputImportJson?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      handleImportJSON(file);
+      handleImportJSON(e.target.files?.[0]);
     });
     els.btnExportCsv?.addEventListener('click', exportCSV);
+    els.btnExportXlsx?.addEventListener('click', exportXLSX);
+    els.btnImportXlsx?.addEventListener('click', () => els.inputImportXlsx?.click());
+    els.inputImportXlsx?.addEventListener('change', (e) => {
+      handleImportXlsxFile(e.target.files?.[0]);
+    });
     els.btnSeedDemo?.addEventListener('click', seedDemoWeek);
     els.btnClearAll?.addEventListener('click', clearAllData);
+
+    window.addEventListener('hashchange', checkHashTemplate);
   }
 
   // ---------------------------------------------------------------------------
   // Init
   // ---------------------------------------------------------------------------
   function init() {
+    ensureValidCurrentSplit();
+    maybeRunDailyBackup();
     applyPalette(state.palette);
     renderSoundControls();
     populateMuscleSelect();
@@ -2911,44 +5197,39 @@
     renderLegend(false);
     renderHeader();
     renderTimer();
+    setLogMode(logMode, false);
     loadSessionForContext(currentDate, currentSplit);
-    setLogMode(logMode);
     renderWeekView();
     renderHistoryView();
+    renderSplitsEditor();
     renderTargetsEditor();
+    renderBackupsList();
     renderPlateCalculator();
     renderRmEstimator();
     bindEvents();
 
     window.addEventListener('forja:cloud-loaded', () => {
       state = loadState();
-      applyPalette(state.palette);
-      renderSoundControls();
-      populateMuscleSelect();
-      populateExercisePresetSelect();
-      renderHeader();
-      loadSessionForContext(currentDate, currentSplit);
-      renderWeekView();
-      renderHistoryView();
-      renderTargetsEditor();
-      renderPlateCalculator();
-      renderRmEstimator();
+      maybeRunDailyBackup();
+      refreshAllViews();
       if (!state.profile?.onboardingDone && !document.body.classList.contains('auth-locked')) {
         openOnboardingDialog();
       }
+      checkHashTemplate();
     });
 
-    const maybeShowOnboarding = () => {
+    const maybePostUnlock = () => {
       if (!state.profile?.onboardingDone && !document.body.classList.contains('auth-locked')) {
         openOnboardingDialog();
       }
+      checkHashTemplate();
     };
 
     window.addEventListener('forja:auth-unlocked', () => {
-      setTimeout(maybeShowOnboarding, 250);
+      setTimeout(maybePostUnlock, 250);
     });
 
-    setTimeout(maybeShowOnboarding, 400);
+    setTimeout(maybePostUnlock, 400);
   }
 
   if (document.readyState === 'loading') {
