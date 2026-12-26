@@ -26,7 +26,7 @@
 
   const CURSOR_LERP = 0.12;
   const PARTICLE_COUNT = 30;
-  const DUST_COUNT = 20; // ~65% polvo de magnesio, ~35% brasas
+  const DUST_COUNT = 20; // ~65% ceniza de forja, ~35% brasas
   const MOUSE_REPEL_RADIUS = 140;
   const MAX_DPR = 1.5;
 
