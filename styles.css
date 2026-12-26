@@ -5562,116 +5562,227 @@ dialog#auth-dialog::backdrop,
   pointer-events: none;
 }
 
-/* Intro cinematográfica (#forge-intro) */
+/* Intro cinematográfica v7 — Puerta del Templo + Zoom 3D (#forge-intro) */
 .forge-intro {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 1100;
-  display: grid;
-  place-items: center;
   overflow: hidden;
-  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  background: var(--intro-bg, #070709);
+  color: #F4F1EB;
   -webkit-tap-highlight-color: transparent;
-  background: transparent;
 }
 
 .forge-intro[hidden] {
   display: none !important;
 }
 
-.forge-intro.is-exiting {
+.forge-intro.is-entering,
+.forge-intro.is-skipping {
   pointer-events: none;
 }
 
-.forge-intro-backdrop {
-  position: fixed;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 68% 58% at 50% 42%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%),
-    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 46%),
-    var(--intro-bg, #070709);
-  opacity: 1;
-  transition: opacity 0.3s var(--ease);
-}
-
-.forge-intro.is-exiting .forge-intro-backdrop {
+.forge-intro.is-skipping {
   opacity: 0;
+  transition: opacity 0.18s ease-out;
 }
 
-.forge-intro-stage {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: min(calc(100% - 1rem), 420px);
-  padding: 222px 16px 24px;
-  text-align: center;
-  opacity: 1;
-  transform: scale(1);
-  transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
-}
-
-.forge-intro.is-exiting .forge-intro-stage {
-  opacity: 0;
-  transform: scale(1.02);
-}
-
-.forge-intro-stage::before {
-  content: "";
+/* Escena 3D de la puerta monumental (gym-door.jpg protagonista al 100%) */
+.door-scene {
   position: absolute;
-  top: 100px;
+  inset: 0;
+  perspective: 1200px;
+  perspective-origin: 50% 48%;
+  transform-style: preserve-3d;
+  transform-origin: 50% 48%;
+  overflow: hidden;
+  background: #070709;
+  transform: scale(1);
+}
+
+.door-interior-bg {
+  position: absolute;
+  inset: -4%;
+  z-index: 0;
+  background-color: #090708;
+  background-image:
+    radial-gradient(ellipse 82% 76% at 50% 48%, transparent 46%, rgba(6, 6, 9, 0.58) 100%),
+    linear-gradient(180deg, rgba(6, 6, 9, 0.36) 0%, transparent 22%, transparent 66%, rgba(6, 6, 9, 0.84) 100%),
+    url('./assets/gym-door.jpg');
+  background-position: 50% 48%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  transform: scale(1) translate3d(0, 0, 0);
+  transform-origin: 50% 48%;
+  transition: transform 0.25s ease-out;
+}
+
+/* Haz de luz volumétrico carmín/oro alineado con la rendija natural (50% 48%) */
+.door-light-beam {
+  position: absolute;
+  top: 6%;
+  bottom: 8%;
+  left: 50%;
+  width: 14%;
+  max-width: 190px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.28;
+  transform: translateX(-50%) scaleX(0.75);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 34%, transparent) 26%,
+    color-mix(in srgb, var(--gold) 68%, #FFF2D6) 50%,
+    color-mix(in srgb, var(--accent) 34%, transparent) 74%,
+    transparent 100%
+  );
+  filter: blur(22px);
+  transform-origin: center;
+}
+
+/* Compuertas laterales sutiles (no tapan la foto real de hierro ni la barra) */
+.door-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  transform-style: preserve-3d;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  pointer-events: none;
+}
+
+.door-arch-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 0%, var(--accent) 22%, var(--gold) 50%, var(--accent) 78%, transparent 100%);
+  box-shadow: 0 0 18px var(--accent-glow);
+  opacity: 0.9;
+  z-index: 4;
+}
+
+.door-wing {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: auto;
+}
+
+.door-wing-left {
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 6, 9, 0.72) 0%,
+    rgba(8, 8, 12, 0.34) 24%,
+    rgba(8, 8, 12, 0.06) 52%,
+    transparent 76%
+  );
+  border-left: 2px solid rgba(255, 255, 255, 0.06);
+  transform: rotateY(0deg) translateX(0);
+}
+
+.door-wing-right {
+  transform-origin: right center;
+  background: linear-gradient(
+    270deg,
+    rgba(6, 6, 9, 0.72) 0%,
+    rgba(8, 8, 12, 0.34) 24%,
+    rgba(8, 8, 12, 0.06) 52%,
+    transparent 76%
+  );
+  border-right: 2px solid rgba(255, 255, 255, 0.06);
+  transform: rotateY(0deg) translateX(0);
+}
+
+/* Mantenemos nodos DOM limpios sin tapar los remaches y tiradores reales de la foto */
+.door-panel-detail,
+.door-rivets,
+.door-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.door-seam-glow {
+  position: absolute;
+  top: 12%;
+  bottom: 18%;
+  left: 50%;
+  width: 6px;
+  transform: translateX(-50%);
+  z-index: 4;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 52%, transparent) 22%,
+    color-mix(in srgb, var(--gold) 78%, #FFF5DC) 52%,
+    color-mix(in srgb, var(--accent) 44%, transparent) 84%,
+    transparent 100%
+  );
+  filter: blur(5px);
+  opacity: 0.32;
+}
+
+/* Emblema 20 KG elevado sobre el dintel: deja 100% libre la rendija y la barra iluminada */
+.door-crest-wrap {
+  position: absolute;
+  top: 18%;
   left: 50%;
   width: 152px;
   height: 152px;
-  margin: -76px 0 0 -76px;
-  border-radius: 50%;
-  border: 2px solid var(--gold);
-  box-shadow: 0 0 28px var(--accent-glow), inset 0 0 18px var(--gold-glow);
-  opacity: 0;
-  transform: scale(0.85);
+  transform: translate(-50%, -50%);
+  z-index: 5;
   pointer-events: none;
+  display: grid;
+  place-items: center;
+  opacity: 0.94;
 }
 
 .forge-intro-ring {
   position: absolute;
-  top: 100px;
-  left: 50%;
-  width: 200px;
-  height: 200px;
-  margin: -100px 0 0 -100px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   transform: rotate(-90deg);
   pointer-events: none;
   overflow: visible;
 }
 
 .forge-ring-track {
-  opacity: 0.85;
+  opacity: 0.65;
 }
 
 .forge-ring-progress {
   stroke-dasharray: 565.5;
-  stroke-dashoffset: 565.5;
-  filter: drop-shadow(0 0 8px var(--accent-glow));
+  stroke-dashoffset: 140;
+  filter: drop-shadow(0 0 10px var(--accent-glow));
 }
 
 .forge-intro-plate {
-  position: absolute;
-  top: 100px;
-  left: 50%;
-  width: 128px;
-  height: 128px;
-  margin: -64px 0 0 -64px;
+  position: relative;
+  width: 96px;
+  height: 96px;
   pointer-events: none;
-  opacity: 0;
-  transform: scale(1.18) rotate(-18deg);
-  filter: drop-shadow(0 16px 34px rgba(0, 0, 0, 0.78));
+  opacity: 1;
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.85));
 }
 
 .forge-intro-sparks {
   position: absolute;
-  top: 100px;
+  top: 50%;
   left: 50%;
   width: 0;
   height: 0;
@@ -5682,8 +5793,8 @@ dialog#auth-dialog::backdrop,
   position: absolute;
   top: -2px;
   left: -2px;
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 3.5px;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--gold), var(--accent));
   box-shadow: 0 0 8px var(--gold-glow);
@@ -5692,113 +5803,244 @@ dialog#auth-dialog::backdrop,
 }
 
 .forge-spark:nth-child(even) {
-  width: 5px;
-  height: 3px;
-  background: var(--gold);
+  background: #FFE8A3;
+}
+
+/* Panel inferior de acceso (alto contraste en las 5 paletas incl. tiza) */
+.door-ui {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  padding: 2.6rem 1rem calc(1.15rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.38rem;
+  text-align: center;
+  background: linear-gradient(180deg, transparent 0%, rgba(7, 7, 9, 0.72) 38%, rgba(7, 7, 9, 0.95) 100%);
+  transition: opacity 0.24s var(--ease), transform 0.24s var(--ease);
+}
+
+.door-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #F0C45C;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
 }
 
 .forge-intro-wordmark {
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 8.2vw, 3rem);
+  font-size: clamp(2.05rem, 7.6vw, 3.15rem);
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  background: linear-gradient(180deg, #FAF7F0 0%, #DFD9CD 50%, #9E9689 100%);
+  background: linear-gradient(180deg, #FAF7F0 0%, #DFD9CD 55%, #A79E90 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.72));
-  opacity: 0;
-  transform: translateY(10px);
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.85));
 }
 
 .forge-intro-sub {
-  margin-top: 0.65rem;
+  margin: 0;
   font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(244, 241, 235, 0.76);
+  color: rgba(244, 241, 235, 0.86);
+}
+
+.door-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.58rem;
+  width: min(100%, 420px);
+  margin-top: 0.5rem;
+}
+
+.door-btn-enter {
+  flex: 1 1 200px;
+  min-height: 46px;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  box-shadow: 0 6px 24px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.door-btn-skip {
+  flex: 0 1 auto;
+  min-width: 112px;
+  min-height: 46px;
+  padding: 0.62rem 1.05rem;
+  border-color: rgba(244, 241, 235, 0.34);
+  background: rgba(18, 18, 22, 0.72);
+  color: #F4F1EB;
+}
+
+.door-btn-skip:hover:not(:disabled) {
+  border-color: #F0C45C;
+  background: rgba(34, 34, 42, 0.9);
+  color: #FFFFFF;
+}
+
+.door-hint {
+  margin-top: 0.18rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: rgba(244, 241, 235, 0.74);
+  max-width: 40ch;
+}
+
+/* Estado listo: respiración sutil del haz y aro */
+.forge-intro.is-ready .door-light-beam {
+  animation: fxDoorBeamPulse 3.4s ease-in-out infinite;
+}
+
+.forge-intro.is-ready .forge-ring-progress {
+  animation: fxDoorRingSpin 9s linear infinite;
+  transform-origin: 100px 100px;
+}
+
+.forge-intro.is-ready .door-seam-glow {
+  animation: fxDoorSeamPulse 2.8s ease-in-out infinite;
+}
+
+/* Estado entrando: apertura 3D + chispas + zoom cámara atravesando el umbral (~1.35s) */
+.forge-intro.is-entering {
+  animation: fxDoorIntroFadeOut 0.32s ease-out 1.03s forwards;
+}
+
+.forge-intro.is-entering .door-ui {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(20px);
+  pointer-events: none;
 }
 
-.forge-intro-bar {
-  margin-top: 0.95rem;
-  width: min(216px, 68vw);
-  height: 2px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent 0%, var(--accent) 22%, var(--gold) 50%, var(--accent) 78%, transparent 100%);
-  box-shadow: 0 0 12px var(--accent-glow);
-  opacity: 0;
-  transform: scaleX(0.05);
+.forge-intro.is-entering .door-crest-wrap {
+  animation: fxDoorCrestBurst 0.34s var(--ease) forwards;
 }
 
-.forge-intro.is-playing .forge-intro-plate {
-  animation: fxForgePlateImpact 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.forge-intro.is-entering .forge-spark {
+  animation: fxForgeSpark 0.44s cubic-bezier(0.12, 0.85, 0.25, 1) calc(var(--i, 0) * 10ms) forwards;
 }
 
-.forge-intro.is-playing .forge-ring-progress {
-  animation: fxForgeRingTrace 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.03s forwards;
+.forge-intro.is-entering .door-seam-glow {
+  animation: fxDoorSeamFade 0.22s ease-out forwards;
 }
 
-.forge-intro.is-playing .forge-intro-stage::before {
-  animation: fxForgeThermalPulse 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+.forge-intro.is-entering .door-wing-left {
+  will-change: transform, opacity;
+  animation: fxDoorSwingLeft 0.78s cubic-bezier(0.22, 0.85, 0.3, 1) 0.08s forwards;
 }
 
-.forge-intro.is-playing .forge-spark {
-  animation: fxForgeSpark 0.38s cubic-bezier(0.12, 0.85, 0.25, 1) calc(0.34s + var(--i, 0) * 10ms) forwards;
+.forge-intro.is-entering .door-wing-right {
+  will-change: transform, opacity;
+  animation: fxDoorSwingRight 0.78s cubic-bezier(0.22, 0.85, 0.3, 1) 0.08s forwards;
 }
 
-.forge-intro.is-playing .forge-intro-wordmark {
-  animation: fxForgeWordmark 0.45s var(--ease) 0.45s forwards;
+.forge-intro.is-entering .door-light-beam {
+  animation: fxDoorBeamFlare 1.12s cubic-bezier(0.22, 0.85, 0.3, 1) 0.06s forwards;
 }
 
-.forge-intro.is-playing .forge-intro-sub {
-  animation: fxForgeSub 0.38s var(--ease) 0.56s forwards;
+.forge-intro.is-entering .door-scene {
+  will-change: transform;
+  animation: fxDoorCameraZoom 1.2s cubic-bezier(0.22, 0.85, 0.3, 1) 0.08s forwards;
 }
 
-.forge-intro.is-playing .forge-intro-bar {
-  animation: fxForgeBar 0.42s var(--ease) 0.5s forwards;
+.forge-intro.is-entering .door-interior-bg {
+  animation: fxDoorInteriorZoom 1.2s cubic-bezier(0.22, 0.85, 0.3, 1) 0.08s forwards;
 }
 
-@keyframes fxForgePlateImpact {
-  0% { opacity: 0; transform: scale(1.18) rotate(-18deg); }
-  55% { opacity: 1; transform: scale(0.98) rotate(2deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+@media (max-width: 480px) {
+  .door-crest-wrap {
+    top: 21%;
+    width: 124px;
+    height: 124px;
+  }
+
+  .forge-intro-plate {
+    width: 82px;
+    height: 82px;
+  }
+
+  .door-ui {
+    padding: 2.2rem 0.9rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .door-btn-enter,
+  .door-btn-skip {
+    flex: 1 1 100%;
+  }
 }
 
-@keyframes fxForgeRingTrace {
-  from { stroke-dashoffset: 565.5; }
-  to { stroke-dashoffset: 0; }
+@keyframes fxDoorBeamPulse {
+  0%, 100% { opacity: 0.22; transform: translateX(-50%) scaleX(0.7); }
+  50% { opacity: 0.44; transform: translateX(-50%) scaleX(1.05); }
 }
 
-@keyframes fxForgeThermalPulse {
-  0% { opacity: 0.72; transform: scale(0.85); }
-  100% { opacity: 0; transform: scale(1.65); }
+@keyframes fxDoorSeamPulse {
+  0%, 100% { opacity: 0.24; }
+  50% { opacity: 0.52; }
+}
+
+@keyframes fxDoorRingSpin {
+  from { stroke-dashoffset: 140; }
+  to { stroke-dashoffset: -425.5; }
+}
+
+@keyframes fxDoorCrestBurst {
+  0% { opacity: 0.94; transform: translate(-50%, -50%) scale(1); filter: brightness(1); }
+  40% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); filter: brightness(1.45); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.36); filter: brightness(1.85); }
+}
+
+@keyframes fxDoorSeamFade {
+  to { opacity: 0; }
+}
+
+@keyframes fxDoorSwingLeft {
+  0% { opacity: 1; transform: rotateY(0deg) translateX(0); }
+  100% { opacity: 0; transform: rotateY(-72deg) translateX(-60%); }
+}
+
+@keyframes fxDoorSwingRight {
+  0% { opacity: 1; transform: rotateY(0deg) translateX(0); }
+  100% { opacity: 0; transform: rotateY(72deg) translateX(60%); }
+}
+
+@keyframes fxDoorBeamFlare {
+  0% { opacity: 0.34; transform: translateX(-50%) scaleX(0.8); }
+  45% { opacity: 0.92; transform: translateX(-50%) scaleX(5.2); }
+  100% { opacity: 0.22; transform: translateX(-50%) scaleX(9.2); }
+}
+
+@keyframes fxDoorCameraZoom {
+  0% { transform: scale(1); }
+  100% { transform: scale(3.4); }
+}
+
+@keyframes fxDoorInteriorZoom {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.12); }
+}
+
+@keyframes fxDoorIntroFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes fxForgeSpark {
   0% { opacity: 0; transform: rotate(var(--ang, 0deg)) translateX(48px) scaleX(1.5); }
   22% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--ang, 0deg)) translateX(var(--dist, 124px)) scaleX(0.5); }
-}
-
-@keyframes fxForgeWordmark {
-  from { opacity: 0; letter-spacing: 0.22em; transform: translateY(10px); }
-  to { opacity: 1; letter-spacing: 0.14em; transform: translateY(0); }
-}
-
-@keyframes fxForgeSub {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes fxForgeBar {
-  from { opacity: 0; transform: scaleX(0.05); }
-  to { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: rotate(var(--ang, 0deg)) translateX(var(--dist, 128px)) scaleX(0.45); }
 }
 
 /* Micro-pops (+1 / -1 / Rango), Split flash, Optimal & Rank-up */
@@ -5994,6 +6236,16 @@ dialog#auth-dialog::backdrop,
   #volume-pie-chart svg circle:hover {
     filter: brightness(1.16) drop-shadow(0 0 6px var(--accent-glow));
   }
+
+  /* Parallax 3D de ratón en la Puerta del Templo (solo escritorio) */
+  .forge-intro.is-ready .door-interior-bg {
+    transform: scale(1.04) translate3d(calc(var(--dx, 0) * -14px), calc(var(--dy, 0) * -10px), 0);
+  }
+
+  .forge-intro.is-ready .door-crest-wrap {
+    transform: translate(calc(-50% + var(--dx, 0) * 10px), calc(-50% + var(--dy, 0) * 7px));
+    transition: transform 0.22s ease-out;
+  }
 }
 
 /* Fallback móvil obligatorio: fondo estático, cero batería extra, targets >= 40px */
@@ -6050,9 +6302,39 @@ dialog#auth-dialog::backdrop,
   }
 
   .cursor-glow,
-  .ambient-canvas,
-  .forge-intro {
+  .ambient-canvas {
     display: none !important;
+  }
+
+  .forge-intro.is-ready .door-light-beam,
+  .forge-intro.is-ready .forge-ring-progress,
+  .forge-intro.is-ready .door-seam-glow,
+  .forge-intro.is-entering,
+  .forge-intro.is-entering .door-scene,
+  .forge-intro.is-entering .door-interior-bg,
+  .forge-intro.is-entering .door-wing-left,
+  .forge-intro.is-entering .door-wing-right,
+  .forge-intro.is-entering .door-light-beam,
+  .forge-intro.is-entering .door-crest-wrap,
+  .forge-intro.is-entering .forge-spark,
+  .forge-intro.is-entering .door-seam-glow {
+    animation: none !important;
+  }
+
+  .forge-intro.is-entering,
+  .forge-intro.is-skipping {
+    opacity: 0 !important;
+    transition: opacity 0.15s ease-out !important;
+  }
+
+  .forge-intro.is-ready .door-scene,
+  .forge-intro.is-ready .door-interior-bg,
+  .forge-intro.is-ready .door-frame {
+    transform: none !important;
+  }
+
+  .forge-intro.is-ready .door-crest-wrap {
+    transform: translate(-50%, -50%) !important;
   }
 
   *, *::before, *::after {
