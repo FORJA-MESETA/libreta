@@ -1,19 +1,20 @@
-/* Forja Meseta v11 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v12 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v11';
-const RUNTIME_CACHE = 'forja-runtime-v11';
+const CACHE_VERSION = 'forja-shell-v12';
+const RUNTIME_CACHE = 'forja-runtime-v12';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=11',
-  './temple.css?v=11',
-  './app.js?v=11',
-  './cloud.js?v=11',
-  './fx.js?v=11',
-  './temple.js?v=11',
-  './manifest.json?v=11',
+  './styles.css?v=12',
+  './temple.css?v=12',
+  './sanctuary.css?v=12',
+  './app.js?v=12',
+  './cloud.js?v=12',
+  './fx.js?v=12',
+  './temple.js?v=12',
+  './manifest.json?v=12',
   './icon.svg',
   './assets/gym-door.jpg',
   './assets/temple-hall.jpg',
@@ -24,6 +25,7 @@ const SHELL_EXTRA_FILES = new Set([
   'icon.svg',
   'styles.css',
   'temple.css',
+  'sanctuary.css',
   'app.js',
   'cloud.js',
   'fx.js',
@@ -254,10 +256,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=11 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=12 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '11' &&
+    url.searchParams.get('v') === '12' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
