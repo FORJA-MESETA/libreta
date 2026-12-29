@@ -1,0 +1,1028 @@
+/* ==========================================================================
+   FORJA MESETA v10 — Puerta 3D Real + Vista Templo (temple.css)
+   Capas aisladas sobre styles.css · Sin desbordamiento · overflow-x: clip · WCAG AA
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Toggle Templo en Header (.btn-temple-toggle)
+   -------------------------------------------------------------------------- */
+.btn-temple-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36rem;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 0.62rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, var(--surface-alt), var(--surface));
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs);
+  transition: transform 0.14s var(--ease), border-color 0.16s var(--ease), background-color 0.16s var(--ease), color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.btn-temple-toggle svg {
+  flex-shrink: 0;
+  color: var(--gold);
+  transition: color 0.16s var(--ease), transform 0.18s var(--ease);
+}
+
+.btn-temple-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-temple-toggle:hover svg {
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.btn-temple-toggle:active {
+  transform: scale(0.95);
+}
+
+.btn-temple-toggle.is-active,
+.btn-temple-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent), 0 0 16px var(--accent-glow);
+}
+
+.btn-temple-toggle.is-active svg,
+.btn-temple-toggle[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+
+/* Compact icon-only at ultra-narrow mobile or tight tablet single-row header */
+@media (max-width: 420px), (min-width: 720px) and (max-width: 899px) {
+  .btn-temple-toggle {
+    padding: 0;
+    width: 40px;
+  }
+
+  .temple-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Estado body.is-temple-open (0 gap, 0 layout shift)
+   -------------------------------------------------------------------------- */
+body.is-temple-open .app-main {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  body.is-temple-open .app-shell {
+    padding-bottom: calc(var(--tab-nav-height, 62px) + env(safe-area-inset-bottom) + 2.25rem);
+  }
+}
+
+@media (min-width: 720px) {
+  body.is-temple-open .app-shell {
+    max-width: min(100%, 1180px);
+    padding-bottom: 1.5rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. Puerta del Templo 3D Real v10 (#forge-intro)
+   -------------------------------------------------------------------------- */
+#forge-intro .door-scene {
+  position: absolute;
+  inset: 0;
+  perspective: 1350px;
+  perspective-origin: 50% 48%;
+  transform-style: preserve-3d;
+  transform-origin: 50% 48%;
+  overflow: hidden;
+  background: #070709;
+  transform: scale(1);
+}
+
+/* Ocultamos la copia estática previa para evitar doble puerta al abrir las hojas */
+#forge-intro .door-interior-bg {
+  background-color: #070709;
+  background-image: none;
+  transform: none;
+}
+
+/* Sala interior del Templo revelada detrás de las dos hojas de acero */
+#forge-intro .door-temple-reveal {
+  position: absolute;
+  inset: -2%;
+  z-index: 1;
+  background-color: #09080A;
+  background-image:
+    radial-gradient(ellipse 72% 66% at 50% 48%, rgba(235, 138, 62, 0.14) 0%, rgba(8, 8, 12, 0.24) 56%, rgba(5, 5, 8, 0.84) 100%),
+    linear-gradient(180deg, rgba(6, 6, 9, 0.34) 0%, transparent 28%, rgba(6, 6, 9, 0.56) 100%),
+    url('./assets/temple-hall.jpg');
+  background-position: 50% 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 1;
+  transform: scale(1.03) translate3d(0, 0, 0);
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+
+/* Slot opcional de vídeo futuro */
+#forge-intro .door-video-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* Canvas de brasas en escritorio */
+#forge-intro .intro-embers-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* Dos hojas de acero 3D con recorte fotográfico exacto (costura invisible en 50%) */
+#forge-intro .door-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+#forge-intro .door-wing {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: #070709;
+  border: 0;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  box-shadow: none;
+}
+
+#forge-intro .door-wing-left {
+  transform-origin: left center;
+  transform: rotateY(0deg) translate3d(0, 0, 0);
+}
+
+#forge-intro .door-wing-right {
+  transform-origin: right center;
+  transform: rotateY(0deg) translate3d(0, 0, 0);
+}
+
+#forge-intro .door-wing-photo {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 200%;
+  height: 100%;
+  background-color: #090708;
+  background-image:
+    radial-gradient(ellipse 82% 76% at 50% 48%, transparent 46%, rgba(6, 6, 9, 0.56) 100%),
+    linear-gradient(180deg, rgba(6, 6, 9, 0.34) 0%, transparent 22%, transparent 66%, rgba(6, 6, 9, 0.84) 100%),
+    url('./assets/gym-door.jpg');
+  background-position: 50% 48%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+#forge-intro .door-wing-left .door-wing-photo {
+  left: 0;
+}
+
+#forge-intro .door-wing-right .door-wing-photo {
+  left: -100%;
+}
+
+/* Sombra sutil de canto solo al abrirse para dar grosor físico al acero */
+#forge-intro .door-wing-left::after,
+#forge-intro .door-wing-right::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease-out;
+}
+
+#forge-intro .door-wing-left::after {
+  right: 0;
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.72), color-mix(in srgb, var(--gold) 32%, rgba(255, 210, 145, 0.25)));
+}
+
+#forge-intro .door-wing-right::after {
+  left: 0;
+  background: linear-gradient(270deg, transparent, rgba(0, 0, 0, 0.72), color-mix(in srgb, var(--gold) 32%, rgba(255, 210, 145, 0.25)));
+}
+
+#forge-intro.is-entering .door-wing-left::after,
+#forge-intro.is-entering .door-wing-right::after {
+  opacity: 0.9;
+}
+
+/* Apertura 3D v10 — Hojas giran ±78deg revelando la sala real del Templo */
+#forge-intro.is-entering {
+  animation: tmplIntroFadeOut 0.34s ease-out 1.02s forwards;
+}
+
+#forge-intro.is-entering .door-scene {
+  will-change: transform;
+  animation: tmplDoorScenePush 1.24s cubic-bezier(0.22, 0.85, 0.3, 1) 0.06s forwards;
+}
+
+#forge-intro.is-entering .door-interior-bg {
+  animation: none;
+}
+
+#forge-intro.is-entering .door-temple-reveal {
+  will-change: transform, filter;
+  animation: tmplTempleRevealPush 1.22s cubic-bezier(0.22, 0.85, 0.3, 1) 0.06s forwards;
+}
+
+#forge-intro.is-entering .door-wing-left {
+  will-change: transform, opacity;
+  animation: tmplDoorSwingLeft 0.88s cubic-bezier(0.25, 0.84, 0.32, 1) 0.06s forwards;
+}
+
+#forge-intro.is-entering .door-wing-right {
+  will-change: transform, opacity;
+  animation: tmplDoorSwingRight 0.88s cubic-bezier(0.25, 0.84, 0.32, 1) 0.06s forwards;
+}
+
+#forge-intro.is-entering .door-light-beam {
+  animation: tmplBeamBurst 1.06s cubic-bezier(0.22, 0.85, 0.3, 1) 0.04s forwards;
+}
+
+@keyframes tmplDoorSwingLeft {
+  0% {
+    opacity: 1;
+    transform: rotateY(0deg) translate3d(0, 0, 0);
+  }
+  72% {
+    opacity: 1;
+    transform: rotateY(-74deg) translate3d(-12%, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(-78deg) translate3d(-24%, 0, 0);
+  }
+}
+
+@keyframes tmplDoorSwingRight {
+  0% {
+    opacity: 1;
+    transform: rotateY(0deg) translate3d(0, 0, 0);
+  }
+  72% {
+    opacity: 1;
+    transform: rotateY(74deg) translate3d(12%, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(78deg) translate3d(24%, 0, 0);
+  }
+}
+
+@keyframes tmplDoorScenePush {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.06); }
+}
+
+@keyframes tmplTempleRevealPush {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+    filter: brightness(0.76) saturate(0.96);
+  }
+  42% {
+    transform: scale(1.08) translate3d(0, 0, 0);
+    filter: brightness(1.08) saturate(1.08);
+  }
+  100% {
+    transform: scale(1.13) translate3d(0, 0, 0);
+    filter: brightness(1) saturate(1.02);
+  }
+}
+
+@keyframes tmplBeamBurst {
+  0% { opacity: 0.32; transform: translateX(-50%) scaleX(0.78); }
+  38% { opacity: 0.88; transform: translateX(-50%) scaleX(4.4); }
+  100% { opacity: 0; transform: translateX(-50%) scaleX(7.6); }
+}
+
+@keyframes tmplIntroFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* --------------------------------------------------------------------------
+   4. Vista Templo (#temple-hub)
+   -------------------------------------------------------------------------- */
+.temple-hub {
+  --tx: 0;
+  --ty: 0;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --zoom-x: 50%;
+  --zoom-y: 50%;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: #0A090C;
+  box-shadow: var(--shadow-md);
+  animation: tmplHubEnter 0.36s var(--ease);
+}
+
+.temple-hub[hidden] {
+  display: none !important;
+}
+
+@keyframes tmplHubEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.temple-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  background: #0A090C;
+  color: #F4F1EB;
+  display: flex;
+  flex-direction: column;
+  transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%);
+  transition: transform 0.36s var(--ease), opacity 0.28s var(--ease);
+}
+
+.temple-backdrop {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background-color: #0D0B0E;
+  background-image:
+    linear-gradient(180deg, rgba(8, 8, 12, 0.56) 0%, rgba(8, 8, 12, 0.14) 38%, rgba(8, 8, 12, 0.72) 100%),
+    url('./assets/temple-hall.jpg');
+  background-position: 50% 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  transform: scale(1.02);
+  transform-origin: 50% 50%;
+  transition: transform 0.28s ease-out;
+}
+
+.temple-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 84% 76% at 50% 48%, transparent 38%, rgba(6, 6, 9, 0.62) 100%),
+    linear-gradient(180deg, rgba(7, 7, 10, 0.68) 0%, rgba(7, 7, 10, 0.08) 26%, rgba(7, 7, 10, 0.16) 72%, rgba(7, 7, 10, 0.74) 100%);
+}
+
+.temple-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(320px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--gold) 26%, rgba(255, 224, 178, 0.12)), transparent 68%);
+  transition: opacity 0.26s var(--ease);
+}
+
+.temple-dust-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Cabecera editorial dentro de la nave */
+.temple-stage-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  padding: 0.85rem 0.95rem 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.24rem;
+}
+
+.temple-eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #F2C96B;
+  background: rgba(10, 10, 14, 0.78);
+  border-left: 2px solid #EF4B3E;
+  padding: 0.2rem 0.56rem;
+  border-radius: var(--radius-xs);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.temple-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.24rem, 4.4vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #F7F4EE;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+}
+
+/* --------------------------------------------------------------------------
+   5. Estaciones del Templo — Móvil por defecto (banner 16:9 + tarjetas 64px)
+   -------------------------------------------------------------------------- */
+.temple-stations {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.78rem;
+  background: linear-gradient(180deg, rgba(10, 9, 12, 0.98) 0%, #0D0C10 100%);
+}
+
+[data-theme="light"] .temple-stations,
+[data-palette="tiza"] .temple-stations {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.temple-station {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 64px;
+  padding: 0.68rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 17, 22, 0.94);
+  color: #F4F1EB;
+  text-align: left;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  transition: transform 0.16s var(--ease), border-color 0.18s var(--ease), background-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+[data-theme="light"] .temple-station,
+[data-palette="tiza"] .temple-station {
+  border-color: var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.temple-station:active {
+  transform: scale(0.985);
+}
+
+.temple-station:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 2px;
+}
+
+.temple-station-pin {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--accent);
+  border: 2px solid #F7F4EE;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 12px var(--accent-glow);
+}
+
+[data-theme="light"] .temple-station-pin,
+[data-palette="tiza"] .temple-station-pin {
+  border-color: #FFFFFF;
+}
+
+.temple-station[data-station="quick"] .temple-station-pin {
+  background: var(--gold);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 28%, transparent), 0 0 12px var(--gold-glow);
+}
+
+.temple-station[data-station="semana"] .temple-station-pin {
+  background: var(--slate);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--slate) 28%, transparent), 0 0 12px var(--slate-glow);
+}
+
+.temple-station[data-station="historial"] .temple-station-pin {
+  background: var(--sage);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--sage) 28%, transparent), 0 0 12px var(--sage-glow);
+}
+
+.temple-station-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.temple-station-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.16rem 0.42rem;
+  min-width: 0;
+}
+
+.temple-station-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.18;
+  text-transform: uppercase;
+  color: #F0C45C;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+[data-theme="light"] .temple-station-kicker,
+[data-palette="tiza"] .temple-station-kicker {
+  color: var(--gold);
+}
+
+.temple-station-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.14rem 0.46rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(244, 241, 235, 0.24);
+  background: rgba(8, 8, 12, 0.8);
+  color: #F4F1EB;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .temple-station-badge,
+[data-palette="tiza"] .temple-station-badge {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.temple-station-name {
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: #FAF7F2;
+}
+
+[data-theme="light"] .temple-station-name,
+[data-palette="tiza"] .temple-station-name {
+  color: var(--ink);
+}
+
+.temple-station-desc {
+  font-size: 0.76rem;
+  line-height: 1.28;
+  color: rgba(244, 241, 235, 0.82);
+}
+
+[data-theme="light"] .temple-station-desc,
+[data-palette="tiza"] .temple-station-desc {
+  color: var(--ink-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   6. Dock inferior del Templo (.temple-dock)
+   -------------------------------------------------------------------------- */
+.temple-dock {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.58rem 0.85rem;
+  padding: 0.72rem 0.9rem;
+  border-top: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.temple-live-summary {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 220px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.temple-dock-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.48rem;
+  flex: 0 1 auto;
+}
+
+.temple-dock-btn {
+  min-height: 40px;
+  padding: 0.42rem 0.85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .temple-dock-actions {
+    width: 100%;
+  }
+
+  .temple-dock-btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. Desktop Espacial (>= 720px & hover fine): hotspots sobre la nave 16:9
+   -------------------------------------------------------------------------- */
+@media (min-width: 720px) and (hover: hover) and (pointer: fine) {
+  .temple-stage {
+    aspect-ratio: 16 / 9;
+    max-height: min(69vh, 648px);
+    min-height: 400px;
+    display: block;
+  }
+
+  .temple-backdrop {
+    position: absolute;
+    inset: -2%;
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+    transform: scale(1.03) translate3d(calc(var(--tx, 0) * -12px), calc(var(--ty, 0) * -8px), 0);
+  }
+
+  .temple-stage-header {
+    padding: 1.05rem 1.25rem 0;
+  }
+
+  .temple-stations {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0;
+    background: transparent;
+    border-top: 0;
+    pointer-events: none;
+  }
+
+  [data-theme="light"] .temple-stations,
+  [data-palette="tiza"] .temple-stations {
+    background: transparent;
+    border-top: 0;
+  }
+
+  /* Coordenadas exactas medidas por director-arte sobre temple-hall.jpg (1344x756) */
+  .temple-station[data-station="quick"]     { --st-x: 12%; --st-y: 70%; }
+  .temple-station[data-station="hoy"]       { --st-x: 31%; --st-y: 54%; }
+  .temple-station[data-station="semana"]    { --st-x: 50%; --st-y: 52%; }
+  .temple-station[data-station="historial"] { --st-x: 73%; --st-y: 52%; }
+  .temple-station[data-station="ajustes"]   { --st-x: 89%; --st-y: 66%; }
+
+  .temple-station {
+    --st-shift-x: -50%;
+    --st-shift-y: -7px;
+    --st-lift: 0px;
+
+    position: absolute;
+    left: var(--st-x);
+    top: var(--st-y);
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    pointer-events: auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.44rem;
+    transform: translate(var(--st-shift-x), var(--st-shift-y))
+      translate3d(calc(var(--tx, 0) * 6px), calc(var(--ty, 0) * 4px + var(--st-lift)), 0);
+    transition: transform 0.2s var(--ease), z-index 0s;
+    z-index: 5;
+  }
+
+  /* Escalonado arquitectónico para cero colisiones y cero recorte lateral */
+  .temple-station[data-station="hoy"],
+  .temple-station[data-station="historial"] {
+    flex-direction: column-reverse;
+    --st-shift-y: calc(-100% + 7px);
+  }
+
+  .temple-station[data-station="quick"] {
+    align-items: flex-start;
+    --st-shift-x: -23px;
+  }
+
+  .temple-station[data-station="quick"] .temple-station-pin {
+    margin-left: 16px;
+  }
+
+  .temple-station[data-station="ajustes"] {
+    align-items: flex-end;
+    --st-shift-x: calc(-100% + 23px);
+  }
+
+  .temple-station[data-station="ajustes"] .temple-station-pin {
+    margin-right: 16px;
+  }
+
+  [data-theme="light"] .temple-station,
+  [data-palette="tiza"] .temple-station {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .temple-station-pin {
+    width: 14px;
+    height: 14px;
+    border-width: 2.5px;
+    transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  }
+
+  .temple-station-pin::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 1.5px solid color-mix(in srgb, var(--gold) 72%, #FFFFFF);
+    opacity: 0.65;
+    animation: tmplPinPulse 2.8s ease-out infinite;
+  }
+
+  .temple-station-card {
+    min-width: 172px;
+    max-width: 218px;
+    padding: 0.48rem 0.68rem;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(244, 241, 235, 0.28);
+    background: rgba(11, 10, 14, 0.85);
+    backdrop-filter: blur(12px) saturate(135%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    color: #F4F1EB;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  }
+
+  /* Tiza sobre foto: mantener cristal oscuro protector con texto claro AA >= 7:1 */
+  [data-theme="light"] .temple-station-card,
+  [data-palette="tiza"] .temple-station-card {
+    border-color: rgba(244, 241, 235, 0.34);
+    background: rgba(12, 11, 15, 0.88);
+    color: #F4F1EB;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  [data-theme="light"] .temple-station-kicker,
+  [data-palette="tiza"] .temple-station-kicker {
+    color: #F2C96B;
+  }
+
+  [data-theme="light"] .temple-station-badge,
+  [data-palette="tiza"] .temple-station-badge {
+    border-color: rgba(244, 241, 235, 0.28);
+    background: rgba(22, 20, 26, 0.92);
+    color: #F4F1EB;
+  }
+
+  [data-theme="light"] .temple-station-name,
+  [data-palette="tiza"] .temple-station-name {
+    color: #FAF7F2;
+  }
+
+  [data-theme="light"] .temple-station-desc,
+  [data-palette="tiza"] .temple-station-desc {
+    color: rgba(244, 241, 235, 0.84);
+  }
+
+  .temple-station-name {
+    font-size: 0.92rem;
+  }
+
+  .temple-station-desc {
+    font-size: 0.68rem;
+    line-height: 1.24;
+  }
+
+  /* Hover & Focus sobre estación: spotlight, elevación y brillo */
+  .temple-hub:has(.temple-station:hover) .temple-spotlight,
+  .temple-hub:has(.temple-station:focus-visible) .temple-spotlight,
+  .temple-stage.has-spotlight .temple-spotlight {
+    opacity: 1;
+  }
+
+  .temple-station:hover,
+  .temple-station:focus-visible,
+  .temple-station.is-active {
+    z-index: 9;
+    --st-lift: -3px;
+  }
+
+  .temple-station:hover .temple-station-pin,
+  .temple-station:focus-visible .temple-station-pin {
+    transform: scale(1.24);
+  }
+
+  .temple-station:hover .temple-station-card,
+  .temple-station:focus-visible .temple-station-card {
+    border-color: #F2C96B;
+    background: rgba(14, 13, 18, 0.95);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.68), 0 0 22px color-mix(in srgb, var(--accent) 34%, transparent);
+  }
+
+  .temple-station:focus-visible {
+    outline: none;
+  }
+
+  .temple-station:focus-visible .temple-station-card {
+    outline: 2px solid var(--focus-ring, #FF6B5E);
+    outline-offset: 3px;
+  }
+
+  /* Zoom cinematográfico de cámara al pulsar estación */
+  .temple-stage.is-zooming {
+    transform: scale(1.22);
+    opacity: 0.16;
+    transition: transform 0.34s cubic-bezier(0.22, 0.85, 0.3, 1), opacity 0.28s ease-out;
+  }
+
+  @keyframes tmplPinPulse {
+    0% { transform: scale(0.85); opacity: 0.72; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
+
+  /* Parallax 3D suave en escritorio para la Puerta del Templo v10 */
+  #forge-intro.is-ready .door-interior-bg {
+    transform: none;
+  }
+
+  #forge-intro.is-ready .door-frame {
+    transform: scale(1.02) translate3d(calc(var(--dx, 0) * -8px), calc(var(--dy, 0) * -5px), 0);
+    transition: transform 0.24s ease-out;
+  }
+}
+
+/* Compactación segura en tablet/portátil estrecho (720-959px, solo puntero fino) */
+@media (min-width: 720px) and (max-width: 959px) and (hover: hover) and (pointer: fine) {
+  .temple-station-card {
+    min-width: 136px;
+    max-width: 158px;
+    padding: 0.4rem 0.54rem;
+  }
+
+  .temple-station-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.16rem;
+  }
+
+  .temple-station-kicker {
+    font-size: 0.57rem;
+    letter-spacing: 0.06em;
+  }
+
+  .temple-station-name {
+    font-size: 0.84rem;
+  }
+
+  .temple-station-desc {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. Fallback Móvil / Táctil (0 canvas, 0 parallax, 0 zoom)
+   -------------------------------------------------------------------------- */
+@media (hover: none), (pointer: coarse) {
+  #intro-embers-canvas,
+  #temple-dust-canvas,
+  .temple-spotlight {
+    display: none !important;
+  }
+
+  .temple-backdrop,
+  .temple-station,
+  .temple-station-pin::after,
+  #forge-intro.is-ready .door-frame {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .temple-stage.is-zooming {
+    transform: none !important;
+    opacity: 0.85 !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Accesibilidad: prefers-reduced-motion (fades limpios 160ms, 0 3D)
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  #intro-embers-canvas,
+  #temple-dust-canvas,
+  .temple-spotlight,
+  .temple-station-pin::after {
+    display: none !important;
+    animation: none !important;
+  }
+
+  .temple-hub,
+  .temple-backdrop,
+  .temple-station,
+  .temple-station-card,
+  .temple-stage.is-zooming,
+  #forge-intro.is-ready .door-frame {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .temple-stage.is-zooming {
+    opacity: 0 !important;
+    transition: opacity 0.16s ease-out !important;
+  }
+
+  #forge-intro.is-entering,
+  #forge-intro.is-skipping {
+    opacity: 0 !important;
+    transition: opacity 0.16s ease-out !important;
+  }
+
+  #forge-intro.is-entering .door-scene,
+  #forge-intro.is-entering .door-temple-reveal,
+  #forge-intro.is-entering .door-wing-left,
+  #forge-intro.is-entering .door-wing-right,
+  #forge-intro.is-entering .door-light-beam {
+    animation: none !important;
+    transform: none !important;
+  }
+}
