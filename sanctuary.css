@@ -1968,7 +1968,8 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   .forja-eye,
   .forja-logo-anim::before,
   #forge-intro .forge-intro-emblem-shell,
-  .brand-mark {
+  .brand-mark,
+  .forja-logo-trigger {
     animation: none !important;
     transition: none !important;
   }
@@ -1976,5 +1977,732 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   .forja-eye {
     opacity: 0.35;
     scale: 1;
+  }
+}
+
+/* Botones disparadores del emblema Forja (.forja-logo-trigger) — v16 */
+.forja-logo-trigger {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.22s var(--ease, ease), box-shadow 0.22s var(--ease, ease), border-color 0.22s var(--ease, ease);
+}
+
+.forja-logo-trigger img {
+  pointer-events: none;
+}
+
+.forja-logo-trigger:focus-visible {
+  outline: 2.5px solid var(--gold, #E0A83C);
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--accent, #E63B2E) 36%, transparent),
+    0 0 26px color-mix(in srgb, var(--gold, #E0A83C) 65%, var(--accent, #E63B2E));
+}
+
+.auth-hero-logo-shell.forja-logo-trigger:hover {
+  transform: scale(1.045);
+  border-color: rgba(255, 190, 86, 0.82);
+  box-shadow:
+    0 0 34px color-mix(in srgb, var(--gold, #E0A83C) 58%, var(--accent, #E63B2E)),
+    0 14px 34px rgba(0, 0, 0, 0.8);
+}
+
+.brand-mark.forja-logo-trigger:active,
+.auth-hero-logo-shell.forja-logo-trigger:active {
+  transform: scale(0.96);
+}
+
+#forge-intro .door-crest-wrap .forja-logo-trigger {
+  pointer-events: auto;
+}
+
+#forge-intro .door-crest-wrap .forja-logo-trigger:hover {
+  transform: scale(1.04);
+  border-color: rgba(255, 198, 96, 0.86);
+}
+
+#forge-intro .door-crest-wrap .forja-logo-trigger:active {
+  transform: scale(0.97);
+}
+
+#forge-intro.is-entering .door-crest-wrap .forja-logo-trigger,
+#forge-intro.is-skipping .door-crest-wrap .forja-logo-trigger {
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   14. #logo-showcase — Cinemática Volcánica del Emblema Forja (v16)
+   -------------------------------------------------------------------------- */
+#logo-showcase:not([open]) {
+  display: none;
+}
+
+#logo-showcase {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #040406;
+  color: #F7F4EE;
+  overflow: hidden;
+  z-index: 1600;
+  opacity: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#logo-showcase[open] {
+  display: grid;
+  place-items: center;
+}
+
+#logo-showcase::backdrop {
+  background: #040406;
+}
+
+#logo-showcase.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease-out;
+}
+
+#logo-showcase.is-closing::backdrop {
+  opacity: 0;
+  transition: opacity 0.24s ease-out;
+}
+
+/* Fondo volcánico progresivo: parte de negro absoluto y despierta el templo + resplandor */
+.showcase-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #040406;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.showcase-bg-temple {
+  position: absolute;
+  inset: 0;
+  background-image: url('./assets/showcase-lava-bg.jpg?v=16');
+  background-position: 50% 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transform: scale(1.06);
+  transition:
+    opacity 2.4s cubic-bezier(0.22, 0.85, 0.3, 1),
+    transform 2.4s cubic-bezier(0.22, 0.85, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+#logo-showcase.is-active .showcase-bg-temple {
+  opacity: 0.92;
+  transform: scale(1);
+}
+
+.showcase-bg-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 46%, rgba(255, 118, 28, 0.44) 0%, rgba(224, 48, 16, 0.26) 36%, rgba(126, 16, 8, 0.12) 62%, transparent 82%),
+    radial-gradient(circle 42vmin at 50% 45%, rgba(255, 204, 84, 0.24) 0%, rgba(255, 92, 24, 0.12) 48%, transparent 76%),
+    radial-gradient(ellipse 92% 44% at 50% 100%, rgba(255, 76, 18, 0.32) 0%, rgba(168, 26, 10, 0.14) 50%, transparent 80%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform: scale(0.76);
+  transition: opacity 1.8s ease-out, transform 2.2s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+
+#logo-showcase.is-active .showcase-bg-glow {
+  opacity: 1;
+  transform: scale(1);
+  animation: showcaseVolcanicPulse 5.4s ease-in-out 1.8s infinite;
+}
+
+/* Lienzo canvas de chorretones de lava y brasas */
+.showcase-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  display: block;
+  mix-blend-mode: screen;
+}
+
+/* Haz volumétrico cónico giratorio detrás del yelmo */
+.showcase-light-rays {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: min(140vmax, 1500px);
+  height: min(140vmax, 1500px);
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.78) rotate(0deg);
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg,
+    rgba(255, 118, 32, 0.15) 12deg,
+    rgba(255, 214, 112, 0.2) 20deg,
+    transparent 34deg,
+    transparent 64deg,
+    rgba(232, 54, 22, 0.14) 78deg,
+    rgba(255, 168, 62, 0.16) 88deg,
+    transparent 104deg,
+    transparent 148deg,
+    rgba(255, 102, 26, 0.16) 162deg,
+    rgba(255, 226, 134, 0.19) 172deg,
+    transparent 188deg,
+    transparent 228deg,
+    rgba(240, 62, 20, 0.15) 244deg,
+    rgba(255, 180, 74, 0.15) 256deg,
+    transparent 274deg,
+    transparent 310deg,
+    rgba(255, 128, 36, 0.16) 326deg,
+    rgba(255, 214, 108, 0.17) 338deg,
+    transparent 360deg
+  );
+  mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.92) 8%, rgba(0, 0, 0, 0.46) 42%, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.92) 8%, rgba(0, 0, 0, 0.46) 42%, transparent 70%);
+  filter: blur(8px);
+  transition: opacity 1.9s ease-out 0.15s;
+}
+
+#logo-showcase.is-active .showcase-light-rays {
+  opacity: 0.86;
+  animation: showcaseRaysSpin 28s linear infinite;
+}
+
+/* Onda de choque fundida al florecer el yelmo */
+.showcase-shockwave {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: clamp(200px, 36vmin, 320px);
+  height: clamp(200px, 36vmin, 320px);
+  z-index: 4;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.35);
+  border: 2.5px solid rgba(255, 202, 96, 0.9);
+  box-shadow:
+    0 0 26px rgba(255, 92, 24, 0.85),
+    0 0 64px rgba(230, 52, 18, 0.52),
+    inset 0 0 24px rgba(255, 178, 64, 0.56);
+  mix-blend-mode: screen;
+}
+
+#logo-showcase.is-active .showcase-shockwave {
+  animation: showcaseShockwaveExpand 0.95s cubic-bezier(0.16, 0.88, 0.28, 1) forwards;
+}
+
+/* Botón de cierre flotante — alto contraste >= 12:1 en las 5 paletas incl. tiza */
+#btn-close-showcase,
+[data-theme="light"] #btn-close-showcase,
+[data-palette="tiza"] #btn-close-showcase {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 10;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.55rem 1.02rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 198, 118, 0.46);
+  background: rgba(12, 11, 16, 0.88);
+  color: #F7F4EE;
+  font-family: var(--font-display, 'Oswald', sans-serif);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow:
+    0 6px 24px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.16s ease;
+}
+
+#btn-close-showcase:hover,
+[data-theme="light"] #btn-close-showcase:hover,
+[data-palette="tiza"] #btn-close-showcase:hover {
+  border-color: #F4C872;
+  background: rgba(28, 22, 24, 0.96);
+  color: #FFFFFF;
+  box-shadow:
+    0 0 22px rgba(255, 108, 36, 0.38),
+    0 8px 28px rgba(0, 0, 0, 0.82);
+}
+
+#btn-close-showcase:active {
+  transform: scale(0.96);
+}
+
+#btn-close-showcase:focus-visible {
+  outline: 2.5px solid #F4C872;
+  outline-offset: 3px;
+}
+
+/* Escenario central con el Yelmo gigante */
+.showcase-stage {
+  position: relative;
+  z-index: 5;
+  width: min(100%, 720px);
+  padding: max(4.2rem, calc(env(safe-area-inset-top) + 3.4rem)) 1.25rem max(2rem, calc(env(safe-area-inset-bottom) + 1.4rem));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.68rem;
+  pointer-events: none;
+}
+
+.showcase-emblem-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.18rem;
+  pointer-events: auto;
+}
+
+.showcase-emblem-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 138, 38, 0.42) 0%,
+    rgba(224, 48, 16, 0.28) 38%,
+    rgba(138, 18, 8, 0.12) 60%,
+    transparent 76%
+  );
+  filter: blur(28px);
+  opacity: 0;
+  transition: opacity 1.5s ease-out 0.22s;
+}
+
+#logo-showcase.is-active .showcase-emblem-wrap::before {
+  opacity: 1;
+  animation: showcaseHaloBreathe 4.2s ease-in-out 1.4s infinite;
+}
+
+.showcase-emblem-shell {
+  position: relative;
+  z-index: 1;
+  width: clamp(260px, 50vmin, 450px);
+  height: clamp(260px, 50vmin, 450px);
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  mask-image: radial-gradient(
+    circle closest-side at 50% 50%,
+    #000 66%,
+    rgba(0, 0, 0, 0.92) 80%,
+    rgba(0, 0, 0, 0.42) 91%,
+    transparent 99%
+  );
+  -webkit-mask-image: radial-gradient(
+    circle closest-side at 50% 50%,
+    #000 66%,
+    rgba(0, 0, 0, 0.92) 80%,
+    rgba(0, 0, 0, 0.42) 91%,
+    transparent 99%
+  );
+  opacity: 0;
+  scale: 0.32;
+  transform: perspective(1100px) rotateX(var(--sc-rx, 0deg)) rotateY(var(--sc-ry, 0deg));
+  transform-style: preserve-3d;
+  will-change: transform, opacity, filter;
+}
+
+#logo-showcase.is-active .showcase-emblem-shell {
+  opacity: 1;
+  scale: 1;
+  animation: showcaseEmblemIgnite 0.95s cubic-bezier(0.18, 0.92, 0.24, 1) both;
+}
+
+.showcase-emblem-shell::before,
+.showcase-emblem-shell .forja-fire-aura {
+  display: none;
+}
+
+.showcase-emblem-shell .showcase-emblem-img {
+  border-radius: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.showcase-emblem-shell .forja-fire-sheen {
+  mask-image: radial-gradient(ellipse 42% 44% at 50% 48%, #000 44%, rgba(0, 0, 0, 0.5) 70%, transparent 94%);
+  -webkit-mask-image: radial-gradient(ellipse 42% 44% at 50% 48%, #000 44%, rgba(0, 0, 0, 0.5) 70%, transparent 94%);
+}
+
+/* Reflejos metálicos realistas: brillo interactivo (--sc-gx/--sc-gy) + barrido especular sobre el hierro */
+.showcase-metal-glint {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 50%;
+  pointer-events: none;
+  overflow: hidden;
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(
+    ellipse 40% 42% at 50% 47%,
+    #000 44%,
+    rgba(0, 0, 0, 0.56) 68%,
+    transparent 96%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 40% 42% at 50% 47%,
+    #000 44%,
+    rgba(0, 0, 0, 0.56) 68%,
+    transparent 96%
+  );
+  background:
+    radial-gradient(
+      circle 46% at var(--sc-gx, 50%) var(--sc-gy, 34%),
+      rgba(255, 248, 228, 0.34) 0%,
+      rgba(255, 198, 112, 0.2) 26%,
+      rgba(255, 98, 32, 0.1) 50%,
+      transparent 72%
+    ),
+    linear-gradient(
+      145deg,
+      rgba(255, 240, 214, 0.12) 0%,
+      transparent 34%,
+      transparent 68%,
+      rgba(255, 112, 34, 0.14) 100%
+    );
+}
+
+.showcase-metal-glint::before {
+  content: "";
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(
+    112deg,
+    transparent 32%,
+    rgba(255, 232, 184, 0.08) 43%,
+    rgba(255, 250, 236, 0.42) 49%,
+    rgba(255, 186, 86, 0.22) 54%,
+    transparent 64%
+  );
+  transform: translate3d(-65%, 0, 0);
+  opacity: 0;
+}
+
+#logo-showcase.is-active .showcase-metal-glint::before {
+  animation: showcaseMetalSweep 4.8s cubic-bezier(0.24, 0.78, 0.26, 1) 0.45s infinite;
+}
+
+/* Ojos incandescentes concentrados en las 2 ranuras (sin fundirse en el puente nasal) */
+.showcase-emblem-shell .forja-eye {
+  width: 12.5%;
+  height: 7.5%;
+  filter: blur(2.2px);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 255, 236, 1) 0%,
+    rgba(255, 222, 104, 0.94) 24%,
+    rgba(255, 102, 24, 0.68) 48%,
+    rgba(220, 34, 12, 0.18) 70%,
+    transparent 86%
+  );
+  animation: showcaseEyesBlaze 4.4s ease-in-out infinite;
+}
+
+.showcase-emblem-shell .forja-eye-l {
+  left: 43.3%;
+  top: 44.6%;
+}
+
+.showcase-emblem-shell .forja-eye-r {
+  left: 56.1%;
+  top: 44.6%;
+}
+
+/* Tipografía forjada bajo el yelmo */
+.showcase-title {
+  margin: 0.05rem 0 0;
+  font-family: var(--font-display, 'Oswald', sans-serif);
+  font-size: clamp(1.32rem, 3.6vmin, 2.05rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding-inline-start: 0.22em;
+  background: linear-gradient(180deg, #FFFDF8 0%, #F5DEC0 54%, #D99B4E 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter:
+    drop-shadow(0 2px 14px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 4px 20px rgba(255, 86, 24, 0.42));
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+
+#logo-showcase.is-active .showcase-title {
+  animation: showcaseTextReveal 0.72s cubic-bezier(0.22, 0.85, 0.3, 1) 0.34s forwards;
+}
+
+.showcase-sub {
+  margin: 0;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: clamp(0.68rem, 1.7vmin, 0.84rem);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #F4C872;
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.95),
+    0 0 24px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+
+#logo-showcase.is-active .showcase-sub {
+  animation: showcaseTextReveal 0.72s cubic-bezier(0.22, 0.85, 0.3, 1) 0.52s forwards;
+}
+
+.showcase-hint {
+  margin: 0.36rem 0 0;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: rgba(247, 244, 238, 0.82);
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.95),
+    0 0 20px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
+
+#logo-showcase.is-active .showcase-hint {
+  animation: showcaseTextReveal 0.72s cubic-bezier(0.22, 0.85, 0.3, 1) 0.74s forwards;
+}
+
+@keyframes showcaseEmblemIgnite {
+  0% {
+    opacity: 0;
+    scale: 0.32;
+    filter: brightness(2.25) saturate(1.6) drop-shadow(0 0 54px rgba(255, 196, 86, 0.95));
+  }
+  34% {
+    opacity: 1;
+    filter: brightness(1.58) saturate(1.34) drop-shadow(0 0 42px rgba(255, 118, 32, 0.82));
+  }
+  72% {
+    opacity: 1;
+    scale: 1.04;
+    filter: brightness(1.16) saturate(1.12) drop-shadow(0 0 30px rgba(255, 86, 24, 0.58));
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+    filter: brightness(1.04) saturate(1.06) drop-shadow(0 0 24px rgba(255, 78, 22, 0.44));
+  }
+}
+
+@keyframes showcaseShockwaveExpand {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  38% {
+    opacity: 0.68;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.2);
+  }
+}
+
+@keyframes showcaseRaysSpin {
+  0% {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    opacity: 0.74;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.06) rotate(180deg);
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1) rotate(360deg);
+    opacity: 0.74;
+  }
+}
+
+@keyframes showcaseVolcanicPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes showcaseHaloBreathe {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes showcaseMetalSweep {
+  0%, 14% {
+    opacity: 0;
+    transform: translate3d(-65%, 0, 0);
+  }
+  28% {
+    opacity: 0.88;
+  }
+  52% {
+    opacity: 0.64;
+  }
+  66%, 100% {
+    opacity: 0;
+    transform: translate3d(68%, 0, 0);
+  }
+}
+
+@keyframes showcaseEyesBlaze {
+  0%, 100% {
+    opacity: 0.16;
+    scale: 0.86;
+  }
+  34% {
+    opacity: 0.56;
+    scale: 1.02;
+  }
+  54% {
+    opacity: 0.94;
+    scale: 1.12;
+  }
+  74% {
+    opacity: 0.54;
+    scale: 1.02;
+  }
+}
+
+@keyframes showcaseTextReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .showcase-stage {
+    padding: max(4.2rem, calc(env(safe-area-inset-top) + 3.2rem)) 1rem max(1.6rem, calc(env(safe-area-inset-bottom) + 1.2rem));
+    gap: 0.52rem;
+  }
+
+  .showcase-title {
+    font-size: clamp(1.16rem, 4.8vmin, 1.48rem);
+    letter-spacing: 0.16em;
+    padding-inline-start: 0.16em;
+  }
+
+  .showcase-sub {
+    font-size: 0.68rem;
+    letter-spacing: 0.13em;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .showcase-emblem-shell {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #logo-showcase .showcase-canvas,
+  #logo-showcase .showcase-light-rays,
+  #logo-showcase .showcase-shockwave,
+  #logo-showcase .showcase-metal-glint {
+    display: none !important;
+  }
+
+  #logo-showcase .showcase-bg-temple {
+    opacity: 0.84 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  #logo-showcase .showcase-bg-glow {
+    opacity: 0.85 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  #logo-showcase .showcase-emblem-wrap::before,
+  #logo-showcase .showcase-emblem-shell,
+  #logo-showcase .showcase-emblem-shell .forja-fire-aura,
+  #logo-showcase .showcase-emblem-shell .forja-fire-sheen,
+  #logo-showcase .showcase-title,
+  #logo-showcase .showcase-sub,
+  #logo-showcase .showcase-hint {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    scale: 1 !important;
+    opacity: 1 !important;
+    will-change: auto !important;
+  }
+
+  #logo-showcase .showcase-emblem-shell .forja-eye {
+    animation: none !important;
+    transition: none !important;
+    scale: 1 !important;
+    opacity: 0.55 !important;
+  }
+
+  #logo-showcase.is-closing {
+    opacity: 0 !important;
+    transition: opacity 0.14s ease-out !important;
   }
 }
