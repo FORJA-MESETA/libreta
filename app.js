@@ -1004,6 +1004,15 @@
   let selectedWeekMonday = getMondayOfWeek(parseLocalISO(currentDate));
   let weekAnchorDate = parseLocalISO(currentDate);
   let calendarMonthDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), 1);
+  // Iconos dibujados: los emoji y símbolos cambian de aspecto en cada móvil.
+  const icon = (paths) =>
+    `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const ICON_CHECK = icon('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+  const ICON_EDIT = icon('<path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/><path d="M14 7l3 3"/>');
+  const ICON_TRASH = icon('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>');
+  const ICON_REPEAT = icon('<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5"/><path d="M4 4v4.5h4.5"/>');
+  const ICON_STAR = icon('<path fill="currentColor" d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z"/>').replace('"ico"', '"ico ico-star"');
+
   let historyFilter = 'all';
   let historySelectedId = null; // en PC, el entreno abierto junto a la lista
   const historySplitView = window.matchMedia('(min-width: 1060px)');
@@ -2404,7 +2413,7 @@
         return `
           <div class="${classes.join(' ')}" data-quick-muscle="${m.id}">
             <div class="quick-muscle-info">
-              <div class="quick-muscle-name">${isPriority ? '⭐ ' : ''}${escapeHtml(m.name)}</div>
+              <div class="quick-muscle-name">${isPriority ? ICON_STAR : ''}${escapeHtml(m.name)}</div>
               <div class="quick-muscle-meta mono">Obj. ${target.min}–${target.max}${breakdown}</div>
             </div>
             <div class="sets-stepper" aria-label="Series directas ${escapeHtml(m.name)}">
@@ -2525,7 +2534,7 @@
     if (prevMatch) {
       const day = escapeHtml(formatShortDate(prevMatch.date));
       parts.push(
-        `<button type="button" class="prev-copy-btn" data-action="copy-prev" title="Copiar kilos, repeticiones y RIR del ${day}">↺ Igual que el ${day}</button>`
+        `<button type="button" class="prev-copy-btn" data-action="copy-prev" title="Copiar kilos, repeticiones y RIR del ${day}">${ICON_REPEAT} Igual que el ${day}</button>`
       );
     }
     const trend = computeTrendMeta(ex, prevMatch);
@@ -2653,7 +2662,7 @@
               <input type="text" inputmode="numeric" autocomplete="off" maxlength="7" data-field="reps" aria-label="Repeticiones, serie ${n} de ${name}" value="${escapeHtml(set.reps ?? '')}" placeholder="${escapeHtml(suggestion.reps ?? '—')}">
               <button type="button" data-action="step-reps" data-dir="1" aria-label="Subir repeticiones en la serie ${n}">+</button>
             </div>
-            <button type="button" class="set-check" data-action="check" aria-label="Serie ${n} hecha" aria-pressed="${set.done}">✓</button>
+            <button type="button" class="set-check" data-action="check" aria-label="Serie ${n} hecha" aria-pressed="${set.done}">${ICON_CHECK}</button>
           </div>
         `;
       })
@@ -2806,7 +2815,7 @@
             <button type="button" class="exercise-toggle" data-action="toggle" aria-expanded="false">
               <span class="exercise-info">
                 <span class="exercise-name" role="heading" aria-level="3">${escapeHtml(ex.name)}</span>
-                <span class="exercise-sub">${isPriority ? '⭐ ' : ''}${escapeHtml(muscle.name)}${ex.superset ? ' · Biserie' : ''}${ex.quickLog ? ' · Rápido' : ''}${prevText ? `. ${prevText}` : ''}</span>
+                <span class="exercise-sub">${isPriority ? ICON_STAR : ''}${escapeHtml(muscle.name)}${ex.superset ? ' · Biserie' : ''}${ex.quickLog ? ' · Rápido' : ''}${prevText ? `. ${prevText}` : ''}</span>
               </span>
               <span class="exercise-count mono" data-role="sets-count"></span>
             </button>
@@ -2820,8 +2829,8 @@
             <div class="exercise-extra">
               ${buildExerciseProgressionHtml(ex, prevMatch)}
               <div class="exercise-actions">
-                <button type="button" class="btn-icon" data-action="edit" aria-label="Editar ${escapeHtml(ex.name)}" title="Editar">✎</button>
-                <button type="button" class="btn-icon btn-icon-danger" data-action="delete" aria-label="Borrar ${escapeHtml(ex.name)}" title="Borrar">✕</button>
+                <button type="button" class="btn-icon" data-action="edit" aria-label="Editar ${escapeHtml(ex.name)}" title="Editar">${ICON_EDIT}</button>
+                <button type="button" class="btn-icon btn-icon-danger" data-action="delete" aria-label="Borrar ${escapeHtml(ex.name)}" title="Borrar">${ICON_TRASH}</button>
               </div>
             </div>
 
@@ -3267,7 +3276,7 @@
       <article class="muscle-card ${isPriority ? 'is-priority' : ''}">
         <div class="muscle-card-head">
           <div class="muscle-title">
-            ${isPriority ? '<span class="priority-star" aria-label="Prioridad">⭐</span>' : ''}
+            ${isPriority ? `<span class="priority-star" role="img" aria-label="Prioridad">${ICON_STAR}</span>` : ''}
             <span>${escapeHtml(m.name)}</span>
           </div>
           <div class="muscle-meta">

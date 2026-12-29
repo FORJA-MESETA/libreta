@@ -759,23 +759,6 @@ body.is-temple-open .app-shell {
   }
 
   /* Semana: calendario junto a los números */
-  :is(#view-semana, #view-historial) .room-banner {
-    height: 84px;
-    min-height: 0;
-    margin-bottom: 0.9rem;
-  }
-
-  :is(#view-semana, #view-historial) :is(.room-eyebrow, .room-sub) {
-    display: none;
-  }
-
-  :is(#view-semana, #view-historial) .room-banner-content {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    padding-block: 0;
-  }
-
   #view-semana.is-active {
     display: grid;
     grid-template-columns: minmax(380px, 440px) minmax(0, 1fr);
@@ -819,10 +802,6 @@ body.is-temple-open .app-shell {
   }
 
   /* Historial: lista y detalle */
-  #view-historial > .section-head {
-    display: none;
-  }
-
   .history-list.is-split {
     display: grid;
     grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
@@ -950,5 +929,221 @@ body.is-temple-open .app-shell {
 
   #view-semana .pie-legend {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Pulido: superficies limpias, una sola letra para los datos ---------- */
+.ico {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  vertical-align: -0.25em;
+}
+
+.ico-star {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.1em;
+  color: var(--gold);
+}
+
+:is(#view-hoy, #view-semana, #view-historial) {
+  --font-mono: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+:is(#view-hoy, #view-semana, #view-historial) :is(
+  .exercise-card, .timer-bar, .hint-card, .session-footer, .legend-card, .kpi-card, .month-cal-card,
+  .chart-card, .muscle-card, .cycle-summary-bar, .regional-coverage, .pelland-ref-card, .history-card,
+  .days-strip, .week-nav, .history-pr-strip, .rank-card
+) {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Fuera brillos, franjas y filos de color */
+:is(#view-hoy, #view-semana, #view-historial) :is(.kpi-card, .history-card, .chart-card, .muscle-card, .exercise-card, .rank-card)::before,
+:is(#view-hoy, #view-semana, #view-historial) :is(.kpi-card, .history-card, .chart-card, .muscle-card, .exercise-card, .month-cal-card, .timer-bar, .session-footer)::after,
+:is(#view-hoy, #view-semana, #view-historial) .progress-fill::after {
+  content: none;
+}
+
+#view-hoy .exercise-card.is-open {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+}
+
+#view-historial .history-list:not(.is-split) {
+  padding-left: 0;
+}
+
+#view-historial .history-list::before {
+  display: none;
+}
+
+#view-historial .history-list .history-card {
+  margin-left: 0;
+}
+
+/* Rótulos y botones secundarios en letra normal; las mayúsculas quedan para los títulos */
+:is(#view-hoy, #view-semana, #view-historial) :is(
+  .section-meta, .field-label, .kpi-label, .timer-label, .fatigue-label, .total-sets-label, .rank-kicker,
+  .session-status-badge, .week-strip-hint, .counting-note, .history-split, .quick-badge, .status-pill,
+  .cov-pill, .cycle-pill, .pie-center-sub, .stat-label, .preset-btn, .fatigue-chip, .filter-btn,
+  .window-mode-btn, .log-mode-btn, .btn, .legend-era, .history-details > summary, .pelland-ref-card > summary
+) {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:is(#view-hoy, #view-semana, #view-historial) :is(.btn, .filter-btn, .window-mode-btn, .log-mode-btn, .fatigue-chip, .preset-btn) {
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+
+:is(#view-hoy, #view-semana, #view-historial) :is(.btn, .filter-btn, .window-mode-btn, .log-mode-btn, .fatigue-chip, .preset-btn, .split-btn, .icon-btn, .stepper-btn) {
+  box-shadow: none;
+}
+
+#view-hoy :is(.set-check, .big-stepper, .sets-stepper, .rir-select, .notes-input) {
+  border-radius: 10px;
+}
+
+#view-hoy .big-stepper input {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+#view-hoy .big-stepper input::placeholder {
+  font-weight: 500;
+}
+
+#view-hoy .set-check .ico {
+  width: 22px;
+  height: 22px;
+}
+
+#view-hoy .btn-icon .ico {
+  width: 20px;
+  height: 20px;
+}
+
+/* Calendario: el día entrenado se ve, pero no grita */
+#view-semana .cal-day {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+#view-semana :is(.cal-day, .day-dot).has-session {
+  border-color: color-mix(in srgb, var(--sage) 55%, transparent);
+  background: color-mix(in srgb, var(--sage) 20%, var(--surface));
+  box-shadow: none;
+  color: var(--ink);
+}
+
+#view-semana :is(.cal-day, .day-dot).has-session * {
+  color: var(--ink);
+}
+
+#view-semana .cal-day.is-in-window:not(.has-session) {
+  border-color: var(--border);
+  background: var(--surface-alt);
+}
+
+#view-semana :is(.cal-day, .day-dot).is-today {
+  border-color: var(--accent);
+  box-shadow: none;
+  outline: 0;
+}
+
+#view-semana :is(.cal-day, .day-dot).is-selected {
+  box-shadow: 0 0 0 2px var(--accent);
+  outline: 0;
+}
+
+:is(#view-hoy, #view-semana, #view-historial) .progress-track {
+  height: 6px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--surface-alt);
+  box-shadow: none;
+}
+
+:is(#view-hoy, #view-semana, #view-historial) .progress-fill {
+  border-radius: 99px;
+  background-image: none;
+  box-shadow: none;
+}
+
+#view-historial .pr-chip {
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  box-shadow: none;
+}
+
+/* Cabecera de sala: una franja, no media pantalla */
+:is(#view-semana, #view-historial) .room-banner {
+  height: 84px;
+  min-height: 0;
+}
+
+:is(#view-semana, #view-historial) :is(.room-eyebrow, .room-sub) {
+  display: none;
+}
+
+:is(#view-semana, #view-historial) .room-banner-content {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-block: 0;
+}
+
+:is(#view-semana, #view-historial) .room-banner-content::before,
+:is(#view-semana, #view-historial) .room-banner-content::after {
+  content: none;
+}
+
+#view-historial > .section-head {
+  display: none;
+}
+
+@media (max-width: 1059.98px) {
+  :is(#view-hoy, #view-semana, #view-historial) :is(
+    .kpi-label, .day-num, .cal-badge, .month-weekdays span, .session-status-badge, .field-label,
+    .fatigue-label, .pr-chip-meta, .status-pill, .cov-pill, .section-meta, .rank-kicker, .legend-era, .quick-badge
+  ) {
+    font-size: 12px;
+  }
+}
+
+.app-header {
+  --font-mono: var(--font-sans);
+}
+
+#view-semana .window-mode-tabs {
+  border-radius: 14px;
+}
+
+#view-hoy .prev-copy-btn .ico {
+  margin-right: 0.35em;
+}
+
+#view-semana .compliance-chart :is(li, div, article):has(> .stat-label) {
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+
+/* El menú inferior no deja ver el texto que pasa por debajo */
+@media (max-width: 1059.98px) {
+  body:not(.is-temple-open) .tab-nav {
+    background: var(--surface) !important;
   }
 }
