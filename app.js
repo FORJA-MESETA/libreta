@@ -65,22 +65,22 @@
 
   const TEMPLATES = {
     A: [
-      { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, weight: '', reps: '8-10', rir: '1', superset: false, notes: 'Prioridad · control en excéntrica' },
-      { name: 'Remo con apoyo de pecho', muscle: 'espalda', sets: 3, weight: '', reps: '8-10', rir: '1', superset: false, notes: 'Prioridad · pausa breve arriba' },
-      { name: 'Pull-over en polea', muscle: 'espalda', sets: 2, weight: '', reps: '10-12', rir: '1', superset: false, notes: 'Estiramiento dorsal completo' },
-      { name: 'Press inclinado mancuernas', muscle: 'pecho', sets: 3, weight: '', reps: '6-10', rir: '1', superset: false, notes: '' },
-      { name: 'Press plano barra/máquina', muscle: 'pecho', sets: 2, weight: '', reps: '8-10', rir: '1', superset: false, notes: '' },
-      { name: 'Elevaciones laterales polea', muscle: 'deltoide_lat', sets: 4, weight: '', reps: '10-12', rir: '1', superset: false, notes: '' },
+      { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, weight: '', reps: '8', rir: '1', superset: false, notes: 'Prioridad · control en excéntrica' },
+      { name: 'Remo con apoyo de pecho', muscle: 'espalda', sets: 3, weight: '', reps: '8', rir: '1', superset: false, notes: 'Prioridad · pausa breve arriba' },
+      { name: 'Pull-over en polea', muscle: 'espalda', sets: 2, weight: '', reps: '10', rir: '1', superset: false, notes: 'Estiramiento dorsal completo' },
+      { name: 'Press inclinado mancuernas', muscle: 'pecho', sets: 3, weight: '', reps: '6', rir: '1', superset: false, notes: '' },
+      { name: 'Press plano barra/máquina', muscle: 'pecho', sets: 2, weight: '', reps: '8', rir: '1', superset: false, notes: '' },
+      { name: 'Elevaciones laterales polea', muscle: 'deltoide_lat', sets: 4, weight: '', reps: '10', rir: '1', superset: false, notes: '' },
       { name: 'Pájaros / Face pull', muscle: 'deltoide_post', sets: 2, weight: '', reps: '12', rir: '1', superset: false, notes: '' },
     ],
     B: [
-      { name: 'Curl en banco inclinado', muscle: 'biceps', sets: 3, weight: '', reps: '8-12', rir: '1', superset: true, notes: 'Biserie · empezar por bíceps' },
-      { name: 'Extensión tríceps polea', muscle: 'triceps', sets: 3, weight: '', reps: '8-12', rir: '1', superset: true, notes: 'Biserie · 20-30 s descanso' },
-      { name: 'Curl barra/predicador supino', muscle: 'biceps', sets: 2, weight: '', reps: '8-10', rir: '1', superset: false, notes: 'Prioridad' },
-      { name: 'Prensa o Sentadilla', muscle: 'cuadriceps', sets: 3, weight: '', reps: '8-10', rir: '2', superset: false, notes: '2-3 min de descanso' },
-      { name: 'Extensiones de cuádriceps', muscle: 'cuadriceps', sets: 2, weight: '', reps: '10-12', rir: '1', superset: false, notes: '' },
-      { name: 'Peso muerto rumano o Curl femoral', muscle: 'isquios', sets: 3, weight: '', reps: '8-10', rir: '1', superset: false, notes: '' },
-      { name: 'Elevación de gemelos', muscle: 'gemelo', sets: 3, weight: '', reps: '10-12', rir: '1', superset: false, notes: 'Pausa abajo en estiramiento' },
+      { name: 'Curl en banco inclinado', muscle: 'biceps', sets: 3, weight: '', reps: '8', rir: '1', superset: true, notes: 'Biserie · empezar por bíceps' },
+      { name: 'Extensión tríceps polea', muscle: 'triceps', sets: 3, weight: '', reps: '8', rir: '1', superset: true, notes: 'Biserie · 20-30 s descanso' },
+      { name: 'Curl barra/predicador supino', muscle: 'biceps', sets: 2, weight: '', reps: '8', rir: '1', superset: false, notes: 'Prioridad' },
+      { name: 'Prensa o Sentadilla', muscle: 'cuadriceps', sets: 3, weight: '', reps: '8', rir: '2', superset: false, notes: '2-3 min de descanso' },
+      { name: 'Extensiones de cuádriceps', muscle: 'cuadriceps', sets: 2, weight: '', reps: '10', rir: '1', superset: false, notes: '' },
+      { name: 'Peso muerto rumano o Curl femoral', muscle: 'isquios', sets: 3, weight: '', reps: '8', rir: '1', superset: false, notes: '' },
+      { name: 'Elevación de gemelos', muscle: 'gemelo', sets: 3, weight: '', reps: '10', rir: '1', superset: false, notes: 'Pausa abajo en estiramiento' },
     ],
     C: [],
   };
@@ -346,8 +346,8 @@
     { weight: 15, cls: 'p-15', label: '15' },
     { weight: 10, cls: 'p-10', label: '10' },
     { weight: 5, cls: 'p-5', label: '5' },
-    { weight: 2.5, cls: 'p-25d', label: '2.5' },
-    { weight: 1.25, cls: 'p-125', label: '1.25' },
+    { weight: 2.5, cls: 'p-25d', label: '2,5' },
+    { weight: 1.25, cls: 'p-125', label: '1,25' },
   ];
 
   const REGIONAL_CHECKS = [
@@ -413,7 +413,7 @@
 
   function fmtKg(val) {
     if (!Number.isFinite(val)) return '0';
-    return Number.isInteger(val) ? String(val) : val.toFixed(1).replace(/\.0$/, '');
+    return String(Math.round(val * 100) / 100).replace('.', ',');
   }
 
   function getTodayLocalISO() {
@@ -483,8 +483,20 @@
     return `${mDay} ${mMonth} ${startDate.getFullYear()} – ${sDay} ${sMonth} ${endDate.getFullYear()}`;
   }
 
+  const normalizedNames = new Map();
   function normalizeExerciseName(name) {
-    return String(name || '')
+    const text = String(name || '');
+    let norm = normalizedNames.get(text);
+    if (norm === undefined) {
+      if (normalizedNames.size > 2000) normalizedNames.clear();
+      norm = plainText(text);
+      normalizedNames.set(text, norm);
+    }
+    return norm;
+  }
+
+  function plainText(text) {
+    return text
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -547,7 +559,7 @@
       muscle: validMuscle,
       sets: clampInt(ex?.sets, 0, 20, 3),
       weight: ex?.weight === '' || ex?.weight === null || ex?.weight === undefined ? '' : String(ex.weight).trim().slice(0, 160),
-      reps: typeof ex?.reps === 'string' ? ex.reps.trim().slice(0, 160) : '8-12',
+      reps: String(ex?.reps ?? '').trim().slice(0, 160),
       rir: validRir,
       superset: Boolean(ex?.superset),
       notes: typeof ex?.notes === 'string' ? ex.notes.trim().slice(0, 200) : '',
@@ -776,9 +788,9 @@
   let persistedState = null;
   let corruptDataFound = false;
 
-  function rememberPersisted(raw, value) {
+  function rememberPersisted(raw, serialized) {
     persistedRaw = raw;
-    persistedState = JSON.parse(JSON.stringify(value));
+    persistedState = JSON.parse(serialized);
   }
 
   function setAsideCorruptData(raw) {
@@ -807,7 +819,7 @@
       if (raw) setAsideCorruptData(raw);
     }
     const next = loaded || defaultState();
-    rememberPersisted(raw, next);
+    rememberPersisted(raw, JSON.stringify(next));
     return next;
   }
 
@@ -844,7 +856,7 @@
       }
       const raw = JSON.stringify(state);
       writeNotebook(raw);
-      rememberPersisted(raw, state);
+      rememberPersisted(raw, raw);
       window.dispatchEvent(new CustomEvent('forja:state-saved'));
       return true;
     } catch {
@@ -854,6 +866,14 @@
   }
 
   // Guarda lo que aún esté en la espera de 250 ms de los campos de kg/reps.
+  // immediate = false: espera 250 ms por si se sigue escribiendo.
+  function schedulePersist(immediate) {
+    clearTimeout(inlineInputDebounceTimer);
+    inlineInputDebounceTimer = null;
+    if (immediate) persistCurrentEdits();
+    else inlineInputDebounceTimer = setTimeout(flushPendingEdits, 250);
+  }
+
   function flushPendingEdits() {
     if (!inlineInputDebounceTimer) return;
     clearTimeout(inlineInputDebounceTimer);
@@ -1014,6 +1034,8 @@
   const ICON_STAR = icon('<path fill="currentColor" d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z"/>').replace('"ico"', '"ico ico-star"');
 
   let historyFilter = 'all';
+  const HISTORY_PAGE = 30;
+  let historyLimit = HISTORY_PAGE;
   let historySelectedId = null; // en PC, el entreno abierto junto a la lista
   const historySplitView = window.matchMedia('(min-width: 1060px)');
   let currentLegendIdx = Math.floor(Math.random() * LEGENDS.length);
@@ -1054,7 +1076,7 @@
   const els = {
     headerTodayLabel: $('#header-today-label'),
     headerWeekBadge: $('#header-week-badge'),
-    paletteBtns: $$('[data-palette]'),
+    paletteBtns: $$('button[data-palette]'), // <html> también lleva data-palette
     sparkCanvas: $('#spark-canvas'),
     tabBtns: $$('[data-tab]'),
     views: $$('.view'),
@@ -1630,7 +1652,7 @@
     for (const s of weekSessions) {
       daysWithSession[s.date] = (daysWithSession[s.date] || 0) + countSessionSets(s.exercises);
       for (const ex of s.exercises) {
-        const sets = clampInt(ex.sets, 0, 20, 0);
+        const sets = countDone(ex);
         if (byMuscle[ex.muscle] !== undefined) {
           byMuscle[ex.muscle] += sets;
         }
@@ -1654,33 +1676,33 @@
   // ---------------------------------------------------------------------------
   // Progression & History Lookup Helpers
   // ---------------------------------------------------------------------------
-  function findPreviousExercise(name, muscle, excludeDate) {
-    const targetName = normalizeExerciseName(name);
-    if (!targetName) return null;
-
-    const candidates = state.sessions
-      .filter((s) => !excludeDate || s.date < excludeDate)
-      .sort((a, b) => {
-        if (b.date !== a.date) return b.date.localeCompare(a.date);
-        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
-      });
-
-    let fallbackMatch = null;
-    for (const s of candidates) {
+  // Cada ejercicio con sus veces anteriores, de la más reciente a la más antigua.
+  // Se rehace al guardar: buscar en todo el historial con cada toque lo hacía lento.
+  let exerciseIndex = null;
+  let exerciseIndexOf = null;
+  function getExerciseIndex() {
+    if (exerciseIndex && exerciseIndexOf === persistedState) return exerciseIndex;
+    exerciseIndex = new Map();
+    exerciseIndexOf = persistedState;
+    const byRecent = (a, b) => b.date.localeCompare(a.date) || (b.updatedAt || '').localeCompare(a.updatedAt || '');
+    for (const s of [...state.sessions].sort(byRecent)) {
       for (const ex of s.exercises) {
         if (ex.quickLog || countDone(ex) === 0) continue;
-        if (normalizeExerciseName(ex.name) !== targetName) continue;
-        if (muscle && ex.muscle !== muscle && !fallbackMatch) {
-          fallbackMatch = { ex, date: s.date, split: s.split };
-          continue;
-        }
-        if (getSeries(ex).some((set) => set.done && set.kg)) {
-          return { ex, date: s.date, split: s.split };
-        }
-        if (!fallbackMatch) {
-          fallbackMatch = { ex, date: s.date, split: s.split };
-        }
+        const key = normalizeExerciseName(ex.name);
+        if (!exerciseIndex.has(key)) exerciseIndex.set(key, []);
+        exerciseIndex.get(key).push({ ex, date: s.date, split: s.split });
       }
+    }
+    return exerciseIndex;
+  }
+
+  function findPreviousExercise(name, muscle, excludeDate) {
+    let fallbackMatch = null;
+    for (const match of getExerciseIndex().get(normalizeExerciseName(name)) || []) {
+      if (excludeDate && match.date >= excludeDate) continue;
+      const sameMuscle = !muscle || match.ex.muscle === muscle;
+      if ((sameMuscle || fallbackMatch) && getSeries(match.ex).some((set) => set.done && set.kg)) return match;
+      if (!fallbackMatch) fallbackMatch = match;
     }
     return fallbackMatch;
   }
@@ -1757,7 +1779,7 @@
       .filter((ex) => ex.muscle === 'biceps' || ex.muscle === 'triceps')
       .reduce((acc, ex) => acc + clampInt(ex.sets, 0, 20, 0), 0);
 
-    return armsSets >= 2 || (splitId === 'B' && armsSets >= 0 && list.length === 0);
+    return armsSets >= 2 || (splitId === 'B' && list.length === 0);
   }
 
   // ---------------------------------------------------------------------------
@@ -1854,6 +1876,7 @@
   // Session Loading, Status, Drafts Bar, Coach Banner & Fatigue
   // ---------------------------------------------------------------------------
   function loadSessionForContext(date, split) {
+    flushPendingEdits(); // lo recién tocado pertenece al entreno que se deja
     currentDate = date;
     currentSplit = split;
 
@@ -3805,6 +3828,7 @@
     const selected = split ? filtered.find((s) => s.id === historySelectedId) || filtered[0] : null;
 
     const cards = filtered
+      .slice(0, historyLimit)
       .map((s) => {
         const total = countSessionSets(s.exercises);
         const meta = getSplitById(s.split);
@@ -3878,9 +3902,13 @@
       })
       .join('');
 
-    els.historyList.innerHTML = split
-      ? `<div class="history-picks">${cards}</div><div class="history-pane" role="region" aria-label="Entreno elegido">${detailHtml}</div>`
+    const rest = filtered.length - historyLimit;
+    const list = rest > 0
+      ? `${cards}<button type="button" class="btn btn-ghost history-more" data-history-more>Ver más antiguos (${rest})</button>`
       : cards;
+    els.historyList.innerHTML = split
+      ? `<div class="history-picks">${list}</div><div class="history-pane" role="region" aria-label="Entreno elegido">${detailHtml}</div>`
+      : list;
   }
 
   function historyPickHtml(s, meta, modeBadge, total, active) {
@@ -3942,7 +3970,7 @@
             <input type="text" class="text-input" data-ed-field="name" value="${escapeHtml(ex.name)}" placeholder="Nombre del ejercicio" maxlength="80">
             <select class="select-input" data-ed-field="muscle">${muscleOpts}</select>
             <input type="number" class="number-input" data-ed-field="sets" min="0" max="20" value="${ex.sets}" title="Series">
-            <input type="text" class="text-input" data-ed-field="reps" value="${escapeHtml(ex.reps)}" placeholder="8-12" maxlength="16" title="Reps">
+            <input type="number" class="number-input" data-ed-field="reps" min="1" max="100" value="${escapeHtml(ex.reps)}" placeholder="10" title="Repeticiones" aria-label="Repeticiones">
             <select class="select-input" data-ed-field="rir" title="RIR">${rirOpts}</select>
             <label class="checkbox-row split-ed-ss" title="Biserie">
               <input type="checkbox" data-ed-field="superset" ${ex.superset ? 'checked' : ''}>
@@ -3955,6 +3983,11 @@
       .join('');
   }
 
+  // Las rutinas antiguas traen rangos ("8-12"): al editarlas quedan en su número más bajo.
+  function fixedReps(ex) {
+    return String(suggestSet(ex, 0, null).reps ?? '');
+  }
+
   function openSplitEditorDialog(splitObj = null) {
     if (!els.splitEditorDialog) return;
     if (splitObj) {
@@ -3964,7 +3997,7 @@
         id: splitObj.id,
         label: splitObj.label,
         subtitle: splitObj.subtitle || '',
-        exercises: (splitObj.exercises || []).map((ex) => normalizeExercise({ ...ex, weight: '' })),
+        exercises: (splitObj.exercises || []).map((ex) => normalizeExercise({ ...ex, weight: '', reps: fixedReps(ex) })),
       };
       if (els.splitEditorTitle) els.splitEditorTitle.textContent = `Editar ${splitObj.label}`;
       if (els.splitEdId) {
@@ -4046,7 +4079,12 @@
     saveState();
     editingSplitDraft = null;
     closeDialog(els.splitEditorDialog);
-    renderSplitSwitcher();
+    // Hoy muestra la plantilla mientras no haya nada apuntado: hay que rehacerla.
+    if (nextObj.id === currentSplit && !currentSessionId && !state.drafts[sessionKey(currentDate, currentSplit)]) {
+      loadSessionForContext(currentDate, currentSplit);
+    } else {
+      renderSplitSwitcher();
+    }
     renderHistoryFilterBar();
     renderSplitsEditor();
     renderCoachBanner();
@@ -4132,7 +4170,7 @@
         name: ex.name,
         muscle: ex.muscle,
         sets: clampInt(ex.sets, 0, 20, 3),
-        reps: ex.reps || '8-12',
+        reps: fixedReps(ex),
         rir: RIR_OPTIONS.includes(ex.rir) ? ex.rir : '1',
         superset: Boolean(ex.superset),
       })),
@@ -4193,7 +4231,7 @@
             muscle: item.muscle,
             sets: clampInt(item.sets, 0, 20, 3),
             weight: '', // strictly drop any weights
-            reps: typeof item.reps === 'string' ? item.reps.trim().slice(0, 16) : '8-12',
+            reps: fixedReps({ sets: 1, reps: String(item.reps ?? '').slice(0, 16) }),
             rir: RIR_OPTIONS.includes(rirStr) ? rirStr : '1',
             superset: Boolean(item.superset),
             notes: '', // strictly drop personal notes
@@ -4344,7 +4382,7 @@
       .join('');
 
     const remainderNote = leftoverKg > 0.01
-      ? `<p class="muted plate-remainder">Sobra ${fmtKg(roundHalf(leftoverKg))} kg/lado sin ajustar (total exacto: ${fmtKg(bar + (perSide - leftoverKg) * 2)} kg).</p>`
+      ? `<p class="muted plate-remainder">Sobra ${fmtKg(leftoverKg)} kg/lado sin ajustar (total exacto: ${fmtKg(bar + (perSide - leftoverKg) * 2)} kg).</p>`
       : '';
 
     els.plateResult.innerHTML = `
@@ -4352,7 +4390,7 @@
         <span class="muted">Por lado:</span>
         <strong class="mono">${fmtKg(perSide)} kg</strong>
       </div>
-      <div class="plate-visual" aria-label="Discos por lado">${chipsHtml || '<span class="muted">Sin discos exactos (mínimo 1.25 kg/lado).</span>'}</div>
+      <div class="plate-visual" aria-label="Discos por lado">${chipsHtml || '<span class="muted">Sin discos exactos (mínimo 1,25 kg/lado).</span>'}</div>
       ${remainderNote}
     `;
   }
@@ -4429,6 +4467,9 @@
   }
 
   function refreshAllViews() {
+    // La libreta acaba de cambiar por debajo: lo que quedara a la espera era de la anterior.
+    clearTimeout(inlineInputDebounceTimer);
+    inlineInputDebounceTimer = null;
     applyPalette(state.palette);
     renderSoundControls();
     populateMuscleSelect();
@@ -4807,14 +4848,13 @@
       return;
     }
 
-    const mon = getMondayOfWeek(parseLocalISO(getTodayLocalISO()));
-    const tue = addDays(mon, 1);
-    const thu = addDays(mon, 3);
-    const fri = addDays(mon, 4);
+    // Los últimos 7 días, nunca fechas futuras.
+    const today = parseLocalISO(getTodayLocalISO());
+    const [first, second, third, fourth] = [-6, -5, -3, -2].map((n) => addDays(today, n));
 
     const demoSessions = [
       {
-        date: toLocalISO(mon),
+        date: toLocalISO(first),
         split: 'A',
         notes: 'Buenas sensaciones en jalón y remo.',
         exercises: cloneTemplate('A').map((ex) => {
@@ -4827,11 +4867,11 @@
             'Elevaciones laterales polea': '10',
             'Pájaros / Face pull': '15',
           };
-          return { ...ex, weight: weights[ex.name] || '' };
+          return { ...ex, weight: weights[ex.name] || '', reps: fixedReps(ex) };
         }),
       },
       {
-        date: toLocalISO(tue),
+        date: toLocalISO(second),
         split: 'B',
         notes: 'Biserie bíceps + tríceps muy fluida.',
         exercises: cloneTemplate('B').map((ex) => {
@@ -4844,11 +4884,11 @@
             'Peso muerto rumano o Curl femoral': '75',
             'Elevación de gemelos': '80',
           };
-          return { ...ex, weight: weights[ex.name] || '' };
+          return { ...ex, weight: weights[ex.name] || '', reps: fixedReps(ex) };
         }),
       },
       {
-        date: toLocalISO(thu),
+        date: toLocalISO(third),
         split: 'A',
         notes: 'Sesión de ejemplo · leve subida en laterales.',
         exercises: cloneTemplate('A').map((ex) => {
@@ -4861,11 +4901,11 @@
             'Elevaciones laterales polea': '10',
             'Pájaros / Face pull': '17.5',
           };
-          return { ...ex, weight: weights[ex.name] || '' };
+          return { ...ex, weight: weights[ex.name] || '', reps: fixedReps(ex) };
         }),
       },
       {
-        date: toLocalISO(fri),
+        date: toLocalISO(fourth),
         split: 'B',
         notes: 'Sesión de ejemplo · pierna controlada en RIR 1-2.',
         exercises: cloneTemplate('B').map((ex) => {
@@ -4878,7 +4918,7 @@
             'Peso muerto rumano o Curl femoral': '77.5',
             'Elevación de gemelos': '82.5',
           };
-          return { ...ex, weight: weights[ex.name] || '' };
+          return { ...ex, weight: weights[ex.name] || '', reps: fixedReps(ex) };
         }),
       },
     ];
@@ -4889,7 +4929,7 @@
     let allowOverwrite = true;
     if (conflicts.length > 0) {
       allowOverwrite = confirm(
-        `Hay ${conflicts.length} día(s) de esta semana que ya tienen una sesión real guardada.\n\nPulsa Aceptar para sobrescribirlos o Cancelar para cargar SOLO los días libres.`
+        `Hay ${conflicts.length} día(s) de los últimos 7 que ya tienen una sesión real guardada.\n\nPulsa Aceptar para sobrescribirlos o Cancelar para cargar SOLO los días libres.`
       );
     }
 
@@ -4912,7 +4952,6 @@
       added++;
     }
 
-    selectedWeekMonday = mon;
     saveState();
     refreshAllViews();
     showToast(added > 0 ? `Cargadas ${added} sesiones de ejemplo` : 'No había días libres para la demo');
@@ -4934,6 +4973,8 @@
       palette: state.palette,
       lastDarkPalette: state.lastDarkPalette,
       soundEnabled: state.soundEnabled,
+      windowMode: state.windowMode,
+      logMode: state.logMode,
       splits: state.splits,
       targets: state.targets,
       profile: state.profile,
@@ -5089,7 +5130,7 @@
     // Session notes
     els.sessionNotes?.addEventListener('input', (e) => {
       currentSessionNotes = e.target.value;
-      persistCurrentEdits();
+      schedulePersist(false);
     });
 
     // Fatigue controls
@@ -5216,7 +5257,7 @@
         stepSet(ex, setIdx, action === 'step-kg' ? 'kg' : 'reps', dir);
         playMetallicClick(dir > 0);
         syncSets(card, ex);
-        scheduleInlinePersist(false);
+        schedulePersist(false);
       } else if (action === 'edit') {
         openExerciseDialog(ex);
       } else if (action === 'delete') {
@@ -5289,22 +5330,7 @@
 
       if (set) syncSets(card, ex);
       if (set && immediate) input.value = field === 'kg' ? kgText(set.kg) : set.reps ?? '';
-      scheduleInlinePersist(immediate);
-    };
-
-    const scheduleInlinePersist = (immediate) => {
-      if (inlineInputDebounceTimer) {
-        clearTimeout(inlineInputDebounceTimer);
-        inlineInputDebounceTimer = null;
-      }
-      if (immediate) {
-        persistCurrentEdits();
-      } else {
-        inlineInputDebounceTimer = setTimeout(() => {
-          inlineInputDebounceTimer = null;
-          persistCurrentEdits();
-        }, 250);
-      }
+      schedulePersist(immediate);
     };
 
     els.exerciseList?.addEventListener('input', (e) => {
@@ -5362,7 +5388,7 @@
         return;
       }
       editingSplitDraft.exercises.push(
-        normalizeExercise({ id: uid('ex'), name: '', muscle: 'espalda', sets: 3, reps: '8-12', rir: '1', superset: false })
+        normalizeExercise({ id: uid('ex'), name: '', muscle: 'espalda', sets: 3, reps: '10', rir: '1', superset: false })
       );
       renderSplitEditorExercises();
     });
@@ -5514,6 +5540,7 @@
       const btn = e.target.closest('[data-history-filter]');
       if (!btn) return;
       historyFilter = btn.dataset.historyFilter || 'all';
+      historyLimit = HISTORY_PAGE;
       renderHistoryView();
     });
 
@@ -5523,6 +5550,13 @@
     els.historyList?.addEventListener('click', (e) => {
       if (e.target.closest('details summary') || e.target.closest('summary')) {
         return; // let native <details> toggle smoothly without loading session
+      }
+      if (e.target.closest('[data-history-more]')) {
+        const shown = historyLimit;
+        historyLimit += HISTORY_PAGE;
+        renderHistoryView();
+        els.historyList.querySelectorAll('[data-session-id]')[shown]?.querySelector('button')?.focus({ preventScroll: true });
+        return;
       }
       const card = e.target.closest('[data-session-id]');
       if (!card) return;
@@ -5547,10 +5581,9 @@
         }
         if (!backupOrConfirm('Antes de borrar sesión')) return;
         state.sessions = state.sessions.filter((s) => s.id !== sid);
-        if (currentSessionId === sid) {
-          currentSessionId = null;
-        }
+        const wasOpen = currentSessionId === sid;
         const saved = saveState();
+        if (wasOpen) loadSessionForContext(currentDate, currentSplit);
         renderHeader();
         renderSessionStatusBadge();
         renderHistoryView();

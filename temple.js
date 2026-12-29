@@ -1759,7 +1759,7 @@
       if (templeOpen && !isIntroEntering()) {
         refreshTempleBadges();
       } else {
-        scheduleTempleBadgeRefresh();
+        badgesDirty = true; // se recalculan al abrir el Templo
       }
     });
     window.addEventListener('forja:cloud-loaded', scheduleTempleBadgeRefresh);

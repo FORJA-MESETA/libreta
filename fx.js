@@ -107,7 +107,7 @@
 
   function isSoundAllowed() {
     const toggle = document.getElementById('sound-toggle');
-    if (toggle && !toggle.checked) return false;
+    if (toggle) return toggle.checked;
 
     const headerBtn = document.getElementById('header-sound-btn');
     if (
