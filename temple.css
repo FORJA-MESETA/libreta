@@ -218,7 +218,7 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: #09080A url('./assets/temple-hall.jpg?v=18') 50% 50% / 100% 100% no-repeat;
+  background: #09080A url('./assets/temple-hall.jpg?v=19') 50% 50% / 100% 100% no-repeat;
   opacity: 1;
   filter: brightness(0.92) saturate(1.04);
   pointer-events: none;
@@ -255,7 +255,7 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: url('./assets/door-surround.webp?v=18') center / 100% 100% no-repeat;
+  background: url('./assets/door-surround.webp?v=19') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 
@@ -319,7 +319,7 @@ body.is-temple-open #temple-hub {
 /* Silueta exacta de hoja izquierda (incluye barras verticales, cero picos negros de sombra) */
 #forge-intro .door-wing-left .door-leaf-front,
 #forge-intro .door-wing-right .door-leaf-back {
-  background: transparent url('./assets/door-leaf-left.webp?v=18') center / 100% 100% no-repeat;
+  background: transparent url('./assets/door-leaf-left.webp?v=19') center / 100% 100% no-repeat;
   clip-path: polygon(
     0% 5.05%, 50.6% 2.95%, 51.1% 1.6%, 54.5% 1.6%, 55% 2.75%,
     73.1% 2%, 73.5% 0.65%, 77.1% 0.65%, 77.6% 1.8%, 96.6% 0.85%,
@@ -332,7 +332,7 @@ body.is-temple-open #temple-hub {
 /* Silueta exacta de hoja derecha (al rotar 180deg en .door-leaf-back encaja 1:1 con la hoja izquierda) */
 #forge-intro .door-wing-right .door-leaf-front,
 #forge-intro .door-wing-left .door-leaf-back {
-  background: transparent url('./assets/door-leaf-right.webp?v=18') center / 100% 100% no-repeat;
+  background: transparent url('./assets/door-leaf-right.webp?v=19') center / 100% 100% no-repeat;
   clip-path: polygon(
     0% 1.9%, 2.6% 0.85%, 21.4% 1.6%, 21.8% 0.45%, 25.4% 0.45%,
     25.9% 1.8%, 44% 2.55%, 44.4% 1.5%, 48.1% 1.5%, 48.5% 2.75%,
@@ -577,7 +577,7 @@ body.is-temple-open #temple-hub {
   background-color: #0D0B0E;
   background-image:
     linear-gradient(180deg, rgba(8, 8, 12, 0.56) 0%, rgba(8, 8, 12, 0.14) 40%, rgba(8, 8, 12, 0.86) 100%),
-    url('./assets/temple-hall.jpg?v=18');
+    url('./assets/temple-hall.jpg?v=19');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;
