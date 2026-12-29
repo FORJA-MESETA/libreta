@@ -137,7 +137,7 @@
         name: String(ex?.name || '').trim(),
         muscle: String(ex?.muscle || '').trim(),
         sets: Number(ex?.sets) || 0,
-        // Las versiones hasta la v21 recortan estos dos textos a 16 caracteres.
+        // Las versiones hasta la v22 recortan estos dos textos a 16 caracteres.
         weight: String(ex?.weight ?? '').trim().slice(0, 16),
         reps: String(ex?.reps ?? '').trim().slice(0, 16),
         rir: String(ex?.rir ?? '').trim(),
@@ -148,7 +148,7 @@
     );
   }
 
-  /* Un dispositivo con la app antigua (hasta la v21) borra `series` al guardar. Si la otra
+  /* Un dispositivo con la app antigua (hasta la v22) borra `series` al guardar. Si la otra
      versión del mismo ejercicio lo conserva y el resto coincide, se recupera. */
   function keepSeries(winner, loser) {
     if (!Array.isArray(winner?.exercises) || !Array.isArray(loser?.exercises)) return winner;

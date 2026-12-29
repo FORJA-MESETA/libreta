@@ -1,42 +1,40 @@
-/* Forja Meseta v22 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v23 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v22';
-const RUNTIME_CACHE = 'forja-runtime-v22';
+const CACHE_VERSION = 'forja-shell-v23';
+const RUNTIME_CACHE = 'forja-runtime-v23';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=22',
-  './temple.css?v=22',
-  './sanctuary.css?v=22',
-  './hoy.css?v=22',
-  './sync-core.js?v=22',
-  './series.js?v=22',
-  './app.js?v=22',
-  './cloud.js?v=22',
-  './fx.js?v=22',
-  './temple.js?v=22',
-  './logo-showcase.js?v=22',
-  './manifest.json?v=22',
-  './icon.svg?v=22',
-  './assets/forja-crest.png?v=22',
-  './assets/icon-192.png?v=22',
-  './assets/icon-512.png?v=22',
-  './assets/apple-touch-icon.png?v=22',
-  './assets/gym-door.jpg',
-  './assets/door-surround.webp?v=22',
-  './assets/door-leaf-left.webp?v=22',
-  './assets/door-leaf-right.webp?v=22',
-  './assets/temple-hall.jpg?v=22',
-  './assets/showcase-lava-bg.jpg?v=22',
+  './styles.css?v=23',
+  './temple.css?v=23',
+  './sanctuary.css?v=23',
+  './hoy.css?v=23',
+  './sync-core.js?v=23',
+  './series.js?v=23',
+  './app.js?v=23',
+  './cloud.js?v=23',
+  './fx.js?v=23',
+  './temple.js?v=23',
+  './logo-showcase.js?v=23',
+  './manifest.json?v=23',
+  './icon.svg?v=23',
+  './assets/forja-crest.png?v=23',
+  './assets/icon-192.png?v=23',
+  './assets/icon-512.png?v=23',
+  './assets/apple-touch-icon.png?v=23',
+  './assets/door-surround.webp?v=23',
+  './assets/iron-gate.webp?v=23',
+  './assets/iron-chain.webp?v=23',
+  './assets/temple-hall.jpg?v=23',
+  './assets/showcase-lava-bg.jpg?v=23',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
-  'assets/gym-door.jpg',
   'assets/door-surround.webp',
-  'assets/door-leaf-left.webp',
-  'assets/door-leaf-right.webp',
+  'assets/iron-gate.webp',
+  'assets/iron-chain.webp',
   'assets/temple-hall.jpg',
   'assets/showcase-lava-bg.jpg',
 ]);
@@ -282,10 +280,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=22 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=23 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '22' &&
+    url.searchParams.get('v') === '23' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));

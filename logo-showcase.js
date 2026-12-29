@@ -23,7 +23,10 @@
   const CLOSE_REDUCED_WATCHDOG_MS = 280;
   const AUDIO_MASTER_CEILING = 0.08;
   const AUDIO_FADE_OUT_SEC = 0.2;
+  const AUDIO_HIDDEN_FADE_OUT_SEC = 0.04;
   const AUDIO_CLEANUP_MS = 230;
+  const NOISE_BUFFER_SEC = 0.8;
+  const MOBILE_FRAME_INTERVAL_MS = 30;
   const MAX_TILT_DEG = 3.5;
   const REST_GX = 50;
   const REST_GY = 34;
@@ -214,19 +217,83 @@
   // 2. Motor Web Audio: lava borboteando suave (<= 0.08 techo maestro)
   // ---------------------------------------------------------------------------
   let audioCtx = null;
+  let pendingResumePromise = null;
   let sharedNoiseBuffer = null;
+  let prewarmedNoiseSamples = null;
+  let noisePrewarmScheduled = false;
+  let silentUnlockBuffer = null;
   let activeAudioSession = null;
+  let audioStartToken = 0;
 
-  function ensureAudioContext() {
+  function needsAudioResume(ctx) {
+    return Boolean(ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted'));
+  }
+
+  function scheduleNoisePrewarm() {
+    if (prewarmedNoiseSamples || noisePrewarmScheduled) return;
+    noisePrewarmScheduled = true;
+    const fill = () => {
+      noisePrewarmScheduled = false;
+      if (prewarmedNoiseSamples) return;
+      const len = Math.floor(48000 * NOISE_BUFFER_SEC);
+      const samples = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        samples[i] = Math.random() * 2 - 1;
+      }
+      prewarmedNoiseSamples = samples;
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(fill, { timeout: 300 });
+    } else {
+      window.setTimeout(fill, 80);
+    }
+  }
+
+  function triggerSilentUnlockPulse(ctx) {
+    if (!ctx) return;
+    try {
+      if (!silentUnlockBuffer || silentUnlockBuffer.sampleRate !== ctx.sampleRate) {
+        silentUnlockBuffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = silentUnlockBuffer;
+      src.connect(ctx.destination);
+      src.onended = () => {
+        try {
+          src.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      src.start(0);
+    } catch {
+      // ignore unlock errors
+    }
+  }
+
+  function ensureAudioContext(fromUserGesture) {
     try {
       if (!audioCtx) {
         const Ctor = window.AudioContext || window.webkitAudioContext;
         if (!Ctor) return null;
         audioCtx = new Ctor();
       }
-      if (audioCtx.state === 'suspended') {
+      if (fromUserGesture) {
+        triggerSilentUnlockPulse(audioCtx);
+      }
+      if (needsAudioResume(audioCtx)) {
         const p = audioCtx.resume();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
+        if (p && typeof p.then === 'function') {
+          const tracked = p.then(
+            () => {
+              if (pendingResumePromise === tracked) pendingResumePromise = null;
+            },
+            () => {
+              if (pendingResumePromise === tracked) pendingResumePromise = null;
+            }
+          );
+          pendingResumePromise = tracked;
+        }
       }
       return audioCtx;
     } catch {
@@ -234,15 +301,41 @@
     }
   }
 
+  function suspendAudioContextIfRunning() {
+    if (!audioCtx) return;
+    try {
+      if (audioCtx.state === 'running' && typeof audioCtx.suspend === 'function') {
+        const p = audioCtx.suspend();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {
+      // ignore suspend error
+    }
+  }
+
   function getNoiseBuffer(ctx) {
     if (sharedNoiseBuffer && sharedNoiseBuffer.sampleRate === ctx.sampleRate) {
       return sharedNoiseBuffer;
     }
-    const len = Math.floor(ctx.sampleRate * 2.4);
+    const len = Math.max(1, Math.floor(ctx.sampleRate * NOISE_BUFFER_SEC));
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
+    if (prewarmedNoiseSamples && prewarmedNoiseSamples.length > 0) {
+      const src = prewarmedNoiseSamples;
+      if (src.length >= len) {
+        data.set(src.subarray(0, len));
+      } else {
+        let offset = 0;
+        while (offset < len) {
+          const chunk = Math.min(src.length, len - offset);
+          data.set(src.subarray(0, chunk), offset);
+          offset += chunk;
+        }
+      }
+    } else {
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
     }
     sharedNoiseBuffer = buffer;
     return buffer;
@@ -315,9 +408,13 @@
     }, waitMs);
   }
 
-  function stopLavaAudio() {
+  function stopLavaAudio(fastForHidden) {
+    audioStartToken += 1;
     const session = activeAudioSession;
-    if (!session) return;
+    if (!session) {
+      if (fastForHidden) suspendAudioContextIfRunning();
+      return;
+    }
     activeAudioSession = null;
     session.stopped = true;
 
@@ -326,6 +423,9 @@
       session.bubbleTimer = 0;
     }
 
+    const fadeSec = fastForHidden ? AUDIO_HIDDEN_FADE_OUT_SEC : AUDIO_FADE_OUT_SEC;
+    const cleanupMs = fastForHidden ? 60 : AUDIO_CLEANUP_MS;
+
     try {
       const ctx = session.ctx;
       const now = ctx.currentTime;
@@ -333,7 +433,7 @@
       g.cancelScheduledValues(now);
       const currentVal = Math.max(0.0001, Math.min(AUDIO_MASTER_CEILING, g.value || AUDIO_MASTER_CEILING));
       g.setValueAtTime(currentVal, now);
-      g.exponentialRampToValueAtTime(0.0001, now + AUDIO_FADE_OUT_SEC);
+      g.exponentialRampToValueAtTime(0.0001, now + fadeSec);
     } catch {
       // ignore ramp error
     }
@@ -372,18 +472,17 @@
           // already disconnected
         }
       }
-    }, AUDIO_CLEANUP_MS);
+      if (fastForHidden && document.hidden) {
+        suspendAudioContextIfRunning();
+      }
+    }, cleanupMs);
   }
 
-  function startLavaAudio(withIgnition) {
-    stopLavaAudio();
-    if (!isSoundAllowed() || document.hidden) return;
-
-    const ctx = ensureAudioContext();
-    if (!ctx) return;
-
+  function scheduleLavaAudioNodes(ctx, now, withIgnition, token) {
+    if (token !== audioStartToken || lifecycle !== 'open' || document.hidden || !isSoundAllowed()) {
+      return;
+    }
     try {
-      const now = ctx.currentTime;
       const noise = getNoiseBuffer(ctx);
 
       const masterGain = ctx.createGain();
@@ -434,6 +533,7 @@
       if (withIgnition) {
         const whooshSource = ctx.createBufferSource();
         whooshSource.buffer = noise;
+        whooshSource.loop = true;
 
         const whooshFilter = ctx.createBiquadFilter();
         whooshFilter.type = 'bandpass';
@@ -470,7 +570,42 @@
       activeAudioSession = session;
       scheduleBubble(ctx, session);
     } catch {
-      stopLavaAudio();
+      stopLavaAudio(false);
+    }
+  }
+
+  function startLavaAudio(withIgnition, fromUserGesture) {
+    stopLavaAudio(false);
+    if (!isSoundAllowed() || document.hidden) return;
+
+    const ctx = ensureAudioContext(Boolean(fromUserGesture));
+    if (!ctx) return;
+
+    const token = ++audioStartToken;
+    if (ctx.state === 'running') {
+      scheduleLavaAudioNodes(ctx, ctx.currentTime + 0.015, withIgnition, token);
+      return;
+    }
+
+    const onResumed = () => {
+      if (token !== audioStartToken || ctx.state !== 'running') return;
+      scheduleLavaAudioNodes(ctx, ctx.currentTime + 0.015, withIgnition, token);
+    };
+
+    if (pendingResumePromise) {
+      pendingResumePromise.then(onResumed);
+      return;
+    }
+
+    if (needsAudioResume(ctx)) {
+      try {
+        const p = ctx.resume();
+        if (p && typeof p.then === 'function') {
+          p.then(onResumed).catch(() => {});
+        }
+      } catch {
+        // ignore resume errors
+      }
     }
   }
 
@@ -631,6 +766,14 @@
 
   function drawEllipticalGlow(ctx, cx, cy, rx, ry, innerColor, midColor, outerColor, rotRad) {
     if (rx <= 0.5 || ry <= 0.5) return;
+    const maxR = rx > ry ? rx : ry;
+    if (
+      viewW > 0 &&
+      viewH > 0 &&
+      (cx + maxR < -4 || cx - maxR > viewW + 4 || cy + maxR < -4 || cy - maxR > viewH + 4)
+    ) {
+      return;
+    }
     ctx.save();
     ctx.translate(cx, cy);
     if (rotRad) ctx.rotate(rotRad);
@@ -679,6 +822,29 @@
     const toPx = (nx, ny) => [drawX + nx * drawW, drawY + ny * drawH];
     const mapQuad = (quad) => quad.map((pt) => toPx(pt[0], pt[1]));
 
+    const mappedCascades = LAVA_CASCADES.map((c) => ({
+      spout: toPx(c.spout[0], c.spout[1]),
+      ctrl: toPx(c.ctrl[0], c.ctrl[1]),
+      basin: toPx(c.basin[0], c.basin[1]),
+      glow: toPx(c.glow[0], c.glow[1]),
+      grateBounce: toPx(c.grateBounce[0], c.grateBounce[1]),
+      phase: c.phase,
+    }));
+    const leftFgQuad = mapQuad(LAVA_TRENCHES.leftFg);
+    const rightFgQuad = mapQuad(LAVA_TRENCHES.rightFg);
+    const isQuadVisible = (quad) => {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (let i = 0; i < quad.length; i++) {
+        if (quad[i][0] < minX) minX = quad[i][0];
+        if (quad[i][0] > maxX) maxX = quad[i][0];
+      }
+      return maxX >= -40 && minX <= w + 40;
+    };
+    const hasCascades = mappedCascades.some(
+      (c) => c.glow[0] + drawW * 0.07 >= -20 && c.glow[0] - drawW * 0.07 <= w + 20
+    );
+
     return {
       w,
       h,
@@ -687,19 +853,15 @@
       drawX,
       drawY,
       toPx,
-      cascades: LAVA_CASCADES.map((c) => ({
-        spout: toPx(c.spout[0], c.spout[1]),
-        ctrl: toPx(c.ctrl[0], c.ctrl[1]),
-        basin: toPx(c.basin[0], c.basin[1]),
-        glow: toPx(c.glow[0], c.glow[1]),
-        grateBounce: toPx(c.grateBounce[0], c.grateBounce[1]),
-        phase: c.phase,
-      })),
+      hasLeftFg: isQuadVisible(leftFgQuad),
+      hasRightFg: isQuadVisible(rightFgQuad),
+      hasCascades,
+      cascades: mappedCascades,
       trenches: {
         leftFar: mapQuad(LAVA_TRENCHES.leftFar),
-        leftFg: mapQuad(LAVA_TRENCHES.leftFg),
+        leftFg: leftFgQuad,
         rightFar: mapQuad(LAVA_TRENCHES.rightFar),
-        rightFg: mapQuad(LAVA_TRENCHES.rightFg),
+        rightFg: rightFgQuad,
       },
       bounces: {
         leftFg: toPx(0.255, 0.885),
@@ -1342,7 +1504,12 @@
       return;
     }
 
-    if (!lastFrameMs) lastFrameMs = nowMs;
+    if (!lastFrameMs) {
+      lastFrameMs = nowMs;
+    } else if (isCompactOrCoarse(viewW) && nowMs - lastFrameMs < MOBILE_FRAME_INTERVAL_MS) {
+      rafId = window.requestAnimationFrame(renderFrame);
+      return;
+    }
     const dt = clamp((nowMs - lastFrameMs) / 1000, 0.001, 0.05);
     lastFrameMs = nowMs;
     elapsedSec += dt;
@@ -1366,11 +1533,19 @@
     renderRearGrate(ctx2d, lavaGeo, reveal, elapsedSec);
     renderFarGrate(ctx2d, lavaGeo.trenches.leftFar, lavaGeo, reveal, elapsedSec, 0.0);
     renderFarGrate(ctx2d, lavaGeo.trenches.rightFar, lavaGeo, reveal, elapsedSec, 2.7);
-    renderForegroundRiver(ctx2d, lavaGeo.trenches.leftFg, lavaGeo, reveal, elapsedSec, 0.0);
-    renderForegroundRiver(ctx2d, lavaGeo.trenches.rightFg, lavaGeo, reveal, elapsedSec, 3.1);
-    renderCascades(ctx2d, lavaGeo, reveal, elapsedSec);
+    if (lavaGeo.hasLeftFg) {
+      renderForegroundRiver(ctx2d, lavaGeo.trenches.leftFg, lavaGeo, reveal, elapsedSec, 0.0);
+    }
+    if (lavaGeo.hasRightFg) {
+      renderForegroundRiver(ctx2d, lavaGeo.trenches.rightFg, lavaGeo, reveal, elapsedSec, 3.1);
+    }
+    if (lavaGeo.hasCascades) {
+      renderCascades(ctx2d, lavaGeo, reveal, elapsedSec);
+    }
     renderInitialFieryPulse(ctx2d, elapsedSec);
-    renderBasinSplashSparks(ctx2d, lavaGeo, reveal, dt);
+    if (lavaGeo.hasCascades) {
+      renderBasinSplashSparks(ctx2d, lavaGeo, reveal, dt);
+    }
     renderEmberStorm(ctx2d, lavaGeo, reveal, dt, elapsedSec);
 
     ctx2d.globalCompositeOperation = 'source-over';
@@ -1566,7 +1741,7 @@
       bindDesktopTilt();
     }
     startLavaLoopIfAllowed();
-    startLavaAudio(true);
+    startLavaAudio(true, true);
   }
 
   // ---------------------------------------------------------------------------
@@ -1648,13 +1823,18 @@
   }
 
   function onVisibilityChange() {
-    if (lifecycle !== 'open') return;
     if (document.hidden) {
-      stopLavaLoop(false);
-      stopLavaAudio();
-    } else {
+      if (lifecycle === 'open') {
+        stopLavaLoop(false);
+        stopLavaAudio(true);
+      } else {
+        suspendAudioContextIfRunning();
+      }
+      return;
+    }
+    if (lifecycle === 'open') {
       startLavaLoopIfAllowed();
-      startLavaAudio(false);
+      startLavaAudio(false, false);
     }
   }
 
@@ -1690,6 +1870,8 @@
     document.addEventListener('click', onDocumentClickCapture, true);
     document.addEventListener('keydown', onDocumentKeyDownCapture, true);
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    scheduleNoisePrewarm();
 
     listenMediaQuery(finePointerMQ, onEnvironmentChange);
     listenMediaQuery(coarsePointerMQ, onEnvironmentChange);

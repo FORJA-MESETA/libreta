@@ -203,6 +203,11 @@
     return Boolean(intro && !intro.hidden);
   }
 
+  function isIntroEntering() {
+    const intro = document.getElementById('forge-intro');
+    return Boolean(intro && !intro.hidden && intro.classList.contains('is-entering'));
+  }
+
   // ---------------------------------------------------------------------------
   // 2. Media queries y estado del Templo
   // ---------------------------------------------------------------------------
@@ -229,6 +234,8 @@
   let zoomTimer = 0;
   let zoomWatchdogTimer = 0;
   let activeHoverStation = null;
+  let badgesDirty = true;
+  let badgeRefreshRaf = 0;
 
   // Parallax & spotlight rAF throttle
   let parallaxBound = false;
@@ -1306,6 +1313,7 @@
   }
 
   function refreshTempleBadges() {
+    badgesDirty = false;
     const state = readStoredState();
     const sessions = state && Array.isArray(state.sessions) ? state.sessions : [];
     const splits = state && Array.isArray(state.splits) ? state.splits : [];
@@ -1389,6 +1397,19 @@
     }
   }
 
+  function scheduleTempleBadgeRefresh() {
+    badgesDirty = true;
+    if (isIntroEntering()) return;
+    if (badgeRefreshRaf) return;
+    badgeRefreshRaf = window.requestAnimationFrame(() => {
+      badgeRefreshRaf = 0;
+      if (isIntroEntering()) return;
+      if (badgesDirty) {
+        refreshTempleBadges();
+      }
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // 6. Apertura / cierre de Vista Templo
   // ---------------------------------------------------------------------------
@@ -1419,36 +1440,61 @@
     }
     if (!templeHubEl) return;
 
-    const force = Boolean(options && options.force);
+    const opts = options || {};
+    const force = Boolean(opts.force);
     if (!force && isBlockedByAuthOrDialog()) return;
 
-    clearZoomTimers();
-    isZooming = false;
-    if (templeStageEl) {
-      templeStageEl.classList.remove('is-zooming');
+    const alreadyMounted = Boolean(
+      templeOpen &&
+        !templeHubEl.hidden &&
+        document.body &&
+        document.body.classList.contains('is-temple-open')
+    );
+
+    // Camino rápido idempotente: cero trabajo redundante ni JSON.parse en el tap
+    if (opts.ensureMountedOnly && alreadyMounted) {
+      if (opts.pauseStageFX && stageRafId) {
+        stopTempleStageFX(false);
+      }
+      return;
     }
 
-    templeOpen = true;
-    document.body.classList.add('is-temple-open');
-    templeHubEl.removeAttribute('hidden');
-    syncToggleButton();
-    refreshTempleBadges();
+    if (!alreadyMounted) {
+      clearZoomTimers();
+      isZooming = false;
+      if (templeStageEl) {
+        templeStageEl.classList.remove('is-zooming');
+      }
 
-    const pauseStageFX = Boolean(options && options.pauseStageFX);
+      templeOpen = true;
+      document.body.classList.add('is-temple-open');
+      templeHubEl.removeAttribute('hidden');
+      syncToggleButton();
+    }
+
+    if (opts.deferBadges) {
+      scheduleTempleBadgeRefresh();
+    } else if (!opts.skipBadges && (badgesDirty || !alreadyMounted)) {
+      refreshTempleBadges();
+    }
+
+    const pauseStageFX = Boolean(opts.pauseStageFX);
     if (isDesktopStageFXAllowed()) {
       bindStageParallax();
       if (!pauseStageFX && !isIntroVisible()) {
         startTempleStageFXIfAllowed();
-      } else {
+      } else if (stageRafId) {
         stopTempleStageFX(true);
       }
     } else {
       unbindStageParallax();
-      stopTempleStageFX(true);
+      if (stageRafId || dustW > 0 || lavaW > 0) {
+        stopTempleStageFX(true);
+      }
     }
 
-    const skipFocus = Boolean(options && options.skipFocus);
-    if (!skipFocus && options && options.focusFirst) {
+    const skipFocus = Boolean(opts.skipFocus);
+    if (!skipFocus && opts.focusFirst && !isIntroVisible()) {
       const firstStation = templeHubEl.querySelector('[data-station="hoy"]');
       if (firstStation && typeof firstStation.focus === 'function') {
         try {
@@ -1662,30 +1708,73 @@
     templeLavaCanvas = document.getElementById('temple-lava-canvas');
 
     syncToggleButton();
-    refreshTempleBadges();
 
-    // Regla de aterrizaje v11+: Templo ya pintado detrás de #forge-intro desde el primer instante
-    window.addEventListener('forja:intro-preparing', () => {
+    // Solo pre-montar #temple-hub detrás de #forge-intro cuando la puerta está abierta
+    // (1.ª visita o repetición); en visitas directas a Hoy, dejar Hoy visible sin montar Templo encima.
+    if (!isBlockedByAuthOrDialog() && isIntroVisible()) {
+      openTemple({
+        silent: true,
+        skipFocus: true,
+        pauseStageFX: true,
+        ensureMountedOnly: true,
+        deferBadges: true,
+      });
+    } else {
+      scheduleTempleBadgeRefresh();
+    }
+
+    // Regla de aterrizaje v22: Templo pre-montado detrás de #forge-intro fuera del tap (idempotente)
+    window.addEventListener('forja:intro-preparing', (ev) => {
       if (isBlockedByAuthOrDialog()) return;
-      openTemple({ silent: true, skipFocus: true, pauseStageFX: true });
+      const phase = ev && ev.detail ? ev.detail.phase : '';
+      if (phase === 'entering' || phase === 'skipping') {
+        openTemple({
+          silent: true,
+          skipFocus: true,
+          pauseStageFX: true,
+          ensureMountedOnly: true,
+          skipBadges: true,
+        });
+        return;
+      }
+      openTemple({
+        silent: true,
+        skipFocus: true,
+        pauseStageFX: true,
+        ensureMountedOnly: true,
+        deferBadges: true,
+      });
     });
     window.addEventListener('forja:intro-entered', () => {
       if (isBlockedByAuthOrDialog()) return;
-      openTemple({ focusFirst: true });
+      openTemple({ focusFirst: true, deferBadges: true });
     });
     window.addEventListener('forja:intro-skipped', () => {
       if (isBlockedByAuthOrDialog()) return;
-      openTemple({ focusFirst: true });
+      openTemple({ focusFirst: true, deferBadges: true });
     });
 
-    // Telemetría reactiva (solo lectura; difiere 1 frame tras cambios de nube/auth)
-    const scheduleBadgeRefresh = () => {
-      window.requestAnimationFrame(refreshTempleBadges);
-    };
-    window.addEventListener('forja:state-saved', refreshTempleBadges);
-    window.addEventListener('forja:cloud-loaded', scheduleBadgeRefresh);
+    // Telemetría reactiva (solo lectura; evita trabajo síncrono durante apertura de puerta)
+    window.addEventListener('forja:state-saved', () => {
+      if (templeOpen && !isIntroEntering()) {
+        refreshTempleBadges();
+      } else {
+        scheduleTempleBadgeRefresh();
+      }
+    });
+    window.addEventListener('forja:cloud-loaded', scheduleTempleBadgeRefresh);
     window.addEventListener('forja:auth-unlocked', () => {
-      scheduleBadgeRefresh();
+      if (!isBlockedByAuthOrDialog() && isIntroVisible()) {
+        openTemple({
+          silent: true,
+          skipFocus: true,
+          pauseStageFX: true,
+          ensureMountedOnly: true,
+          deferBadges: true,
+        });
+      } else {
+        scheduleTempleBadgeRefresh();
+      }
     });
 
     // Interacción global

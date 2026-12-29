@@ -92,7 +92,7 @@ test('un dispositivo antiguo que borra el detalle no lo pierde al sincronizar', 
   const at = (min) => new Date(Date.parse('2026-12-01T10:00:00Z') + min * 60000).toISOString();
   const kgs = [72.5, 75, 77.5, 80, 82.5];
   const full = S.updateSummary(ex(5, '', '', { series: [...kgs.map((kg) => ({ kg, reps: 8, done: true })), { kg: 85, reps: null, done: false }] }), true);
-  // Igual que la v21: sin `series` y con los textos a 16 caracteres.
+  // Igual que hasta la v22: sin `series` y con los textos a 16 caracteres.
   const { series: _s, ...rest } = full;
   const stripped = { ...rest, weight: rest.weight.slice(0, 16) };
   const st = (exercises, min) => ({ sessions: [{ id: 's', date: '2026-12-01', split: 'A', updatedAt: at(min), exercises }], drafts: { k: { updatedAt: at(min), exercises } } });
