@@ -1,28 +1,33 @@
-/* Forja Meseta v9 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v10 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v9';
-const RUNTIME_CACHE = 'forja-runtime-v9';
+const CACHE_VERSION = 'forja-shell-v10';
+const RUNTIME_CACHE = 'forja-runtime-v10';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=9',
-  './app.js?v=9',
-  './cloud.js?v=9',
-  './fx.js?v=9',
-  './manifest.json?v=9',
+  './styles.css?v=10',
+  './temple.css?v=10',
+  './app.js?v=10',
+  './cloud.js?v=10',
+  './fx.js?v=10',
+  './temple.js?v=10',
+  './manifest.json?v=10',
   './icon.svg',
   './assets/gym-door.jpg',
+  './assets/temple-hall.jpg',
 ];
 
 const SHELL_EXTRA_FILES = new Set([
   'manifest.json',
   'icon.svg',
   'styles.css',
+  'temple.css',
   'app.js',
   'cloud.js',
   'fx.js',
+  'temple.js',
 ]);
 
 function isExcludedHost(hostname) {
@@ -221,8 +226,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Fondo de la puerta precacheado en CACHE_VERSION: SWR instantáneo y offline desde el primer arranque.
-  if (relPath === 'assets/gym-door.jpg') {
+  // Fondos de la puerta y del templo precacheados en CACHE_VERSION: SWR instantáneo y offline desde el primer arranque.
+  if (relPath === 'assets/gym-door.jpg' || relPath === 'assets/temple-hall.jpg') {
     const { responsePromise, networkPromise } = staleWhileRevalidate(
       request,
       CACHE_VERSION
@@ -249,10 +254,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=9 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=10 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '9' &&
+    url.searchParams.get('v') === '10' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
