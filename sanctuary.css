@@ -1557,7 +1557,27 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
     display: none !important;
   }
 
-  /* Aligera backdrop-filter en tarjetas interiores para scroll táctil a 60fps */
+  /* Fondos semiopacos de alto contraste WCAG AA sin backdrop-filter en móvil 60fps */
+  :root,
+  [data-theme="dark"],
+  [data-palette="hierro"],
+  [data-palette="bronce"],
+  [data-palette="titanio"],
+  [data-palette="oro"] {
+    --sanctuary-glass: color-mix(in srgb, var(--surface) 92%, transparent);
+    --sanctuary-glass-strong: color-mix(in srgb, var(--surface) 96%, transparent);
+    --sanctuary-glass-top: color-mix(in srgb, var(--surface-alt) 94%, transparent);
+  }
+
+  [data-theme="light"],
+  [data-palette="tiza"] {
+    --sanctuary-glass: rgba(252, 249, 244, 0.94);
+    --sanctuary-glass-strong: rgba(252, 250, 246, 0.97);
+    --sanctuary-glass-top: rgba(255, 253, 249, 0.96);
+  }
+
+  /* Elimina backdrop-filter en tarjetas, barras y etiquetas para scroll táctil a 60fps */
+  .card,
   .exercise-card,
   .timer-bar,
   .legend-card,
@@ -1588,9 +1608,25 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   }
 
   body:not(.is-temple-open) .app-header,
-  body:not(.is-temple-open) .tab-nav {
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+  body:not(.is-temple-open) .tab-nav,
+  [data-theme="light"] body:not(.is-temple-open) .app-header,
+  [data-palette="tiza"] body:not(.is-temple-open) .app-header,
+  [data-theme="light"] body:not(.is-temple-open) .tab-nav,
+  [data-palette="tiza"] body:not(.is-temple-open) .tab-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--sanctuary-glass-strong);
+  }
+
+  .room-eyebrow,
+  .hero-banner.room-banner-hoy .hero-eyebrow,
+  [data-theme="light"] .room-eyebrow,
+  [data-palette="tiza"] .room-eyebrow,
+  [data-theme="light"] .hero-banner.room-banner-hoy .hero-eyebrow,
+  [data-palette="tiza"] .hero-banner.room-banner-hoy .hero-eyebrow {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(8, 8, 12, 0.94);
   }
 }
 
@@ -2096,7 +2132,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
 .showcase-bg-temple {
   position: absolute;
   inset: 0;
-  background-image: url('./assets/showcase-lava-bg.jpg?v=16');
+  background-image: url('./assets/showcase-lava-bg.jpg?v=22');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;
@@ -2510,8 +2546,27 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   transform: translate3d(0, 10px, 0);
 }
 
+.showcase-hint .hint-touch {
+  display: none;
+}
+
 #logo-showcase.is-active .showcase-hint {
   animation: showcaseTextReveal 0.72s cubic-bezier(0.22, 0.85, 0.3, 1) 0.74s forwards;
+}
+
+@keyframes showcaseEmblemIgniteMobile {
+  0% {
+    opacity: 0;
+    scale: 0.42;
+  }
+  72% {
+    opacity: 1;
+    scale: 1.03;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
 }
 
 @keyframes showcaseEmblemIgnite {
@@ -2653,8 +2708,91 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
 }
 
 @media (hover: none), (pointer: coarse) {
+  /* Ocultar referencia a «Esc» en dispositivos táctiles */
+  .showcase-hint .hint-desktop {
+    display: none;
+  }
+
+  .showcase-hint .hint-touch {
+    display: inline;
+  }
+
+  /* Optimización GPU del emblema yelmo en móvil: 0 blur/box-shadow animados, ojos vivos ligeros */
+  .forja-fire-aura {
+    filter: none;
+    animation: none;
+    opacity: 0.68;
+  }
+
+  .forja-logo-anim::before {
+    animation: none;
+    opacity: 0.82;
+  }
+
+  .forja-fire-sheen {
+    animation: none;
+    opacity: 0.34;
+  }
+
+  .forja-eye,
+  #forge-intro .forge-intro-emblem-shell .forja-eye,
+  .showcase-emblem-shell .forja-eye {
+    filter: none;
+  }
+
+  #forge-intro .forge-intro-emblem-shell {
+    animation: none;
+  }
+
+  /* Optimización GPU de #logo-showcase en móvil */
+  #btn-close-showcase,
+  [data-theme="light"] #btn-close-showcase,
+  [data-palette="tiza"] #btn-close-showcase {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(12, 11, 16, 0.95);
+  }
+
+  .showcase-bg-temple {
+    will-change: auto;
+  }
+
+  .showcase-light-rays {
+    display: none !important;
+    animation: none !important;
+  }
+
+  .showcase-emblem-wrap::before {
+    filter: none;
+    animation: none;
+  }
+
+  #logo-showcase.is-active .showcase-emblem-wrap::before {
+    animation: none;
+    opacity: 0.82;
+  }
+
+  #logo-showcase.is-active .showcase-bg-glow {
+    animation: none;
+  }
+
+  #logo-showcase.is-active .showcase-metal-glint::before {
+    animation: none;
+    opacity: 0;
+  }
+
   .showcase-emblem-shell {
     transform: none;
+    will-change: transform, opacity;
+  }
+
+  #logo-showcase.is-active .showcase-emblem-shell {
+    animation: showcaseEmblemIgniteMobile 0.68s cubic-bezier(0.22, 0.88, 0.28, 1) both;
+  }
+
+  .showcase-title {
+    filter: none;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.94);
   }
 }
 
