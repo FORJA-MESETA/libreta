@@ -40,7 +40,7 @@
   const MAX_CLICK_SPARKS = 20;
   const MAX_DPR = 1.5;
 
-  const MAX_TILT_DEG = 2.0;
+  const MAX_TILT_DEG = 1.1;
   const TILT_SELECTOR =
     '.hero-banner, .room-banner, #rank-card, .legend-card, .chart-card, .iron-tools-card, .kpi-card';
   const CARD_SHEEN_SELECTOR =
