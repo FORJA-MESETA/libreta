@@ -1,39 +1,37 @@
-/* Forja Meseta v17 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v18 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v17';
-const RUNTIME_CACHE = 'forja-runtime-v17';
+const CACHE_VERSION = 'forja-shell-v18';
+const RUNTIME_CACHE = 'forja-runtime-v18';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=17',
-  './temple.css?v=17',
-  './sanctuary.css?v=17',
-  './app.js?v=17',
-  './cloud.js?v=17',
-  './fx.js?v=17',
-  './temple.js?v=17',
-  './logo-showcase.js?v=17',
-  './manifest.json?v=17',
-  './icon.svg?v=17',
-  './assets/forja-crest.png?v=17',
-  './assets/icon-192.png?v=17',
-  './assets/icon-512.png?v=17',
-  './assets/apple-touch-icon.png?v=17',
+  './styles.css?v=18',
+  './temple.css?v=18',
+  './sanctuary.css?v=18',
+  './app.js?v=18',
+  './cloud.js?v=18',
+  './fx.js?v=18',
+  './temple.js?v=18',
+  './logo-showcase.js?v=18',
+  './manifest.json?v=18',
+  './icon.svg?v=18',
+  './assets/forja-crest.png?v=18',
+  './assets/icon-192.png?v=18',
+  './assets/icon-512.png?v=18',
+  './assets/apple-touch-icon.png?v=18',
   './assets/gym-door.jpg',
-  './assets/door-surround.webp?v=17',
-  './assets/door-light-spill.webp?v=17',
-  './assets/door-leaf-left.webp?v=17',
-  './assets/door-leaf-right.webp?v=17',
-  './assets/temple-hall.jpg?v=17',
-  './assets/showcase-lava-bg.jpg?v=17',
+  './assets/door-surround.webp?v=18',
+  './assets/door-leaf-left.webp?v=18',
+  './assets/door-leaf-right.webp?v=18',
+  './assets/temple-hall.jpg?v=18',
+  './assets/showcase-lava-bg.jpg?v=18',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
   'assets/gym-door.jpg',
   'assets/door-surround.webp',
-  'assets/door-light-spill.webp',
   'assets/door-leaf-left.webp',
   'assets/door-leaf-right.webp',
   'assets/temple-hall.jpg',
@@ -278,10 +276,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=17 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=18 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '17' &&
+    url.searchParams.get('v') === '18' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
