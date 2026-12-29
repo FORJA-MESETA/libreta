@@ -1,34 +1,34 @@
-/* Forja Meseta v20 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v21 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v20';
-const RUNTIME_CACHE = 'forja-runtime-v20';
+const CACHE_VERSION = 'forja-shell-v21';
+const RUNTIME_CACHE = 'forja-runtime-v21';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=20',
-  './temple.css?v=20',
-  './sanctuary.css?v=20',
-  './hoy.css?v=20',
-  './sync-core.js?v=20',
-  './app.js?v=20',
-  './cloud.js?v=20',
-  './fx.js?v=20',
-  './temple.js?v=20',
-  './logo-showcase.js?v=20',
-  './manifest.json?v=20',
-  './icon.svg?v=20',
-  './assets/forja-crest.png?v=20',
-  './assets/icon-192.png?v=20',
-  './assets/icon-512.png?v=20',
-  './assets/apple-touch-icon.png?v=20',
+  './styles.css?v=21',
+  './temple.css?v=21',
+  './sanctuary.css?v=21',
+  './hoy.css?v=21',
+  './sync-core.js?v=21',
+  './app.js?v=21',
+  './cloud.js?v=21',
+  './fx.js?v=21',
+  './temple.js?v=21',
+  './logo-showcase.js?v=21',
+  './manifest.json?v=21',
+  './icon.svg?v=21',
+  './assets/forja-crest.png?v=21',
+  './assets/icon-192.png?v=21',
+  './assets/icon-512.png?v=21',
+  './assets/apple-touch-icon.png?v=21',
   './assets/gym-door.jpg',
-  './assets/door-surround.webp?v=20',
-  './assets/door-leaf-left.webp?v=20',
-  './assets/door-leaf-right.webp?v=20',
-  './assets/temple-hall.jpg?v=20',
-  './assets/showcase-lava-bg.jpg?v=20',
+  './assets/door-surround.webp?v=21',
+  './assets/door-leaf-left.webp?v=21',
+  './assets/door-leaf-right.webp?v=21',
+  './assets/temple-hall.jpg?v=21',
+  './assets/showcase-lava-bg.jpg?v=21',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
@@ -280,10 +280,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=20 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=21 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '20' &&
+    url.searchParams.get('v') === '21' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
