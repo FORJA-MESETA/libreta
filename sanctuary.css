@@ -1069,8 +1069,8 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
     rotate: 0deg;
   }
   50% {
-    scale: 1.045;
-    rotate: 0.3deg;
+    scale: 1.022;
+    rotate: 0.12deg;
   }
 }
 
@@ -1238,8 +1238,8 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
 @media (hover: hover) and (pointer: fine) {
   /* Ken Burns orgánico (scale/rotate) + Parallax 2.5D fluido (transform) sin conflicto */
   .room-layer {
-    transform: translate3d(calc(var(--rx, 0) * -14px), calc(var(--ry, 0) * -9px), 0);
-    animation: sanctuaryRoomBreathe 24s ease-in-out infinite;
+    transform: translate3d(calc(var(--rx, 0) * -6px), calc(var(--ry, 0) * -3.5px), 0);
+    animation: sanctuaryRoomBreathe 28s ease-in-out infinite;
     animation-play-state: paused;
   }
 
@@ -1440,7 +1440,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   }
 
   .has-card-sheen:not(:focus-within) {
-    transform: translate3d(0, -2px, 0);
+    transform: translate3d(0, -1px, 0);
     border-color: color-mix(in srgb, var(--accent) 56%, var(--gold) 26%);
     box-shadow: var(--sanctuary-shadow-hover);
   }
@@ -1449,7 +1449,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
     border-color: color-mix(in srgb, var(--accent) 52%, var(--gold) 22%);
   }
 
-  /* Tilt 3D expandido a .room-banner y .kpi-card sin conflicto con .has-card-sheen */
+  /* Tilt 3D sutil en .room-banner y .kpi-card sin desplazar botones bajo el ratón */
   .room-banner.is-fx-glint:not(:focus-within),
   .hero-banner.is-fx-glint:not(:focus-within),
   #rank-card.is-fx-glint:not(:focus-within),
@@ -1457,7 +1457,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   .chart-card.is-fx-glint:not(:focus-within),
   .iron-tools-card.is-fx-glint:not(:focus-within),
   .kpi-card.is-fx-glint:not(:focus-within) {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, -2px, 0);
+    transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, -1px, 0);
     will-change: transform;
   }
 
@@ -1622,83 +1622,284 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
 }
 
 /* --------------------------------------------------------------------------
-   13. Emblema Forja v13 (Yelmo de Hierro Neón — Cabecera, Auth y Puerta)
+   13. Emblema Forja v14 — Yelmo de Hierro Animado (Fuego Fluido + Ojos Graduales)
    -------------------------------------------------------------------------- */
-.brand-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
+.forja-logo-anim {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  overflow: hidden;
   background: #09090B;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 58%, rgba(255, 168, 56, 0.35));
-  box-shadow:
-    0 0 0 1px rgba(255, 184, 48, 0.14),
-    0 0 16px color-mix(in srgb, var(--accent) 34%, transparent),
-    0 6px 14px rgba(0, 0, 0, 0.45);
-  transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease), border-color 0.22s var(--ease);
 }
 
-.brand-group:hover .brand-mark {
-  transform: scale(1.05);
-  border-color: var(--gold);
-  box-shadow:
-    0 0 0 1px rgba(255, 184, 48, 0.32),
-    0 0 22px color-mix(in srgb, var(--accent) 52%, transparent),
-    0 8px 18px rgba(0, 0, 0, 0.52);
-}
-
-.brand-mark img {
+.forja-logo-anim img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
 
-.auth-hero .auth-hero-logo {
-  width: 92px;
-  height: 92px;
-  border-radius: 18px;
-  background: #09090B;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 62%, rgba(255, 184, 48, 0.4));
-  box-shadow:
-    0 0 24px color-mix(in srgb, var(--accent) 44%, transparent),
-    0 10px 26px rgba(0, 0, 0, 0.68);
-  object-fit: cover;
-  margin-bottom: 0.28rem;
+/* Halo de fuego fundido girando suavemente alrededor del yelmo */
+.forja-fire-aura {
+  position: absolute;
+  inset: -42%;
+  z-index: 0;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 36, 18, 0.08) 0deg,
+    rgba(255, 76, 24, 0.85) 48deg,
+    rgba(255, 198, 66, 0.95) 84deg,
+    rgba(255, 58, 22, 0.72) 128deg,
+    rgba(110, 14, 10, 0.12) 190deg,
+    rgba(255, 98, 30, 0.78) 252deg,
+    rgba(255, 210, 88, 0.88) 288deg,
+    rgba(255, 42, 18, 0.56) 326deg,
+    rgba(255, 36, 18, 0.08) 360deg
+  );
+  filter: blur(5px);
+  animation: forjaFireFlow 6.8s linear infinite;
 }
 
-#forge-intro .forge-intro-emblem {
-  width: 132px;
-  height: 132px;
-  border-radius: 50%;
-  background: #09090B;
-  border: 2px solid color-mix(in srgb, var(--accent) 65%, rgba(255, 184, 48, 0.45));
-  object-fit: cover;
+/* Borde interno que deja fluir la llama viva justo por el contorno del casco */
+.forja-logo-anim::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
   box-shadow:
-    0 0 0 3px rgba(9, 9, 11, 0.85),
-    0 0 28px color-mix(in srgb, var(--accent) 55%, transparent),
-    0 14px 34px rgba(0, 0, 0, 0.88);
-  animation: forjaEmblemPulse 3.4s ease-in-out infinite;
+    inset 0 0 10px rgba(255, 78, 24, 0.34),
+    inset 0 0 2px rgba(255, 206, 92, 0.42);
+  animation: forjaRimFlame 4.4s ease-in-out infinite;
+}
+
+/* Calor ascendente sutil sobre las grietas de magma del yelmo */
+.forja-fire-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 68% 46% at 50% 82%, rgba(255, 92, 26, 0.32), transparent 72%),
+    radial-gradient(ellipse 52% 38% at 50% 24%, rgba(255, 182, 56, 0.24), transparent 70%);
+  opacity: 0.45;
+  animation: forjaHeatBreath 5.6s ease-in-out infinite;
+}
+
+/* Ojos incandescentes con encendido lento y gradual (coordenadas medidas en píxel) */
+.forja-eye {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 250, 214, 0.98) 0%,
+    rgba(255, 194, 58, 0.86) 32%,
+    rgba(255, 68, 20, 0.48) 64%,
+    transparent 100%
+  );
+  filter: blur(1.4px);
+  opacity: 0.14;
+  animation: forjaEyesIgnite 5.2s ease-in-out infinite;
+}
+
+/* Coordenadas exactas medidas para assets/forja-crest.png (cabecera y puerta) */
+.forja-logo-crest .forja-eye-l {
+  left: 41.9%;
+  top: 52.5%;
+  width: 17%;
+  height: 11%;
+  transform: translate(-50%, -50%) rotate(16deg);
+}
+
+.forja-logo-crest .forja-eye-r {
+  left: 57.2%;
+  top: 52.3%;
+  width: 17%;
+  height: 11%;
+  transform: translate(-50%, -50%) rotate(-16deg);
+}
+
+/* Coordenadas exactas medidas para assets/icon-512.png (pantalla de acceso) */
+.forja-logo-full .forja-eye-l {
+  left: 43.6%;
+  top: 43.6%;
+  width: 15%;
+  height: 9.5%;
+  transform: translate(-50%, -50%) rotate(16deg);
+}
+
+.forja-logo-full .forja-eye-r {
+  left: 55.8%;
+  top: 43.8%;
+  width: 15%;
+  height: 9.5%;
+  transform: translate(-50%, -50%) rotate(-16deg);
+}
+
+/* 1. Cabecera (.brand-mark) */
+.brand-mark {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-radius: 11px;
+  background: #09090B;
+  border: 1px solid rgba(255, 92, 34, 0.48);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--accent) 42%, transparent),
+    0 6px 14px rgba(0, 0, 0, 0.46);
+  transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
+}
+
+.brand-mark img {
+  border-radius: 9px;
+}
+
+.brand-group:hover .brand-mark {
+  transform: scale(1.04);
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--gold) 52%, var(--accent)),
+    0 8px 18px rgba(0, 0, 0, 0.54);
+}
+
+/* 2. Pantalla de acceso (.auth-hero-logo-shell) */
+.auth-hero-logo-shell {
+  width: 96px;
+  height: 96px;
+  padding: 2.5px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 98, 34, 0.55);
+  margin-bottom: 0.28rem;
+  box-shadow:
+    0 0 26px color-mix(in srgb, var(--accent) 48%, transparent),
+    0 12px 28px rgba(0, 0, 0, 0.72);
+}
+
+.auth-hero-logo-shell img.auth-hero-logo {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 17px;
+  box-shadow: none;
+  filter: none;
+}
+
+/* 3. Puerta 3D (#forge-intro .forge-intro-emblem-shell) */
+#forge-intro .forge-intro-emblem-shell {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 112, 38, 0.62);
+  box-shadow:
+    0 0 0 3px rgba(9, 9, 11, 0.86),
+    0 0 30px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 14px 36px rgba(0, 0, 0, 0.9);
+  animation: forjaEmblemPulse 4.4s ease-in-out infinite;
+}
+
+#forge-intro .forge-intro-emblem-shell img.forge-intro-emblem {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+#forge-intro .forge-intro-emblem-shell .forja-eye {
+  filter: blur(2.2px);
+}
+
+@keyframes forjaFireFlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes forjaRimFlame {
+  0%, 100% {
+    opacity: 0.55;
+    box-shadow:
+      inset 0 0 8px rgba(255, 64, 20, 0.28),
+      inset 0 0 2px rgba(255, 190, 72, 0.34);
+  }
+  50% {
+    opacity: 1;
+    box-shadow:
+      inset 0 0 14px rgba(255, 118, 32, 0.54),
+      inset 0 0 3px rgba(255, 224, 128, 0.66);
+  }
+}
+
+@keyframes forjaHeatBreath {
+  0%, 100% {
+    opacity: 0.18;
+    transform: translate3d(0, 4%, 0) scale(0.98);
+  }
+  50% {
+    opacity: 0.64;
+    transform: translate3d(0, -3%, 0) scale(1.03);
+  }
+}
+
+@keyframes forjaEyesIgnite {
+  0%, 100% {
+    opacity: 0.08;
+    scale: 0.82;
+  }
+  32% {
+    opacity: 0.42;
+    scale: 0.98;
+  }
+  52% {
+    opacity: 1;
+    scale: 1.24;
+  }
+  72% {
+    opacity: 0.48;
+    scale: 1.02;
+  }
 }
 
 @keyframes forjaEmblemPulse {
   0%, 100% {
     box-shadow:
-      0 0 0 3px rgba(9, 9, 11, 0.85),
-      0 0 24px color-mix(in srgb, var(--accent) 46%, transparent),
-      0 14px 34px rgba(0, 0, 0, 0.88);
+      0 0 0 3px rgba(9, 9, 11, 0.86),
+      0 0 24px color-mix(in srgb, var(--accent) 44%, transparent),
+      0 14px 36px rgba(0, 0, 0, 0.9);
   }
   50% {
     box-shadow:
-      0 0 0 3px rgba(9, 9, 11, 0.85),
-      0 0 38px color-mix(in srgb, var(--gold) 58%, var(--accent)),
-      0 14px 34px rgba(0, 0, 0, 0.88);
+      0 0 0 3px rgba(9, 9, 11, 0.86),
+      0 0 42px color-mix(in srgb, var(--gold) 64%, var(--accent)),
+      0 14px 36px rgba(0, 0, 0, 0.9);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #forge-intro .forge-intro-emblem,
+  .forja-fire-aura,
+  .forja-fire-sheen,
+  .forja-eye,
+  .forja-logo-anim::before,
+  #forge-intro .forge-intro-emblem-shell,
   .brand-mark {
     animation: none !important;
     transition: none !important;
+  }
+
+  .forja-eye {
+    opacity: 0.35;
+    scale: 1;
   }
 }
