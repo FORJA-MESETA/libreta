@@ -2,14 +2,16 @@
   'use strict';
 
   /* ==========================================================================
-     FORJA MESETA v12 — fx.js (Aislado, cero mutaciones de datos)
-     - Intro interactiva «Puerta del Templo» con Zoom 3D en cada apertura.
-     - Embers canvas desktop-only, audio forja 3 etapas, hook opcional de vídeo.
-     - Evento temprano forja:intro-preparing para 0 flash antes de abrir puerta.
-     - Motor v12 «Cámaras del Templo & Polvo Vivo»: 84 partículas en 3 planos
+     FORJA MESETA v22 — fx.js (Aislado, cero mutaciones de datos)
+     - Intro interactiva «Compuerta del Templo» con pre-decodificación real,
+       doble rAF, cierre sincronizado por animationend y audio metálico con
+       chirrido leve + cadenas de hierro fiable en móvil y PC.
+     - Embers canvas desktop-only, evento temprano forja:intro-preparing
+       idempotente (0 flash y 0 trabajo redundante en el tap).
+     - Motor «Cámaras del Templo & Polvo Vivo»: 84 partículas en 3 planos
        con estela aerodinámica, brillo especular de cursor, ondas de clic,
        sincronización y paralaje 2.5D (#room-backdrop), brillo especular
-       delegado en tarjetas, tilt 3D ampliado y entradas cinéticas seguras.
+       delegado en tarjetas, tilt 3D y entradas cinéticas solo en escritorio.
      - Solo lectura; sin escrituras de almacenamiento, sin llamadas de red,
        sin inserción HTML cruda ni ejecución dinámica.
      ========================================================================== */
@@ -17,11 +19,22 @@
   const DATA_STORAGE_KEY = 'libreta_meseta_v1';
 
   const DOOR_ENTER_MS = 1600;
-  const DOOR_ENTER_WATCHDOG_MS = 2050;
-  const DOOR_ENTER_REDUCED_MS = 160;
+  const DOOR_ENTER_WATCHDOG_MS = DOOR_ENTER_MS + 250; // 1850ms
+  const DOOR_ENTER_REDUCED_WATCHDOG_MS = 180;
   const DOOR_SKIP_MS = 190;
   const DOOR_SKIP_WATCHDOG_MS = 360;
   const DOOR_AUTH_DELAY_MS = 100;
+  const INTRO_DECODE_RACE_MS = 180;
+  const INTRO_PRELOAD_URLS = [
+    './assets/door-surround.webp?v=22',
+    './assets/iron-gate.webp?v=22',
+    './assets/iron-chain.webp?v=22',
+    './assets/temple-hall.jpg?v=22',
+  ];
+
+  const NOISE_BUFFER_SEC = 0.8;
+  const DOOR_AUDIO_MASTER_CEILING = 0.095;
+  const DOOR_AUDIO_FADE_OUT_SEC = 0.04;
 
   const POP_MAX_NODES = 18;
   const POP_DURATION_MS = 620;
@@ -108,6 +121,21 @@
     return readStoredSoundAllowed();
   }
 
+  function isAuthOrBlockingDialogOpen() {
+    const authDialog = document.getElementById('auth-dialog');
+    if (authDialog && (authDialog.open || authDialog.hasAttribute('open'))) return true;
+    const onboarding = document.getElementById('onboarding-dialog');
+    if (onboarding && (onboarding.open || onboarding.hasAttribute('open'))) return true;
+    const conflict = document.getElementById('sync-conflict-dialog');
+    if (conflict && (conflict.open || conflict.hasAttribute('open'))) return true;
+    return false;
+  }
+
+  function isBlockedByAuth() {
+    if (document.body && document.body.classList.contains('auth-locked')) return true;
+    return isAuthOrBlockingDialogOpen();
+  }
+
   function isBlockedByAuthOrDialog() {
     if (document.body && document.body.classList.contains('auth-locked')) return true;
     return Boolean(document.querySelector('dialog[open]'));
@@ -161,6 +189,7 @@
   // 2. Reactive environment guards
   // ---------------------------------------------------------------------------
   const finePointerMQ = createMediaQuery('(hover: hover) and (pointer: fine)');
+  const touchDeviceMQ = createMediaQuery('(hover: none), (pointer: coarse)');
   const reducedMotionMQ = createMediaQuery('(prefers-reduced-motion: reduce)');
   const desktopLayoutMQ = createMediaQuery('(min-width: 720px)');
 
@@ -168,32 +197,105 @@
     return Boolean(finePointerMQ.matches && !reducedMotionMQ.matches);
   }
 
+  function isKineticRevealsAllowed() {
+    return Boolean(
+      !reducedMotionMQ.matches &&
+        !touchDeviceMQ.matches &&
+        typeof IntersectionObserver === 'function'
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // 3. Web Audio Forge Engine (exclusivo, cero dobles con app.js)
   // ---------------------------------------------------------------------------
   let audioCtx = null;
+  let pendingResumePromise = null;
   let noiseBuffer = null;
+  let prewarmedNoiseSamples = null;
+  let noisePrewarmScheduled = false;
+  let silentUnlockBuffer = null;
   let softClipCurve = null;
+  let activeDoorAudio = null;
+  let doorAudioPlayToken = 0;
   const channelCooldowns = new Map();
 
   function canPlayChannel(channel, cooldownMs) {
     const now = performance.now();
-    const last = channelCooldowns.get(channel) || 0;
-    if (now - last < cooldownMs) return false;
+    const last = channelCooldowns.get(channel);
+    if (last !== undefined && now - last < cooldownMs) return false;
     channelCooldowns.set(channel, now);
     return true;
   }
 
-  function ensureAudioContext() {
+  function needsAudioResume(ctx) {
+    return Boolean(ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted'));
+  }
+
+  function scheduleNoisePrewarm() {
+    if (prewarmedNoiseSamples || noisePrewarmScheduled) return;
+    noisePrewarmScheduled = true;
+    const fillSamples = () => {
+      noisePrewarmScheduled = false;
+      if (prewarmedNoiseSamples) return;
+      const sampleCount = Math.floor(48000 * NOISE_BUFFER_SEC);
+      const samples = new Float32Array(sampleCount);
+      for (let i = 0; i < sampleCount; i++) {
+        samples[i] = Math.random() * 2 - 1;
+      }
+      prewarmedNoiseSamples = samples;
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(fillSamples, { timeout: 220 });
+    } else {
+      window.setTimeout(fillSamples, 45);
+    }
+  }
+
+  function triggerSilentUnlockPulse(ctx) {
+    if (!ctx) return;
+    try {
+      if (!silentUnlockBuffer || silentUnlockBuffer.sampleRate !== ctx.sampleRate) {
+        silentUnlockBuffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = silentUnlockBuffer;
+      src.connect(ctx.destination);
+      src.onended = () => {
+        try {
+          src.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+      src.start(0);
+    } catch {
+      // ignore unlock errors
+    }
+  }
+
+  function ensureAudioContext(fromUserGesture) {
     try {
       if (!audioCtx) {
         const Ctor = window.AudioContext || window.webkitAudioContext;
         if (!Ctor) return null;
         audioCtx = new Ctor();
       }
-      if (audioCtx.state === 'suspended') {
+      if (fromUserGesture) {
+        triggerSilentUnlockPulse(audioCtx);
+      }
+      if (needsAudioResume(audioCtx)) {
         const p = audioCtx.resume();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
+        if (p && typeof p.then === 'function') {
+          const tracked = p.then(
+            () => {
+              if (pendingResumePromise === tracked) pendingResumePromise = null;
+            },
+            () => {
+              if (pendingResumePromise === tracked) pendingResumePromise = null;
+            }
+          );
+          pendingResumePromise = tracked;
+        }
       }
       return audioCtx;
     } catch {
@@ -205,14 +307,40 @@
     if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
       return noiseBuffer;
     }
-    const len = Math.floor(ctx.sampleRate * 1.0);
+    const len = Math.max(1, Math.floor(ctx.sampleRate * NOISE_BUFFER_SEC));
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
+    if (prewarmedNoiseSamples && prewarmedNoiseSamples.length > 0) {
+      const src = prewarmedNoiseSamples;
+      if (src.length >= len) {
+        data.set(src.subarray(0, len));
+      } else {
+        let offset = 0;
+        while (offset < len) {
+          const chunk = Math.min(src.length, len - offset);
+          data.set(src.subarray(0, chunk), offset);
+          offset += chunk;
+        }
+      }
+    } else {
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
     }
     noiseBuffer = buffer;
     return buffer;
+  }
+
+  function suspendAudioContextIfRunning() {
+    if (!audioCtx) return;
+    try {
+      if (audioCtx.state === 'running' && typeof audioCtx.suspend === 'function') {
+        const p = audioCtx.suspend();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {
+      // ignore suspend error
+    }
   }
 
   function getSoftClipCurve() {
@@ -572,197 +700,612 @@
     }
   }
 
-  function playForgeDoorOpen() {
-    if (!isSoundAllowed() || !canPlayChannel('forgeDoor', 800)) return;
-    const ctx = ensureAudioContext();
-    if (!ctx) return;
+  function cleanupDoorAudioSession(session) {
+    if (!session) return;
+    if (session.cleanupTimer) {
+      clearTimeout(session.cleanupTimer);
+      session.cleanupTimer = 0;
+    }
+    if (session.autoReleaseTimer) {
+      clearTimeout(session.autoReleaseTimer);
+      session.autoReleaseTimer = 0;
+    }
+    for (const src of session.sources) {
+      try {
+        src.stop();
+      } catch {
+        // already stopped
+      }
+      try {
+        src.disconnect();
+      } catch {
+        // already disconnected
+      }
+    }
+    session.sources.clear();
+    for (const node of session.nodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // already disconnected
+      }
+    }
+    session.nodes.length = 0;
+    if (activeDoorAudio === session) {
+      activeDoorAudio = null;
+    }
+  }
+
+  function stopForgeDoorAudio(suspendAfterFade) {
+    doorAudioPlayToken += 1;
+    const session = activeDoorAudio;
+    if (!session) {
+      if (suspendAfterFade) suspendAudioContextIfRunning();
+      return;
+    }
+    activeDoorAudio = null;
+    session.stopped = true;
+    if (session.autoReleaseTimer) {
+      clearTimeout(session.autoReleaseTimer);
+      session.autoReleaseTimer = 0;
+    }
+    if (session.cleanupTimer) {
+      clearTimeout(session.cleanupTimer);
+      session.cleanupTimer = 0;
+    }
 
     try {
-      const t = ctx.currentTime;
+      const ctx = session.ctx;
+      const now = ctx.currentTime;
+      const g = session.masterGain.gain;
+      g.cancelScheduledValues(now);
+      const currentVal = clamp(
+        g.value || DOOR_AUDIO_MASTER_CEILING,
+        0.0001,
+        DOOR_AUDIO_MASTER_CEILING
+      );
+      g.setValueAtTime(currentVal, now);
+      g.exponentialRampToValueAtTime(0.0001, now + DOOR_AUDIO_FADE_OUT_SEC);
+    } catch {
+      // ignore ramp errors
+    }
 
-      // Etapa 1: Choque metálico nítido del cerrojo (deadbolt clank, t = 0.00s - 0.16s)
-      const latchSrc = ctx.createBufferSource();
-      latchSrc.buffer = getNoiseBuffer(ctx);
-      const latchBp = ctx.createBiquadFilter();
-      latchBp.type = 'bandpass';
-      latchBp.Q.setValueAtTime(2.9, t);
-      latchBp.frequency.setValueAtTime(2650, t);
-      latchBp.frequency.exponentialRampToValueAtTime(1040, t + 0.055);
-      const latchNoiseGain = ctx.createGain();
-      latchNoiseGain.gain.setValueAtTime(0.0001, t);
-      latchNoiseGain.gain.linearRampToValueAtTime(0.076, t + 0.002);
-      latchNoiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
-      latchSrc.connect(latchBp);
-      latchBp.connect(latchNoiseGain);
-      latchNoiseGain.connect(ctx.destination);
-      latchSrc.start(t);
-      latchSrc.stop(t + 0.09);
+    session.cleanupTimer = window.setTimeout(() => {
+      session.cleanupTimer = 0;
+      cleanupDoorAudioSession(session);
+      if (suspendAfterFade && document.hidden) {
+        suspendAudioContextIfRunning();
+      }
+    }, 55);
+  }
 
-      const boltBody = ctx.createOscillator();
-      const boltGain = ctx.createGain();
-      boltBody.type = 'triangle';
-      boltBody.frequency.setValueAtTime(192, t);
-      boltBody.frequency.exponentialRampToValueAtTime(74, t + 0.072);
+  function scheduleForgeDoorNodes(ctx, t, playToken) {
+    if (playToken !== doorAudioPlayToken) return;
+    if (!isSoundAllowed() || document.hidden || introPhase !== 'entering') return;
+
+    try {
+      const noise = getNoiseBuffer(ctx);
+
+      const masterHp = ctx.createBiquadFilter();
+      masterHp.type = 'highpass';
+      masterHp.frequency.setValueAtTime(75, t);
+      masterHp.Q.setValueAtTime(0.7, t);
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.0001, t);
+      masterGain.gain.linearRampToValueAtTime(DOOR_AUDIO_MASTER_CEILING, t + 0.006);
+      masterGain.gain.setValueAtTime(DOOR_AUDIO_MASTER_CEILING, t + 1.48);
+      masterGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.62);
+
+      masterHp.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      const session = {
+        ctx,
+        masterGain,
+        sources: new Set(),
+        nodes: [masterHp, masterGain],
+        cleanupTimer: 0,
+        autoReleaseTimer: 0,
+        stopped: false,
+      };
+      const trackSource = (src) => {
+        session.sources.add(src);
+        src.onended = () => {
+          session.sources.delete(src);
+          try {
+            src.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        return src;
+      };
+      const trackNode = (node) => {
+        session.nodes.push(node);
+        return node;
+      };
+
+      // -----------------------------------------------------------------------
+      // Etapa 1: Tirón inicial de cadenas y descerrojo (0.00–0.16 s)
+      // Golpe seco metálico de hierro (240 -> 115 Hz) + parciales 1320/2180 Hz
+      // -----------------------------------------------------------------------
+      const boltOsc = trackSource(ctx.createOscillator());
+      const boltGain = trackNode(ctx.createGain());
+      boltOsc.type = 'triangle';
+      boltOsc.frequency.setValueAtTime(240, t);
+      boltOsc.frequency.exponentialRampToValueAtTime(115, t + 0.09);
       boltGain.gain.setValueAtTime(0.0001, t);
-      boltGain.gain.linearRampToValueAtTime(0.064, t + 0.003);
-      boltGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
-      boltBody.connect(boltGain);
-      boltGain.connect(ctx.destination);
-      boltBody.start(t);
-      boltBody.stop(t + 0.09);
+      boltGain.gain.linearRampToValueAtTime(0.56, t + 0.003);
+      boltGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+      boltOsc.connect(boltGain);
+      boltGain.connect(masterHp);
+      boltOsc.start(t);
+      boltOsc.stop(t + 0.145);
 
-      const latchHp = ctx.createBiquadFilter();
-      latchHp.type = 'highpass';
-      latchHp.frequency.setValueAtTime(720, t);
-      latchHp.connect(ctx.destination);
+      const latchNoise = trackSource(ctx.createBufferSource());
+      latchNoise.buffer = noise;
+      const latchBp = trackNode(ctx.createBiquadFilter());
+      latchBp.type = 'bandpass';
+      latchBp.Q.setValueAtTime(3.2, t);
+      latchBp.frequency.setValueAtTime(1780, t);
+      latchBp.frequency.exponentialRampToValueAtTime(980, t + 0.065);
+      const latchNoiseGain = trackNode(ctx.createGain());
+      latchNoiseGain.gain.setValueAtTime(0.0001, t);
+      latchNoiseGain.gain.linearRampToValueAtTime(0.34, t + 0.002);
+      latchNoiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+      latchNoise.connect(latchBp);
+      latchBp.connect(latchNoiseGain);
+      latchNoiseGain.connect(masterHp);
+      latchNoise.start(t);
+      latchNoise.stop(t + 0.095);
+
       const latchPartials = [
-        { freq: 980, amp: 0.044, dur: 0.16 },
-        { freq: 1640, amp: 0.03, dur: 0.13 },
-        { freq: 2480, amp: 0.018, dur: 0.095 },
+        { freq: 1320, endFreq: 1265, amp: 0.25, dur: 0.11 },
+        { freq: 2180, endFreq: 2095, amp: 0.16, dur: 0.08 },
       ];
-      for (const p of latchPartials) {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
+      for (let i = 0; i < latchPartials.length; i++) {
+        const p = latchPartials[i];
+        const osc = trackSource(ctx.createOscillator());
+        const g = trackNode(ctx.createGain());
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(p.freq, t);
-        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.94, t + p.dur);
+        osc.frequency.exponentialRampToValueAtTime(p.endFreq, t + p.dur);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(p.amp, t + 0.003);
+        g.gain.linearRampToValueAtTime(p.amp, t + 0.002);
         g.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
         osc.connect(g);
-        g.connect(latchHp);
+        g.connect(masterHp);
         osc.start(t);
         osc.stop(t + p.dur + 0.015);
       }
 
-      // Etapa 2: Giro pesado de bisagras de hierro (iron hinge swing rumble, t = 0.14s - 0.95s)
-      const swingStart = t + 0.14;
-      const swingDur = 0.81;
+      // -----------------------------------------------------------------------
+      // Etapa 2: Chirrido metálico leve y agradable (0.12–1.08 s)
+      // Sawtooth + triangle atenuados -> bandpass estrecho Q=8.5 (720->1180->860 Hz)
+      // + modulación stick-slip lenta (7–10 Hz) + lowpass seguridad <= 2100 Hz
+      // -----------------------------------------------------------------------
+      const creakStart = t + 0.12;
+      const creakEnd = t + 1.08;
+      const creakDur = creakEnd - creakStart;
 
-      const rumbleSrc = ctx.createBufferSource();
-      rumbleSrc.buffer = getNoiseBuffer(ctx);
-      const rumbleFilter = ctx.createBiquadFilter();
-      rumbleFilter.type = 'bandpass';
-      rumbleFilter.Q.setValueAtTime(1.2, swingStart);
-      rumbleFilter.frequency.setValueAtTime(84, swingStart);
-      rumbleFilter.frequency.exponentialRampToValueAtTime(195, swingStart + 0.36);
-      rumbleFilter.frequency.exponentialRampToValueAtTime(68, swingStart + swingDur);
-      const rumbleGain = ctx.createGain();
-      rumbleGain.gain.setValueAtTime(0.0001, swingStart);
-      rumbleGain.gain.linearRampToValueAtTime(0.092, swingStart + 0.1);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.038, swingStart + 0.52);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + swingDur);
-      rumbleSrc.connect(rumbleFilter);
-      rumbleFilter.connect(rumbleGain);
-      rumbleGain.connect(ctx.destination);
-      rumbleSrc.start(swingStart);
-      rumbleSrc.stop(swingStart + swingDur + 0.02);
+      const creakBp = trackNode(ctx.createBiquadFilter());
+      creakBp.type = 'bandpass';
+      creakBp.Q.setValueAtTime(8.5, creakStart);
+      creakBp.frequency.setValueAtTime(720, creakStart);
+      creakBp.frequency.exponentialRampToValueAtTime(1180, creakStart + creakDur * 0.44);
+      creakBp.frequency.exponentialRampToValueAtTime(940, creakStart + creakDur * 0.78);
+      creakBp.frequency.exponentialRampToValueAtTime(860, creakEnd);
 
-      const scrapeSrc = ctx.createBufferSource();
-      scrapeSrc.buffer = getNoiseBuffer(ctx);
-      const scrapeFilter = ctx.createBiquadFilter();
-      scrapeFilter.type = 'bandpass';
-      scrapeFilter.Q.setValueAtTime(3.6, swingStart);
-      scrapeFilter.frequency.setValueAtTime(360, swingStart);
-      scrapeFilter.frequency.exponentialRampToValueAtTime(590, swingStart + 0.3);
-      scrapeFilter.frequency.exponentialRampToValueAtTime(240, swingStart + 0.74);
-      const scrapeGain = ctx.createGain();
-      scrapeGain.gain.setValueAtTime(0.0001, swingStart);
-      scrapeGain.gain.linearRampToValueAtTime(0.022, swingStart + 0.11);
-      scrapeGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.76);
-      scrapeSrc.connect(scrapeFilter);
-      scrapeFilter.connect(scrapeGain);
-      scrapeGain.connect(ctx.destination);
-      scrapeSrc.start(swingStart);
-      scrapeSrc.stop(swingStart + 0.78);
+      const creakLp = trackNode(ctx.createBiquadFilter());
+      creakLp.type = 'lowpass';
+      creakLp.frequency.setValueAtTime(1950, creakStart);
+      creakLp.Q.setValueAtTime(0.7, creakStart);
 
-      const subOsc = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      subOsc.type = 'triangle';
-      subOsc.frequency.setValueAtTime(68, swingStart);
-      subOsc.frequency.exponentialRampToValueAtTime(36, swingStart + swingDur);
-      subGain.gain.setValueAtTime(0.0001, swingStart);
-      subGain.gain.linearRampToValueAtTime(0.095, swingStart + 0.065);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + swingDur);
-      subOsc.connect(subGain);
-      subGain.connect(ctx.destination);
-      subOsc.start(swingStart);
-      subOsc.stop(swingStart + swingDur + 0.02);
+      const creakSlipGain = trackNode(ctx.createGain());
+      creakSlipGain.gain.setValueAtTime(0.64, creakStart);
 
-      // Etapa 3: Resonancia cálida del templo con lava (t = 0.65s - 1.55s)
-      const swellStart = t + 0.65;
-      const swellDur = 0.9;
+      const creakEnv = trackNode(ctx.createGain());
+      creakEnv.gain.setValueAtTime(0.0001, creakStart);
+      creakEnv.gain.linearRampToValueAtTime(0.28, creakStart + 0.14);
+      creakEnv.gain.linearRampToValueAtTime(0.34, creakStart + creakDur * 0.52);
+      creakEnv.gain.exponentialRampToValueAtTime(0.14, creakStart + creakDur * 0.86);
+      creakEnv.gain.exponentialRampToValueAtTime(0.0001, creakEnd);
 
-      const bloomLp = ctx.createBiquadFilter();
-      bloomLp.type = 'lowpass';
-      bloomLp.frequency.setValueAtTime(320, swellStart);
-      bloomLp.frequency.exponentialRampToValueAtTime(1480, swellStart + 0.38);
-      bloomLp.frequency.exponentialRampToValueAtTime(640, swellStart + swellDur);
-      const bloomGain = ctx.createGain();
-      bloomGain.gain.setValueAtTime(0.0001, swellStart);
-      bloomGain.gain.linearRampToValueAtTime(0.062, swellStart + 0.26);
-      bloomGain.gain.exponentialRampToValueAtTime(0.0001, swellStart + swellDur);
-      bloomLp.connect(bloomGain);
-      bloomGain.connect(ctx.destination);
+      creakBp.connect(creakLp);
+      creakLp.connect(creakSlipGain);
+      creakSlipGain.connect(creakEnv);
+      creakEnv.connect(masterHp);
 
-      const chord = [
-        { freq: 73.42, type: 'sawtooth', amp: 0.2 },
-        { freq: 110.0, type: 'triangle', amp: 0.22 },
-        { freq: 146.83, type: 'sawtooth', amp: 0.2 },
-        { freq: 220.0, type: 'triangle', amp: 0.18 },
-        { freq: 293.66, type: 'sine', amp: 0.14 },
+      // LFO stick-slip 7.4 -> 9.6 -> 7.8 Hz modulando ganancia y micro-resonancia
+      const slipLfo = trackSource(ctx.createOscillator());
+      slipLfo.type = 'sine';
+      slipLfo.frequency.setValueAtTime(7.4, creakStart);
+      slipLfo.frequency.linearRampToValueAtTime(9.6, creakStart + creakDur * 0.48);
+      slipLfo.frequency.linearRampToValueAtTime(7.8, creakEnd);
+
+      const slipAmpDepth = trackNode(ctx.createGain());
+      slipAmpDepth.gain.setValueAtTime(0.32, creakStart);
+      slipLfo.connect(slipAmpDepth);
+      slipAmpDepth.connect(creakSlipGain.gain);
+
+      const slipFreqDepth = trackNode(ctx.createGain());
+      slipFreqDepth.gain.setValueAtTime(28, creakStart);
+      slipLfo.connect(slipFreqDepth);
+      slipFreqDepth.connect(creakBp.frequency);
+
+      slipLfo.start(creakStart);
+      slipLfo.stop(creakEnd + 0.02);
+
+      // Oscilador sawtooth (armónicos cruzando la resonancia de guía de hierro)
+      const creakSaw = trackSource(ctx.createOscillator());
+      const creakSawGain = trackNode(ctx.createGain());
+      creakSaw.type = 'sawtooth';
+      creakSaw.frequency.setValueAtTime(196, creakStart);
+      creakSaw.frequency.exponentialRampToValueAtTime(268, creakStart + creakDur * 0.46);
+      creakSaw.frequency.exponentialRampToValueAtTime(212, creakEnd);
+      creakSawGain.gain.setValueAtTime(0.36, creakStart);
+      creakSaw.connect(creakSawGain);
+      creakSawGain.connect(creakBp);
+      creakSaw.start(creakStart);
+      creakSaw.stop(creakEnd + 0.02);
+
+      // Oscilador triangle suave acompañando la banda central del roce metálico
+      const creakTri = trackSource(ctx.createOscillator());
+      const creakTriGain = trackNode(ctx.createGain());
+      creakTri.type = 'triangle';
+      creakTri.frequency.setValueAtTime(712, creakStart);
+      creakTri.frequency.exponentialRampToValueAtTime(1165, creakStart + creakDur * 0.44);
+      creakTri.frequency.exponentialRampToValueAtTime(848, creakEnd);
+      creakTriGain.gain.setValueAtTime(0.16, creakStart);
+      creakTri.connect(creakTriGain);
+      creakTriGain.connect(creakBp);
+      creakTri.start(creakStart);
+      creakTri.stop(creakEnd + 0.02);
+
+      // -----------------------------------------------------------------------
+      // Etapa 3: Eslabones de cadena de hierro subiendo (0.16–1.28 s)
+      // 10 micro-golpes inarmónicos (1 : 1.62 : 2.54 sobre 1150–1550 Hz, 26–48 ms)
+      // + cuerpo mecánico grave-medio (190–290 Hz)
+      // -----------------------------------------------------------------------
+      const chainStart = t + 0.16;
+      const chainEnd = t + 1.28;
+      const chainDur = chainEnd - chainStart;
+
+      // Bus común de eslabones (250–3400 Hz, nítido en altavoz móvil sin estridencia)
+      const chainHp = trackNode(ctx.createBiquadFilter());
+      chainHp.type = 'highpass';
+      chainHp.frequency.setValueAtTime(680, chainStart);
+      const chainLp = trackNode(ctx.createBiquadFilter());
+      chainLp.type = 'lowpass';
+      chainLp.frequency.setValueAtTime(3400, chainStart);
+      chainLp.Q.setValueAtTime(0.7, chainStart);
+      chainHp.connect(chainLp);
+      chainLp.connect(masterHp);
+
+      const linkSchedule = [
+        { offset: 0.0, base: 1210, decay: 0.044, vel: 0.84 },
+        { offset: 0.115, base: 1470, decay: 0.036, vel: 0.92 },
+        { offset: 0.222, base: 1175, decay: 0.042, vel: 0.88 },
+        { offset: 0.338, base: 1525, decay: 0.032, vel: 1.0 },
+        { offset: 0.445, base: 1295, decay: 0.046, vel: 0.94 },
+        { offset: 0.562, base: 1420, decay: 0.03, vel: 1.02 },
+        { offset: 0.668, base: 1245, decay: 0.04, vel: 0.95 },
+        { offset: 0.785, base: 1540, decay: 0.028, vel: 0.96 },
+        { offset: 0.902, base: 1335, decay: 0.038, vel: 0.88 },
+        { offset: 1.025, base: 1190, decay: 0.048, vel: 0.82 },
       ];
-      for (const c of chord) {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = c.type;
-        osc.frequency.setValueAtTime(c.freq, swellStart);
-        g.gain.setValueAtTime(c.amp, swellStart);
-        osc.connect(g);
-        g.connect(bloomLp);
-        osc.start(swellStart);
-        osc.stop(swellStart + swellDur + 0.03);
+      const inharmonicRatios = [
+        { ratio: 1.0, amp: 0.17 },
+        { ratio: 1.62, amp: 0.115 },
+        { ratio: 2.54, amp: 0.068 },
+      ];
+
+      for (let i = 0; i < linkSchedule.length; i++) {
+        const hit = linkSchedule[i];
+        const jitterSec = ((i % 3) - 1) * 0.005 + (Math.random() - 0.5) * 0.008;
+        const hitTime = Math.max(chainStart, chainStart + hit.offset + jitterSec);
+        const pitchJitter = 1 + (Math.random() - 0.5) * 0.03;
+        const baseFreq = clamp(hit.base * pitchJitter, 1150, 1550);
+        const decay = clamp(hit.decay, 0.026, 0.048);
+
+        for (let m = 0; m < inharmonicRatios.length; m++) {
+          const mode = inharmonicRatios[m];
+          const osc = trackSource(ctx.createOscillator());
+          const g = trackNode(ctx.createGain());
+          osc.type = m === 0 ? 'triangle' : 'sine';
+          const freq = baseFreq * mode.ratio;
+          osc.frequency.setValueAtTime(freq, hitTime);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.975, hitTime + decay);
+
+          const peak = mode.amp * hit.vel;
+          g.gain.setValueAtTime(0.0001, hitTime);
+          g.gain.linearRampToValueAtTime(peak, hitTime + 0.0018);
+          g.gain.exponentialRampToValueAtTime(0.0001, hitTime + decay);
+
+          osc.connect(g);
+          g.connect(chainHp);
+          osc.start(hitTime);
+          osc.stop(hitTime + decay + 0.012);
+        }
+
+        // Micro-roce metálico del eslabón en la polea en golpes alternos
+        if (i % 2 === 0) {
+          const clinkNoise = trackSource(ctx.createBufferSource());
+          clinkNoise.buffer = noise;
+          const clinkBp = trackNode(ctx.createBiquadFilter());
+          clinkBp.type = 'bandpass';
+          clinkBp.Q.setValueAtTime(3.6, hitTime);
+          clinkBp.frequency.setValueAtTime(2250 + (i % 4) * 140, hitTime);
+          const clinkGain = trackNode(ctx.createGain());
+          clinkGain.gain.setValueAtTime(0.0001, hitTime);
+          clinkGain.gain.linearRampToValueAtTime(0.08 * hit.vel, hitTime + 0.002);
+          clinkGain.gain.exponentialRampToValueAtTime(0.0001, hitTime + 0.024);
+          clinkNoise.connect(clinkBp);
+          clinkBp.connect(clinkGain);
+          clinkGain.connect(chainHp);
+          clinkNoise.start(hitTime, (i * 0.07) % 0.5);
+          clinkNoise.stop(hitTime + 0.03);
+        }
       }
 
-      // Aliento cálido de la fragua al cruzar el umbral
-      const hearthSrc = ctx.createBufferSource();
-      hearthSrc.buffer = getNoiseBuffer(ctx);
-      const hearthLp = ctx.createBiquadFilter();
-      hearthLp.type = 'lowpass';
-      hearthLp.frequency.setValueAtTime(280, swellStart);
-      hearthLp.frequency.exponentialRampToValueAtTime(420, swellStart + 0.36);
-      hearthLp.frequency.exponentialRampToValueAtTime(180, swellStart + 0.86);
-      const hearthGain = ctx.createGain();
-      hearthGain.gain.setValueAtTime(0.0001, swellStart);
-      hearthGain.gain.linearRampToValueAtTime(0.018, swellStart + 0.28);
-      hearthGain.gain.exponentialRampToValueAtTime(0.0001, swellStart + 0.88);
-      hearthSrc.connect(hearthLp);
-      hearthLp.connect(hearthGain);
-      hearthGain.connect(ctx.destination);
-      hearthSrc.start(swellStart);
-      hearthSrc.stop(swellStart + 0.9);
+      // Cuerpo mecánico grave-medio de polea y contrapeso (190–290 Hz)
+      const bodyNoise = trackSource(ctx.createBufferSource());
+      bodyNoise.buffer = noise;
+      bodyNoise.loop = true;
+      const bodyBp = trackNode(ctx.createBiquadFilter());
+      bodyBp.type = 'bandpass';
+      bodyBp.Q.setValueAtTime(2.1, chainStart);
+      bodyBp.frequency.setValueAtTime(195, chainStart);
+      bodyBp.frequency.exponentialRampToValueAtTime(285, chainStart + chainDur * 0.52);
+      bodyBp.frequency.exponentialRampToValueAtTime(210, chainEnd);
+      const bodyNoiseGain = trackNode(ctx.createGain());
+      bodyNoiseGain.gain.setValueAtTime(0.0001, chainStart);
+      bodyNoiseGain.gain.linearRampToValueAtTime(0.38, chainStart + 0.1);
+      bodyNoiseGain.gain.exponentialRampToValueAtTime(0.24, chainStart + chainDur * 0.78);
+      bodyNoiseGain.gain.exponentialRampToValueAtTime(0.0001, chainEnd);
+      bodyNoise.connect(bodyBp);
+      bodyBp.connect(bodyNoiseGain);
+      bodyNoiseGain.connect(masterHp);
+      bodyNoise.start(chainStart);
+      bodyNoise.stop(chainEnd + 0.02);
+
+      const winchOsc = trackSource(ctx.createOscillator());
+      const winchLp = trackNode(ctx.createBiquadFilter());
+      winchLp.type = 'lowpass';
+      winchLp.frequency.setValueAtTime(360, chainStart);
+      const winchGain = trackNode(ctx.createGain());
+      winchOsc.type = 'triangle';
+      winchOsc.frequency.setValueAtTime(192, chainStart);
+      winchOsc.frequency.exponentialRampToValueAtTime(244, chainStart + chainDur * 0.48);
+      winchOsc.frequency.exponentialRampToValueAtTime(190, chainEnd);
+      winchGain.gain.setValueAtTime(0.0001, chainStart);
+      winchGain.gain.linearRampToValueAtTime(0.18, chainStart + 0.12);
+      winchGain.gain.exponentialRampToValueAtTime(0.0001, chainEnd);
+      winchOsc.connect(winchLp);
+      winchLp.connect(winchGain);
+      winchGain.connect(masterHp);
+      winchOsc.start(chainStart);
+      winchOsc.stop(chainEnd + 0.02);
+
+      // -----------------------------------------------------------------------
+      // Etapa 4: Tope metálico superior + resonancia corta del Templo (1.24–1.52 s)
+      // -----------------------------------------------------------------------
+      const stopStart = t + 1.24;
+
+      const thudOsc = trackSource(ctx.createOscillator());
+      const thudGain = trackNode(ctx.createGain());
+      thudOsc.type = 'triangle';
+      thudOsc.frequency.setValueAtTime(188, stopStart);
+      thudOsc.frequency.exponentialRampToValueAtTime(84, stopStart + 0.13);
+      thudGain.gain.setValueAtTime(0.0001, stopStart);
+      thudGain.gain.linearRampToValueAtTime(0.58, stopStart + 0.004);
+      thudGain.gain.exponentialRampToValueAtTime(0.0001, stopStart + 0.19);
+      thudOsc.connect(thudGain);
+      thudGain.connect(masterHp);
+      thudOsc.start(stopStart);
+      thudOsc.stop(stopStart + 0.21);
+
+      const stopImpactNoise = trackSource(ctx.createBufferSource());
+      stopImpactNoise.buffer = noise;
+      const stopImpactBp = trackNode(ctx.createBiquadFilter());
+      stopImpactBp.type = 'bandpass';
+      stopImpactBp.Q.setValueAtTime(2.3, stopStart);
+      stopImpactBp.frequency.setValueAtTime(640, stopStart);
+      stopImpactBp.frequency.exponentialRampToValueAtTime(260, stopStart + 0.09);
+      const stopImpactGain = trackNode(ctx.createGain());
+      stopImpactGain.gain.setValueAtTime(0.0001, stopStart);
+      stopImpactGain.gain.linearRampToValueAtTime(0.32, stopStart + 0.003);
+      stopImpactGain.gain.exponentialRampToValueAtTime(0.0001, stopStart + 0.12);
+      stopImpactNoise.connect(stopImpactBp);
+      stopImpactBp.connect(stopImpactGain);
+      stopImpactGain.connect(masterHp);
+      stopImpactNoise.start(stopStart);
+      stopImpactNoise.stop(stopStart + 0.135);
+
+      const stopMetalPartials = [
+        { freq: 860, amp: 0.14, dur: 0.095 },
+        { freq: 1390, amp: 0.085, dur: 0.072 },
+      ];
+      for (let i = 0; i < stopMetalPartials.length; i++) {
+        const p = stopMetalPartials[i];
+        const osc = trackSource(ctx.createOscillator());
+        const g = trackNode(ctx.createGain());
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(p.freq, stopStart);
+        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.96, stopStart + p.dur);
+        g.gain.setValueAtTime(0.0001, stopStart);
+        g.gain.linearRampToValueAtTime(p.amp, stopStart + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, stopStart + p.dur);
+        osc.connect(g);
+        g.connect(masterHp);
+        osc.start(stopStart);
+        osc.stop(stopStart + p.dur + 0.015);
+      }
+
+      // Resonancia corta y cálida del Templo (audible en móvil y PC)
+      const hallStart = t + 1.26;
+      const hallDur = 0.28;
+      const hallLp = trackNode(ctx.createBiquadFilter());
+      hallLp.type = 'lowpass';
+      hallLp.frequency.setValueAtTime(920, hallStart);
+      hallLp.frequency.exponentialRampToValueAtTime(420, hallStart + hallDur);
+      const hallGain = trackNode(ctx.createGain());
+      hallGain.gain.setValueAtTime(0.0001, hallStart);
+      hallGain.gain.linearRampToValueAtTime(0.2, hallStart + 0.05);
+      hallGain.gain.exponentialRampToValueAtTime(0.0001, hallStart + hallDur);
+      hallLp.connect(hallGain);
+      hallGain.connect(masterHp);
+
+      const hallChord = [
+        { freq: 220.0, type: 'triangle', amp: 0.34 },
+        { freq: 293.66, type: 'sine', amp: 0.38 },
+        { freq: 440.0, type: 'sine', amp: 0.22 },
+      ];
+      for (let i = 0; i < hallChord.length; i++) {
+        const c = hallChord[i];
+        const osc = trackSource(ctx.createOscillator());
+        const g = trackNode(ctx.createGain());
+        osc.type = c.type;
+        osc.frequency.setValueAtTime(c.freq, hallStart);
+        g.gain.setValueAtTime(c.amp, hallStart);
+        osc.connect(g);
+        g.connect(hallLp);
+        osc.start(hallStart);
+        osc.stop(hallStart + hallDur + 0.02);
+      }
+
+      activeDoorAudio = session;
+      session.autoReleaseTimer = window.setTimeout(() => {
+        session.autoReleaseTimer = 0;
+        if (!session.stopped) {
+          cleanupDoorAudioSession(session);
+        }
+      }, 1720);
     } catch {
-      // Audio error ignored
+      stopForgeDoorAudio(false);
+    }
+  }
+
+  function playForgeDoorOpen() {
+    if (!isSoundAllowed() || document.hidden || !canPlayChannel('forgeDoor', 700)) return;
+    stopForgeDoorAudio(false);
+
+    const ctx = ensureAudioContext(false);
+    if (!ctx) return;
+
+    const playToken = ++doorAudioPlayToken;
+    if (ctx.state === 'running') {
+      scheduleForgeDoorNodes(ctx, ctx.currentTime + 0.015, playToken);
+      return;
+    }
+
+    const onResumed = () => {
+      if (playToken !== doorAudioPlayToken) return;
+      if (ctx.state === 'running') {
+        scheduleForgeDoorNodes(ctx, ctx.currentTime + 0.015, playToken);
+      }
+    };
+
+    if (pendingResumePromise) {
+      pendingResumePromise.then(onResumed);
+      return;
+    }
+
+    if (needsAudioResume(ctx)) {
+      try {
+        const p = ctx.resume();
+        if (p && typeof p.then === 'function') {
+          p.then(onResumed).catch(() => {});
+        }
+      } catch {
+        // ignore resume errors
+      }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Intro interactiva «Puerta del Templo» con Zoom 3D (#forge-intro)
+  // 4. Intro interactiva «Compuerta del Templo» con cadenas (#forge-intro)
   // ---------------------------------------------------------------------------
   let introEl = null;
   let doorSceneEl = null;
   let introPhase = 'closed'; // 'closed' | 'ready' | 'entering' | 'skipping'
+  let introEntering = false;
+  let introSequenceToken = 0;
+  let introNeedsShowAfterAuth = false;
   let pendingIntroOutcome = null; // 'entered' | 'skipped' | null
   let introHideTimer = 0;
   let introWatchdogTimer = 0;
   let introAuthDelayTimer = 0;
+  let introDecodeTimer = 0;
+  let introEnterRaf1 = 0;
+  let introEnterRaf2 = 0;
+  let introAnimEndHandler = null;
+  let introTransEndHandler = null;
+  let authRaceGuardBound = false;
   let authBodyObserver = null;
+  let authDialogObserver = null;
+  let onboardingDialogObserver = null;
+  let conflictDialogObserver = null;
   let authDialogRef = null;
   let onboardingDialogRef = null;
+  let conflictDialogRef = null;
   let authUnlockBound = false;
   let introKeyBound = false;
   let doorParallaxBound = false;
   let introReturnFocusEl = null;
+
+  // Image pre-decoding cache (keeps decoded bitmaps warm for GPU)
+  const introDecodedImages = [];
+  let introPreloadPromise = null;
+  let introImagesDecoded = false;
+
+  function isTempleAlreadyMounted() {
+    const hub = document.getElementById('temple-hub');
+    return Boolean(
+      document.body &&
+        document.body.classList.contains('is-temple-open') &&
+        hub &&
+        !hub.hidden
+    );
+  }
+
+  function preloadIntroImages() {
+    if (introImagesDecoded) return Promise.resolve();
+    if (introPreloadPromise) return introPreloadPromise;
+
+    const decodeOne = (src) =>
+      new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        try {
+          const img = new Image();
+          img.decoding = 'async';
+          introDecodedImages.push(img);
+          if (typeof img.decode === 'function') {
+            img.onerror = done;
+            img.src = src;
+            img.decode().then(done, done);
+          } else {
+            img.onload = done;
+            img.onerror = done;
+            img.src = src;
+            if (img.complete) done();
+          }
+        } catch {
+          done();
+        }
+      });
+
+    introPreloadPromise = Promise.all(INTRO_PRELOAD_URLS.map(decodeOne)).then(() => {
+      introImagesDecoded = true;
+    });
+    return introPreloadPromise;
+  }
 
   // Desktop-only ember loop for #intro-embers-canvas
   const INTRO_EMBER_COUNT = 26;
@@ -1004,24 +1547,53 @@
       clearTimeout(introAuthDelayTimer);
       introAuthDelayTimer = 0;
     }
+    if (introDecodeTimer) {
+      clearTimeout(introDecodeTimer);
+      introDecodeTimer = 0;
+    }
+    if (introEnterRaf1) {
+      window.cancelAnimationFrame(introEnterRaf1);
+      introEnterRaf1 = 0;
+    }
+    if (introEnterRaf2) {
+      window.cancelAnimationFrame(introEnterRaf2);
+      introEnterRaf2 = 0;
+    }
+    if (introEl && introAnimEndHandler) {
+      introEl.removeEventListener('animationend', introAnimEndHandler);
+      introAnimEndHandler = null;
+    }
+    if (introEl && introTransEndHandler) {
+      introEl.removeEventListener('transitionend', introTransEndHandler);
+      introTransEndHandler = null;
+    }
   }
 
-  function disconnectIntroWaiters() {
-    if (authBodyObserver) {
-      authBodyObserver.disconnect();
-      authBodyObserver = null;
-    }
-    if (authDialogRef) {
-      authDialogRef.removeEventListener('close', onAuthEventForIntro);
-      authDialogRef = null;
-    }
-    if (onboardingDialogRef) {
-      onboardingDialogRef.removeEventListener('close', onAuthEventForIntro);
-      onboardingDialogRef = null;
-    }
-    if (authUnlockBound) {
-      authUnlockBound = false;
-      window.removeEventListener('forja:auth-unlocked', onAuthEventForIntro);
+  function suspendIntroForAuth() {
+    introNeedsShowAfterAuth = true;
+    introSequenceToken += 1;
+    clearIntroTimers();
+    stopForgeDoorAudio(false);
+    unbindIntroKeyListener();
+    unbindDoorParallax();
+    stopIntroEmbers(true);
+    stopIntroVideo();
+    introEntering = false;
+    introPhase = 'closed';
+    pendingIntroOutcome = null;
+    introReturnFocusEl = null;
+
+    if (introEl) {
+      introEl.classList.remove(
+        'is-ready',
+        'is-entering',
+        'is-skipping',
+        'is-playing',
+        'is-exiting',
+        'has-intro-video'
+      );
+      introEl.style.pointerEvents = '';
+      introEl.setAttribute('hidden', '');
     }
   }
 
@@ -1105,17 +1677,22 @@
   }
 
   function closeDoorIntro() {
+    introSequenceToken += 1;
     try {
       window.localStorage.setItem('forja_puerta_vista', '1');
     } catch {
       // sin almacenamiento, volverá a salir
     }
     clearIntroTimers();
+    disconnectIntroWaiters();
+    stopForgeDoorAudio(false);
     unbindIntroKeyListener();
     unbindDoorParallax();
     stopIntroEmbers(true);
     stopIntroVideo();
+    introEntering = false;
     introPhase = 'closed';
+    introNeedsShowAfterAuth = false;
 
     const outcome = pendingIntroOutcome;
     pendingIntroOutcome = null;
@@ -1149,41 +1726,129 @@
   }
 
   function enterDoorIntro() {
-    if (!introEl || introPhase !== 'ready') return;
+    if (!introEl || introPhase !== 'ready' || introEntering) return;
+    if (isBlockedByAuth()) {
+      suspendIntroForAuth();
+      return;
+    }
+
+    introEntering = true;
     introPhase = 'entering';
     pendingIntroOutcome = 'entered';
-    window.dispatchEvent(new CustomEvent('forja:intro-preparing'));
+    const seqToken = ++introSequenceToken;
 
     clearIntroTimers();
     unbindIntroKeyListener();
     unbindDoorParallax();
-
-    introEl.classList.remove('is-ready', 'is-skipping');
-    void introEl.offsetWidth;
-    introEl.classList.add('is-entering');
     introEl.style.pointerEvents = 'none';
 
-    if (reducedMotionMQ.matches) {
-      stopIntroEmbers(true);
-      introHideTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_REDUCED_MS);
-      introWatchdogTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_REDUCED_MS + 160);
-      return;
+    // Desbloqueo síncrono de AudioContext dentro del gesto del usuario (iOS Safari / Android Chrome)
+    const soundEnabled = !reducedMotionMQ.matches && isSoundAllowed();
+    if (soundEnabled) {
+      ensureAudioContext(true);
     }
 
-    if (isSoundAllowed()) {
-      playForgeDoorOpen();
+    // Idempotente: solo pre-monta #temple-hub si por algún caso borde no estaba ya montado
+    if (!isTempleAlreadyMounted()) {
+      window.dispatchEvent(
+        new CustomEvent('forja:intro-preparing', { detail: { phase: 'entering' } })
+      );
     }
-    introHideTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_MS);
-    introWatchdogTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_WATCHDOG_MS);
+
+    const readyForAnimation =
+      reducedMotionMQ.matches || introImagesDecoded
+        ? Promise.resolve()
+        : Promise.race([
+            preloadIntroImages(),
+            new Promise((resolve) => {
+              introDecodeTimer = window.setTimeout(() => {
+                introDecodeTimer = 0;
+                resolve();
+              }, INTRO_DECODE_RACE_MS);
+            }),
+          ]);
+
+    readyForAnimation.then(() => {
+      if (seqToken !== introSequenceToken || !introEl || introPhase !== 'entering') return;
+      if (isBlockedByAuth()) {
+        suspendIntroForAuth();
+        return;
+      }
+
+      // Doble requestAnimationFrame: garantiza fotograma 0% pintado en GPU antes de iniciar .is-entering
+      introEnterRaf1 = window.requestAnimationFrame(() => {
+        introEnterRaf1 = 0;
+        if (seqToken !== introSequenceToken || !introEl || introPhase !== 'entering') return;
+        if (isBlockedByAuth()) {
+          suspendIntroForAuth();
+          return;
+        }
+
+        introEl.classList.remove('is-ready', 'is-skipping', 'is-entering');
+
+        introEnterRaf2 = window.requestAnimationFrame(() => {
+          introEnterRaf2 = 0;
+          if (seqToken !== introSequenceToken || !introEl || introPhase !== 'entering') return;
+          if (isBlockedByAuth()) {
+            suspendIntroForAuth();
+            return;
+          }
+
+          introEl.classList.add('is-entering');
+
+          if (reducedMotionMQ.matches) {
+            stopIntroEmbers(true);
+            introTransEndHandler = (ev) => {
+              if (!ev || ev.target !== introEl) return;
+              if (ev.propertyName && ev.propertyName !== 'opacity') return;
+              if (seqToken !== introSequenceToken || introPhase !== 'entering') return;
+              closeDoorIntro();
+            };
+            introEl.addEventListener('transitionend', introTransEndHandler);
+            introWatchdogTimer = window.setTimeout(
+              closeDoorIntro,
+              DOOR_ENTER_REDUCED_WATCHDOG_MS
+            );
+            return;
+          }
+
+          introAnimEndHandler = (ev) => {
+            if (!ev || ev.target !== introEl) return;
+            if (
+              ev.animationName &&
+              ev.animationName !== 'tmplIntroFadeOut' &&
+              ev.animationName !== 'fxDoorIntroFadeOut'
+            ) {
+              return;
+            }
+            if (seqToken !== introSequenceToken || introPhase !== 'entering') return;
+            closeDoorIntro();
+          };
+          introEl.addEventListener('animationend', introAnimEndHandler);
+          introWatchdogTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_WATCHDOG_MS);
+
+          if (isSoundAllowed()) {
+            playForgeDoorOpen();
+          }
+        });
+      });
+    });
   }
 
   function skipDoorIntro() {
-    if (!introEl || introPhase !== 'ready') return;
+    if (!introEl || introPhase !== 'ready' || introEntering) return;
     introPhase = 'skipping';
     pendingIntroOutcome = 'skipped';
-    window.dispatchEvent(new CustomEvent('forja:intro-preparing'));
+    introSequenceToken += 1;
+
+    if (!isTempleAlreadyMounted()) {
+      window.dispatchEvent(
+        new CustomEvent('forja:intro-preparing', { detail: { phase: 'skipping' } })
+      );
+    }
 
     clearIntroTimers();
+    stopForgeDoorAudio(false);
     unbindIntroKeyListener();
     unbindDoorParallax();
     stopIntroEmbers(true);
@@ -1200,7 +1865,7 @@
   }
 
   function onIntroKeyDown(e) {
-    if (introPhase !== 'ready' || !introEl || introEl.hidden) return;
+    if (introPhase !== 'ready' || introEntering || !introEl || introEl.hidden) return;
     if (document.querySelector('dialog[open]')) return;
 
     if (e.key === 'Escape') {
@@ -1228,14 +1893,19 @@
       return;
     }
     if (!isReplay && isBlockedByAuthOrDialog()) {
+      introNeedsShowAfterAuth = true;
       bindIntroAuthWaiters();
       return;
     }
 
     if (!isReplay && introPhase !== 'closed') return;
+    if (isReplay) {
+      bindIntroAuthWaiters();
+    }
 
+    introSequenceToken += 1;
     clearIntroTimers();
-    disconnectIntroWaiters();
+    stopForgeDoorAudio(false);
     unbindIntroKeyListener();
     unbindDoorParallax();
 
@@ -1243,11 +1913,21 @@
     introReturnFocusEl =
       active && active instanceof HTMLElement && !introEl.contains(active) ? active : null;
 
+    introEntering = false;
     introPhase = 'ready';
+    introNeedsShowAfterAuth = false;
     pendingIntroOutcome = null;
     stopAmbientLoop(); // 100% GPU para la puerta mientras esté visible
     resetDoorParallaxVars();
-    window.dispatchEvent(new CustomEvent('forja:intro-preparing'));
+
+    // Pre-monta #temple-hub fuera del tap (idempotente, 0 ms flash de .app-main)
+    window.dispatchEvent(
+      new CustomEvent('forja:intro-preparing', { detail: { phase: 'ready' } })
+    );
+
+    // Pre-decodifica imágenes clave y pre-calienta buffer de ruido en segundo plano
+    preloadIntroImages();
+    scheduleNoisePrewarm();
 
     introEl.classList.remove('is-entering', 'is-skipping', 'is-playing', 'is-exiting', 'has-intro-video');
     introEl.style.pointerEvents = '';
@@ -1272,31 +1952,37 @@
   }
 
   function scheduleDeferredIntroCheck() {
-    if (introPhase !== 'closed') return;
+    if (!introNeedsShowAfterAuth || introPhase !== 'closed') return;
     if (introAuthDelayTimer) {
       clearTimeout(introAuthDelayTimer);
       introAuthDelayTimer = 0;
     }
     introAuthDelayTimer = window.setTimeout(() => {
       introAuthDelayTimer = 0;
-      if (introPhase !== 'closed') return;
+      if (!introNeedsShowAfterAuth || introPhase !== 'closed') return;
 
       if (!isBlockedByAuthOrDialog()) {
         openDoorIntro();
         return;
       }
 
-      // Si ya no está auth-locked pero #onboarding-dialog está abierto, esperar a su cierre
+      // Si ya no está auth-locked pero #onboarding-dialog o #sync-conflict-dialog siguen abiertos, esperar su cierre
       if (!document.body.classList.contains('auth-locked')) {
         const onboarding = document.getElementById('onboarding-dialog');
-        if (onboarding && onboarding.hasAttribute('open')) {
-          if (onboardingDialogRef !== onboarding) {
-            if (onboardingDialogRef) {
-              onboardingDialogRef.removeEventListener('close', onAuthEventForIntro);
-            }
-            onboardingDialogRef = onboarding;
-            onboarding.addEventListener('close', onAuthEventForIntro, { once: true });
+        if (onboarding && onboarding.hasAttribute('open') && onboardingDialogRef !== onboarding) {
+          if (onboardingDialogRef) {
+            onboardingDialogRef.removeEventListener('close', onAuthEventForIntro);
           }
+          onboardingDialogRef = onboarding;
+          onboarding.addEventListener('close', onAuthEventForIntro, { once: true });
+        }
+        const conflict = document.getElementById('sync-conflict-dialog');
+        if (conflict && conflict.hasAttribute('open') && conflictDialogRef !== conflict) {
+          if (conflictDialogRef) {
+            conflictDialogRef.removeEventListener('close', onAuthEventForIntro);
+          }
+          conflictDialogRef = conflict;
+          conflict.addEventListener('close', onAuthEventForIntro, { once: true });
         }
       }
     }, DOOR_AUTH_DELAY_MS);
@@ -1306,10 +1992,42 @@
     if (onboardingDialogRef && !onboardingDialogRef.hasAttribute('open')) {
       onboardingDialogRef = null;
     }
-    scheduleDeferredIntroCheck();
+    if (conflictDialogRef && !conflictDialogRef.hasAttribute('open')) {
+      conflictDialogRef = null;
+    }
+    if (isBlockedByAuth()) {
+      if (introPhase !== 'closed') {
+        suspendIntroForAuth();
+      }
+      return;
+    }
+    if (introNeedsShowAfterAuth && introPhase === 'closed') {
+      scheduleDeferredIntroCheck();
+    }
+  }
+
+  function handleAuthRaceStateChange() {
+    const authLocked = Boolean(document.body && document.body.classList.contains('auth-locked'));
+    const blockingOpen = isAuthOrBlockingDialogOpen();
+
+    if (authLocked || blockingOpen) {
+      if (introPhase !== 'closed') {
+        suspendIntroForAuth();
+      } else if (authLocked) {
+        introNeedsShowAfterAuth = true;
+      }
+      return;
+    }
+
+    if (introNeedsShowAfterAuth && introPhase === 'closed') {
+      scheduleDeferredIntroCheck();
+    }
   }
 
   function bindIntroAuthWaiters() {
+    if (authRaceGuardBound) return;
+    authRaceGuardBound = true;
+
     if (!authUnlockBound) {
       authUnlockBound = true;
       window.addEventListener('forja:auth-unlocked', onAuthEventForIntro);
@@ -1318,29 +2036,81 @@
     const authDialog = document.getElementById('auth-dialog');
     if (authDialog && authDialogRef !== authDialog) {
       authDialogRef = authDialog;
-      authDialog.addEventListener('close', onAuthEventForIntro, { once: true });
+      authDialog.addEventListener('close', onAuthEventForIntro);
     }
 
-    const onboardingDialog = document.getElementById('onboarding-dialog');
-    if (onboardingDialog && onboardingDialog.hasAttribute('open') && onboardingDialogRef !== onboardingDialog) {
-      onboardingDialogRef = onboardingDialog;
-      onboardingDialog.addEventListener('close', onAuthEventForIntro, { once: true });
+    if (typeof MutationObserver === 'function') {
+      if (!authBodyObserver && document.body) {
+        authBodyObserver = new MutationObserver(handleAuthRaceStateChange);
+        authBodyObserver.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['class'],
+        });
+      }
+      if (!authDialogObserver && authDialog) {
+        authDialogObserver = new MutationObserver(handleAuthRaceStateChange);
+        authDialogObserver.observe(authDialog, {
+          attributes: true,
+          attributeFilter: ['open'],
+        });
+      }
+      const onboardingDialog = document.getElementById('onboarding-dialog');
+      if (!onboardingDialogObserver && onboardingDialog) {
+        onboardingDialogObserver = new MutationObserver(handleAuthRaceStateChange);
+        onboardingDialogObserver.observe(onboardingDialog, {
+          attributes: true,
+          attributeFilter: ['open'],
+        });
+      }
+      const conflictDialog = document.getElementById('sync-conflict-dialog');
+      if (!conflictDialogObserver && conflictDialog) {
+        conflictDialogObserver = new MutationObserver(handleAuthRaceStateChange);
+        conflictDialogObserver.observe(conflictDialog, {
+          attributes: true,
+          attributeFilter: ['open'],
+        });
+      }
     }
+  }
 
-    if (!authBodyObserver && typeof MutationObserver === 'function' && document.body) {
-      authBodyObserver = new MutationObserver(() => {
-        if (introPhase !== 'closed') {
-          disconnectIntroWaiters();
-          return;
-        }
-        if (!document.body.classList.contains('auth-locked')) {
-          scheduleDeferredIntroCheck();
-        }
-      });
-      authBodyObserver.observe(document.body, {
-        attributes: true,
-        attributeFilter: ['class'],
-      });
+  function disconnectIntroWaiters() {
+    authRaceGuardBound = false;
+    introNeedsShowAfterAuth = false;
+    if (introAuthDelayTimer) {
+      clearTimeout(introAuthDelayTimer);
+      introAuthDelayTimer = 0;
+    }
+    if (authBodyObserver) {
+      authBodyObserver.disconnect();
+      authBodyObserver = null;
+    }
+    if (authDialogObserver) {
+      authDialogObserver.disconnect();
+      authDialogObserver = null;
+    }
+    if (onboardingDialogObserver) {
+      onboardingDialogObserver.disconnect();
+      onboardingDialogObserver = null;
+    }
+    if (conflictDialogObserver) {
+      conflictDialogObserver.disconnect();
+      conflictDialogObserver = null;
+    }
+    if (authDialogRef) {
+      authDialogRef.removeEventListener('close', onAuthEventForIntro);
+      authDialogRef = null;
+    }
+    if (onboardingDialogRef) {
+      onboardingDialogRef.removeEventListener('close', onAuthEventForIntro);
+      onboardingDialogRef = null;
+    }
+    if (conflictDialogRef) {
+      conflictDialogRef.removeEventListener('close', onAuthEventForIntro);
+      conflictDialogRef = null;
+    }
+    if (authUnlockBound) {
+      authUnlockBound = false;
+      window.removeEventListener('forja:auth-unlocked', onAuthEventForIntro);
     }
   }
 
@@ -1349,13 +2119,20 @@
     doorSceneEl = document.getElementById('door-scene');
     if (!introEl) return;
 
+    if (isDoorSeen()) {
+      introEl.setAttribute('hidden', '');
+      return;
+    }
+
+    bindIntroAuthWaiters();
+
     if (!isBlockedByAuthOrDialog()) {
       openDoorIntro();
       return;
     }
 
+    introNeedsShowAfterAuth = true;
     introEl.setAttribute('hidden', '');
-    bindIntroAuthWaiters();
   }
 
   // ---------------------------------------------------------------------------
@@ -2355,13 +3132,13 @@
   }
 
   function observeRevealCandidates(resetViewReveals) {
-    const container = document.querySelector('.app-main');
-    if (!container) return;
-
-    if (reducedMotionMQ.matches || typeof IntersectionObserver !== 'function') {
+    if (!isKineticRevealsAllowed()) {
       sweepRevealSafety();
       return;
     }
+
+    const container = document.querySelector('.app-main');
+    if (!container) return;
 
     if (!revealObserver) {
       revealObserver = new IntersectionObserver(
@@ -2411,6 +3188,7 @@
   }
 
   function scheduleActiveViewReveal() {
+    if (!isKineticRevealsAllowed()) return;
     if (revealScheduledRaf) return;
     revealScheduledRaf = window.requestAnimationFrame(() => {
       revealScheduledRaf = 0;
@@ -2419,19 +3197,19 @@
   }
 
   function initKineticReveals() {
-    const container = document.querySelector('.app-main');
-    if (!container) return;
-
-    if (reducedMotionMQ.matches || typeof IntersectionObserver !== 'function') {
-      sweepRevealSafety();
+    if (!isKineticRevealsAllowed()) {
+      destroyKineticReveals();
       return;
     }
+
+    const container = document.querySelector('.app-main');
+    if (!container) return;
 
     observeRevealCandidates(false);
 
     if (!revealDomObserver && typeof MutationObserver === 'function') {
       revealDomObserver = new MutationObserver(() => {
-        if (reducedMotionMQ.matches) return;
+        if (!isKineticRevealsAllowed()) return;
         if (revealScheduledRaf) return;
         revealScheduledRaf = window.requestAnimationFrame(() => {
           revealScheduledRaf = 0;
@@ -2707,11 +3485,28 @@
     }
   }
 
+  function onDocumentPointerDownAudioUnlock(e) {
+    if (!isSoundAllowed() || reducedMotionMQ.matches) return;
+    if (introPhase !== 'ready' || introEntering || !introEl || introEl.hidden) return;
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+    if (target.closest('.door-btn-skip, #btn-intro-skip, [data-logo-showcase="true"]')) return;
+    if (target.closest('#btn-intro-enter, .door-scene')) {
+      ensureAudioContext(true);
+    }
+  }
+
+  function onGlobalAudioVisibilityChange() {
+    if (document.hidden) {
+      stopForgeDoorAudio(true);
+    }
+  }
+
   function onDocumentClickBubble(e) {
     const target = e.target;
     if (!target || typeof target.closest !== 'function') return;
 
-    // Intro «Puerta del Templo»
+    // Intro «Compuerta del Templo»
     if (target.closest('#btn-intro-enter')) {
       enterDoorIntro();
       return;
@@ -2723,6 +3518,18 @@
     if (target.closest('#btn-replay-intro')) {
       playDetentHeavy();
       openDoorIntro({ replay: true });
+      return;
+    }
+    if (
+      introPhase === 'ready' &&
+      !introEntering &&
+      introEl &&
+      !introEl.hidden &&
+      introEl.classList.contains('is-ready') &&
+      !target.closest('.door-btn-skip, #btn-intro-skip, [data-logo-showcase="true"]') &&
+      target.closest('.door-scene')
+    ) {
+      enterDoorIntro();
       return;
     }
 
@@ -2951,9 +3758,11 @@
     initKineticReveals();
     initReadOnlyObservers();
 
+    document.addEventListener('pointerdown', onDocumentPointerDownAudioUnlock, { passive: true });
     document.addEventListener('click', onDocumentClickCapture, true);
     document.addEventListener('click', onDocumentClickBubble);
     document.addEventListener('change', onDocumentChange);
+    document.addEventListener('visibilitychange', onGlobalAudioVisibilityChange);
 
     const handleEnvChange = () => {
       if (introPhase === 'ready' || introPhase === 'entering') {
@@ -2967,15 +3776,18 @@
       }
       if (reducedMotionMQ.matches) {
         stopIntroVideo();
-        destroyKineticReveals();
-      } else {
+      }
+      if (isKineticRevealsAllowed()) {
         initKineticReveals();
+      } else {
+        destroyKineticReveals();
       }
       syncDesktopCapabilities();
       scheduleTabIndicatorUpdate();
     };
 
     listenMediaQuery(finePointerMQ, handleEnvChange);
+    listenMediaQuery(touchDeviceMQ, handleEnvChange);
     listenMediaQuery(reducedMotionMQ, handleEnvChange);
     listenMediaQuery(desktopLayoutMQ, scheduleTabIndicatorUpdate);
   }
