@@ -4,6 +4,9 @@
   const STORAGE_KEY = 'libreta_meseta_v1';
   const BACKUPS_KEY = 'forja_backups_v1';
   const MAX_BACKUPS = 5;
+  const CORRUPT_KEY = 'forja_corrupt_v1';
+  const SYNC_META_KEY = 'forja_sync_meta';
+  const ACTIVE_SESSION_MS = 3 * 60 * 60 * 1000;
   const MAX_SPLITS = 8;
   const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 
@@ -718,6 +721,10 @@
       drafts: {},
       restDays: {},
       configUpdatedAt: '',
+      splitsUpdatedAt: '',
+      targetsUpdatedAt: '',
+      profileUpdatedAt: '',
+      changeLog: window.FORJA_SYNC.normalizeLog(null),
     };
   }
 
@@ -745,7 +752,10 @@
     base.logMode = parsed.logMode === 'quick' ? 'quick' : 'exercises';
     base.profile = normalizeProfile(parsed.profile);
     base.splits = normalizeSplitsArray(parsed.splits);
-    base.configUpdatedAt = typeof parsed.configUpdatedAt === 'string' ? parsed.configUpdatedAt : '';
+    for (const key of ['configUpdatedAt', 'splitsUpdatedAt', 'targetsUpdatedAt', 'profileUpdatedAt']) {
+      base[key] = typeof parsed[key] === 'string' ? parsed[key] : '';
+    }
+    base.changeLog = window.FORJA_SYNC.normalizeLog(parsed.changeLog);
 
     if (parsed.restDays && typeof parsed.restDays === 'object') {
       for (const [iso, val] of Object.entries(parsed.restDays)) {
@@ -782,23 +792,95 @@
     return base;
   }
 
-  function loadState() {
+  // Último contenido leído o escrito por esta pestaña: sirve para saber qué ha cambiado
+  // al guardar y si otra pestaña ha escrito entretanto.
+  let persistedRaw = null;
+  let persistedState = null;
+  let corruptDataFound = false;
+
+  function rememberPersisted(raw, value) {
+    persistedRaw = raw;
+    persistedState = JSON.parse(JSON.stringify(value));
+  }
+
+  function setAsideCorruptData(raw) {
+    corruptDataFound = true;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultState();
-      return normalizeLoadedState(JSON.parse(raw));
+      localStorage.setItem(CORRUPT_KEY, raw);
     } catch {
-      return defaultState();
+      // sin espacio para apartarla
+    }
+    try {
+      // Obliga a fusionar con la nube en vez de subirle una libreta vacía.
+      const meta = JSON.parse(localStorage.getItem(SYNC_META_KEY) || '{}');
+      localStorage.setItem(SYNC_META_KEY, JSON.stringify({ ...meta, lastSyncedAt: null }));
+    } catch {
+      // ignore
+    }
+  }
+
+  function loadState() {
+    let raw = null;
+    let loaded = null;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) loaded = normalizeLoadedState(JSON.parse(raw));
+    } catch {
+      if (raw) setAsideCorruptData(raw);
+    }
+    const next = loaded || defaultState();
+    rememberPersisted(raw, next);
+    return next;
+  }
+
+  function isQuotaError(err) {
+    return err?.name === 'QuotaExceededError' || err?.name === 'NS_ERROR_DOM_QUOTA_REACHED';
+  }
+
+  // La libreta tiene prioridad sobre las copias: si no cabe, se sacrifica la copia más antigua.
+  function writeNotebook(raw) {
+    for (;;) {
+      try {
+        localStorage.setItem(STORAGE_KEY, raw);
+        return;
+      } catch (err) {
+        const backups = loadBackups();
+        if (!isQuotaError(err) || backups.length === 0) throw err;
+        localStorage.setItem(BACKUPS_KEY, JSON.stringify(backups.slice(0, -1)));
+      }
     }
   }
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.FORJA_SYNC.stampChanges(persistedState, state);
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored && stored !== persistedRaw) {
+        // Otra pestaña guardó antes de que nos llegara su aviso: fusionar en vez de pisar.
+        try {
+          const other = normalizeLoadedState(JSON.parse(stored));
+          state = normalizeLoadedState(window.FORJA_SYNC.mergeStates(state, other, { preferLocal: true }).merged);
+        } catch {
+          // lo guardado no es legible: se conserva lo de esta pestaña
+        }
+      }
+      const raw = JSON.stringify(state);
+      writeNotebook(raw);
+      rememberPersisted(raw, state);
       window.dispatchEvent(new CustomEvent('forja:state-saved'));
+      return true;
     } catch {
       showToast('No se pudo guardar en el dispositivo');
+      return false;
     }
+  }
+
+  // Guarda lo que aún esté en la espera de 250 ms de los campos de kg/reps.
+  function flushPendingEdits() {
+    if (!inlineInputDebounceTimer) return;
+    clearTimeout(inlineInputDebounceTimer);
+    inlineInputDebounceTimer = null;
+    persistCurrentEdits();
   }
 
   function touchConfigTimestamp() {
@@ -816,10 +898,10 @@
     }
   }
 
-  function saveBackup(reason = 'Copia manual') {
+  function saveBackup(reason = 'Copia manual', source = state) {
     try {
       const list = loadBackups();
-      const snapshot = JSON.parse(JSON.stringify(state));
+      const snapshot = JSON.parse(JSON.stringify(source));
       const entry = {
         id: uid('bak'),
         reason: String(reason || 'Copia automática').slice(0, 60),
@@ -830,12 +912,24 @@
       };
       list.unshift(entry);
       const trimmed = list.slice(0, MAX_BACKUPS);
-      localStorage.setItem(BACKUPS_KEY, JSON.stringify(trimmed));
+      for (;;) {
+        try {
+          localStorage.setItem(BACKUPS_KEY, JSON.stringify(trimmed));
+          break;
+        } catch (err) {
+          if (!isQuotaError(err) || trimmed.length <= 1) throw err;
+          trimmed.pop();
+        }
+      }
       renderBackupsList();
       return entry;
     } catch {
       return null;
     }
+  }
+
+  function backupOrConfirm(reason) {
+    return Boolean(saveBackup(reason)) || confirm('No se ha podido guardar la copia de seguridad en este dispositivo.\n\n¿Continuar sin copia?');
   }
 
   function maybeRunDailyBackup() {
@@ -909,6 +1003,7 @@
   let currentTab = 'hoy';
   let logMode = state.logMode === 'quick' ? 'quick' : 'exercises';
   let currentDate = getTodayLocalISO();
+  let knownToday = currentDate;
   let currentSplit = (state.splits && state.splits[0]?.id) || 'A';
   let currentExercises = [];
   let currentSessionNotes = '';
@@ -1109,6 +1204,7 @@
   // Expose public bridge for cloud.js
   window.FORJA_API = {
     saveBackup,
+    flushPendingEdits,
     getStateSnapshot: () => state,
   };
 
@@ -2145,7 +2241,7 @@
     currentSessionId = record.id;
     currentSessionNotes = record.notes;
     delete state.drafts[sessionKey(currentDate, currentSplit)];
-    saveState();
+    const saved = saveState();
 
     renderHeader();
     renderSessionStatusBadge();
@@ -2154,6 +2250,7 @@
     renderLastSessionHint();
     renderWeekView();
     renderHistoryView();
+    if (!saved) return;
     playSaveChord();
     const saveRect = els.btnSaveSession?.getBoundingClientRect();
     spawnSparks(
@@ -2170,7 +2267,7 @@
       if (!confirm('Esta sesión ya está GUARDADA. ¿Seguro que quieres vaciar sus ejercicios?\n(Se guardará una copia automática antes de limpiar.)')) {
         return;
       }
-      saveBackup('Antes de limpiar sesión');
+      if (!backupOrConfirm('Antes de limpiar sesión')) return;
     } else if (hasContent && !confirm('¿Limpiar los ejercicios de esta sesión en pantalla?')) {
       return;
     }
@@ -4040,6 +4137,26 @@
     showToast('Respaldo JSON exportado');
   }
 
+  /* La app puede quedarse abierta varios días: al volver, pasa a la fecha de hoy.
+     Un entreno en curso que cruza la medianoche sigue en su día. */
+  function rolloverDay() {
+    const today = getTodayLocalISO();
+    if (today === knownToday) return;
+    if (currentDate === knownToday) {
+      const current = state.sessions.find((s) => s.id === currentSessionId) || state.drafts[sessionKey(currentDate, currentSplit)];
+      const idleMs = Date.now() - window.FORJA_SYNC.ms(current?.updatedAt);
+      if (current && idleMs < ACTIVE_SESSION_MS) return;
+      currentDate = today;
+    }
+    if (toLocalISO(weekAnchorDate) === knownToday) {
+      weekAnchorDate = parseLocalISO(today);
+      selectedWeekMonday = getMondayOfWeek(weekAnchorDate);
+      calendarMonthDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), 1);
+    }
+    knownToday = today;
+    refreshAllViews();
+  }
+
   function refreshAllViews() {
     applyPalette(state.palette);
     renderSoundControls();
@@ -4077,10 +4194,11 @@
         );
         if (!ok) return;
 
-        saveBackup('Antes de importar JSON');
+        if (!backupOrConfirm('Antes de importar JSON')) return;
         state = next;
-        saveState();
+        const saved = saveState();
         refreshAllViews();
+        if (!saved) return;
         showToast(`Importadas ${state.sessions.length} sesiones y ${nextDraftCount} borrador(es)`);
       } catch {
         showToast('Error al leer el archivo JSON');
@@ -4390,7 +4508,7 @@
     const modeEl = els.xlsxPreviewBody?.querySelector('input[name="xlsx-mode"]:checked');
     const mode = modeEl?.value === 'replace' ? 'replace' : 'merge';
 
-    saveBackup('Antes de importar Excel');
+    if (!backupOrConfirm('Antes de importar Excel')) return;
 
     if (mode === 'replace') {
       state.sessions = pendingXlsxImport.incoming;
@@ -4407,8 +4525,9 @@
     const totalImported = pendingXlsxImport.incoming.length;
     pendingXlsxImport = null;
     closeDialog(els.xlsxPreviewDialog);
-    saveState();
+    const saved = saveState();
     refreshAllViews();
+    if (!saved) return;
     showToast(`Importadas ${totalImported} sesiones desde Excel`);
   }
 
@@ -4503,7 +4622,7 @@
       );
     }
 
-    saveBackup('Antes de cargar demo');
+    if (!backupOrConfirm('Antes de cargar demo')) return;
 
     let added = 0;
     for (const demo of demoSessions) {
@@ -4531,25 +4650,29 @@
 
   function clearAllData() {
     const typed = prompt(
-      'Esta acción borrará todas las sesiones, borradores y descansos.\nSe guardará una copia automática antes de borrar.\n\nEscribe BORRAR en mayúsculas para confirmar:'
+      'Esta acción borrará todas las sesiones, borradores y descansos (tus rutinas y objetivos se conservan).\nSe guardará una copia automática antes de borrar.\n\nEscribe BORRAR en mayúsculas para confirmar:'
     );
     if (typed !== 'BORRAR') {
       if (typed !== null) showToast('Borrado cancelado (escribe BORRAR exacto)');
       return;
     }
 
-    saveBackup('Antes de borrar todo');
+    if (!backupOrConfirm('Antes de borrar todo')) return;
     const keep = {
       theme: state.theme,
       palette: state.palette,
       lastDarkPalette: state.lastDarkPalette,
       soundEnabled: state.soundEnabled,
+      splits: state.splits,
+      targets: state.targets,
+      profile: state.profile,
     };
     state = defaultState();
     Object.assign(state, keep);
-    saveState();
+    const saved = saveState();
     selectedWeekMonday = getMondayOfWeek(parseLocalISO(currentDate));
     refreshAllViews();
+    if (!saved) return;
     showToast('Todos los datos borrados (copia guardada en Historial de copias)');
   }
 
@@ -5124,19 +5247,19 @@
         if (!confirm(`¿Eliminar la sesión del ${formatShortDate(session.date)} (${getSplitById(session.split).label})?\nSe guardará una copia automática antes de borrar.`)) {
           return;
         }
-        saveBackup('Antes de borrar sesión');
+        if (!backupOrConfirm('Antes de borrar sesión')) return;
         state.sessions = state.sessions.filter((s) => s.id !== sid);
         if (currentSessionId === sid) {
           currentSessionId = null;
         }
-        saveState();
+        const saved = saveState();
         renderHeader();
         renderSessionStatusBadge();
         renderHistoryView();
         renderWeekView();
         renderCoachBanner();
         renderLastSessionHint();
-        showToast('Sesión eliminada');
+        if (saved) showToast('Sesión eliminada');
       }
     });
 
@@ -5159,10 +5282,11 @@
         if (!confirm(`¿Restaurar la copia "${entry.reason}" (${entry.sessionCount} sesiones)?\nSe guardará una copia del estado actual antes de restaurar.`)) {
           return;
         }
-        saveBackup('Antes de restaurar copia');
+        if (!backupOrConfirm('Antes de restaurar copia')) return;
         state = normalizeLoadedState(entry.state, state.palette);
-        saveState();
+        const saved = saveState();
         refreshAllViews();
+        if (!saved) return;
         showToast(`Copia restaurada (${state.sessions.length} sesiones)`);
       }
     });
@@ -5242,6 +5366,25 @@
     renderPlateCalculator();
     renderRmEstimator();
     bindEvents();
+
+    if (corruptDataFound) {
+      showToast('La libreta de este dispositivo estaba dañada. Se ha apartado y se recuperará lo que haya en la nube.');
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      flushPendingEdits();
+      if (document.visibilityState === 'visible') rolloverDay();
+    });
+    window.addEventListener('pagehide', flushPendingEdits);
+
+    window.addEventListener('storage', (e) => {
+      if (e.key !== STORAGE_KEY && e.key !== null) return;
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === persistedRaw) return;
+      if (stored) flushPendingEdits();
+      state = loadState();
+      refreshAllViews();
+    });
 
     window.addEventListener('forja:cloud-loaded', () => {
       state = loadState();

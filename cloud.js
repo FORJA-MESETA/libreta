@@ -8,7 +8,10 @@
   const REMEMBER_KEY = 'forja_remember_me';
   const TABLE_NAME = 'user_notebooks';
   const SYNC_DEBOUNCE_MS = 1200;
-  const CONFLICT_DIFF_MS = 60 * 1000;
+  const MAX_SYNC_ATTEMPTS = 4;
+  const AUTH_TOKEN_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+  // Copias y restos locales que también contienen entrenamientos.
+  const LOCAL_COPY_KEYS = ['forja_backups_v1', 'forja_corrupt_v1'];
   const REQUIRE_AUTH = true;
 
   const $ = (sel) => document.querySelector(sel);
@@ -60,9 +63,13 @@
   let currentUser = null;
   let authMode = 'login';
   let syncTimer = null;
-  let isPulling = false;
+  let applyingCloud = false;
   let isSyncing = false;
   let syncQueued = false;
+  let loginSyncPending = true;
+  let loginSyncRun = null;
+  let unlockedUserId = null;
+  let authStorage = null;
   let isRecoveryMode = false;
   let lastDotState = 'offline';
   let lastStatusText = '';
@@ -126,34 +133,36 @@
     }
   }
 
-  function writeLocalStateAndNotify(nextState) {
-    const prevPulling = isPulling;
-    isPulling = true;
+  function notifyCloudLoaded() {
+    applyingCloud = true;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
       window.dispatchEvent(new CustomEvent('forja:cloud-loaded'));
-      return true;
-    } catch {
-      return false;
     } finally {
-      isPulling = prevPulling;
+      applyingCloud = false;
     }
   }
 
-  function clearLocalNotebookAndMeta() {
+  function writeLocalStateAndNotify(nextState) {
+    // Sin cambios reales no se repinta: evita quitar el foco a quien está escribiendo.
+    if (window.FORJA_SYNC.sameContent(readLocalState(), nextState)) return true;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+    } catch {
+      return false;
+    }
+    notifyCloudLoaded();
+    return true;
+  }
+
+  function clearLocalNotebookAndMeta({ includeCopies = false } = {}) {
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(SYNC_META_KEY);
+      if (includeCopies) LOCAL_COPY_KEYS.forEach((key) => localStorage.removeItem(key));
     } catch {
       // ignore
     }
-    const prevPulling = isPulling;
-    isPulling = true;
-    try {
-      window.dispatchEvent(new CustomEvent('forja:cloud-loaded'));
-    } finally {
-      isPulling = prevPulling;
-    }
+    notifyCloudLoaded();
   }
 
   function isNonEmptyNotebookState(obj) {
@@ -173,10 +182,10 @@
     return false;
   }
 
-  function safeSaveBackup(reason) {
+  function safeSaveBackup(reason, state) {
     try {
       if (window.FORJA_API && typeof window.FORJA_API.saveBackup === 'function') {
-        window.FORJA_API.saveBackup(reason);
+        window.FORJA_API.saveBackup(reason, state);
       }
     } catch {
       // ignore backup hook errors
@@ -275,7 +284,7 @@
 
     if (currentUser) {
       if (els.btnLabel) els.btnLabel.textContent = getDisplayName(currentUser);
-      if (isSyncing || isPulling) {
+      if (isSyncing) {
         setSyncDot('syncing');
       } else if (lastDotState === 'error') {
         setSyncDot('error');
@@ -332,6 +341,27 @@
     }
   }
 
+  /* Usuario de la sesión guardada, aunque el token haya caducado y no haya red para renovarlo.
+     Supabase la borra al cerrar sesión o si el servidor la rechaza; mientras exista, la
+     libreta local se puede usar y la nube sigue exigiendo un token válido. */
+  function readStoredUser() {
+    try {
+      const user = JSON.parse(authStorage?.getItem(AUTH_TOKEN_KEY) || 'null')?.user;
+      return user && typeof user.id === 'string' ? user : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Sin red, signOut no llega a borrar la sesión guardada.
+  function forgetStoredSession() {
+    try {
+      authStorage?.removeItem(AUTH_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
   function updateGateState() {
     const locked = Boolean(REQUIRE_AUTH && sb && !currentUser);
     document.body.classList.toggle('auth-locked', locked);
@@ -367,8 +397,12 @@
       refreshConnectivityUI();
       document.body.classList.remove('auth-locked');
       if (els.closeBtn) els.closeBtn.hidden = false;
-      window.dispatchEvent(new CustomEvent('forja:auth-unlocked'));
+      if (unlockedUserId !== currentUser.id) {
+        unlockedUserId = currentUser.id;
+        window.dispatchEvent(new CustomEvent('forja:auth-unlocked'));
+      }
     } else {
+      unlockedUserId = null;
       if (els.loggedOutView) els.loggedOutView.hidden = false;
       if (els.loggedInView) els.loggedInView.hidden = true;
       if (els.recoveryWrap) els.recoveryWrap.hidden = true;
@@ -403,199 +437,11 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Smart Non-Destructive Merge
+  // Conflict dialog (la fusión vive en sync-core.js)
   // ---------------------------------------------------------------------------
-  function parseIsoMs(iso) {
-    if (!iso || typeof iso !== 'string') return 0;
-    const ms = Date.parse(iso);
-    return Number.isFinite(ms) ? ms : 0;
-  }
-
-  function stableExercisesSignature(exercises) {
-    if (!Array.isArray(exercises)) return '[]';
-    const norm = exercises.map((ex) => ({
-      name: String(ex?.name || '').trim(),
-      muscle: String(ex?.muscle || '').trim(),
-      sets: Number(ex?.sets) || 0,
-      weight: String(ex?.weight ?? '').trim(),
-      reps: String(ex?.reps ?? '').trim(),
-      rir: String(ex?.rir ?? '').trim(),
-      superset: Boolean(ex?.superset),
-      notes: String(ex?.notes || '').trim(),
-      quickLog: Boolean(ex?.quickLog),
-    }));
-    return JSON.stringify(norm);
-  }
-
-  function sessionKeyForMerge(session, fallbackIdx) {
-    if (session && typeof session.id === 'string' && session.id.trim()) {
-      return session.id.trim();
-    }
-    const date = typeof session?.date === 'string' ? session.date : 'nodate';
-    const split = typeof session?.split === 'string' ? session.split : 'A';
-    return `legacy_${date}_${split}_${fallbackIdx}`;
-  }
-
   function sessionTotalSets(session) {
     if (!session || !Array.isArray(session.exercises)) return 0;
     return session.exercises.reduce((sum, ex) => sum + (Number(ex?.sets) || 0), 0);
-  }
-
-  function pickSectionByTime(localVal, cloudVal, localTs, cloudTs, preferLocalOnTie) {
-    if (localVal === undefined && cloudVal === undefined) return undefined;
-    if (localVal === undefined) return cloudVal;
-    if (cloudVal === undefined) return localVal;
-    if (localTs > cloudTs) return localVal;
-    if (cloudTs > localTs) return cloudVal;
-    return preferLocalOnTie ? localVal : cloudVal;
-  }
-
-  function getSectionTimestamp(stateObj, fieldKey, fallbackMs) {
-    if (!stateObj || typeof stateObj !== 'object') return 0;
-    const explicitKey = `${fieldKey}UpdatedAt`;
-    const explicitMs = parseIsoMs(stateObj[explicitKey]);
-    if (explicitMs > 0) return explicitMs;
-    const val = stateObj[fieldKey];
-    if (val && typeof val === 'object' && !Array.isArray(val)) {
-      const innerMs = parseIsoMs(val.updatedAt);
-      if (innerMs > 0) return innerMs;
-    }
-    return fallbackMs;
-  }
-
-  function mergeNotebookStates(localState, cloudState, meta, cloudUpdatedAt) {
-    const localEditMs = parseIsoMs(meta?.lastLocalEditAt);
-    const cloudMs = parseIsoMs(cloudUpdatedAt);
-    const preferLocalOnTie = Boolean(meta?.dirty);
-
-    // 1. Sessions (map by id)
-    const localMap = new Map();
-    const cloudMap = new Map();
-    const allIds = [];
-    const seen = new Set();
-
-    (Array.isArray(cloudState.sessions) ? cloudState.sessions : []).forEach((s, i) => {
-      if (!s || typeof s !== 'object') return;
-      const key = sessionKeyForMerge(s, i);
-      cloudMap.set(key, s);
-      if (!seen.has(key)) {
-        seen.add(key);
-        allIds.push(key);
-      }
-    });
-
-    (Array.isArray(localState.sessions) ? localState.sessions : []).forEach((s, i) => {
-      if (!s || typeof s !== 'object') return;
-      const key = sessionKeyForMerge(s, i);
-      localMap.set(key, s);
-      if (!seen.has(key)) {
-        seen.add(key);
-        allIds.push(key);
-      }
-    });
-
-    const mergedSessions = [];
-    const conflicts = [];
-    let backedUpDivergent = false;
-
-    for (const id of allIds) {
-      const loc = localMap.get(id);
-      const cld = cloudMap.get(id);
-      if (loc && !cld) {
-        mergedSessions.push(loc);
-        continue;
-      }
-      if (cld && !loc) {
-        mergedSessions.push(cld);
-        continue;
-      }
-
-      const locExSig = stableExercisesSignature(loc.exercises);
-      const cldExSig = stableExercisesSignature(cld.exercises);
-      const locMs = parseIsoMs(loc.updatedAt);
-      const cldMs = parseIsoMs(cld.updatedAt);
-
-      if (locExSig === cldExSig) {
-        const winner = locMs > cldMs ? loc : cldMs > locMs ? cld : (preferLocalOnTie ? loc : cld);
-        mergedSessions.push(winner);
-        continue;
-      }
-
-      const diffMs = Math.abs(locMs - cldMs);
-      if (locMs > 0 && cldMs > 0 && diffMs > CONFLICT_DIFF_MS) {
-        // Keep the most recent session and back up the other copy if FORJA_API.saveBackup is available
-        const winner = locMs >= cldMs ? loc : cld;
-        const loser = locMs >= cldMs ? 'nube' : 'local';
-        if (!backedUpDivergent) {
-          safeSaveBackup(`conflicto_sync_${loser}`);
-          backedUpDivergent = true;
-        }
-        mergedSessions.push(winner);
-      } else {
-        // Unresolvable real conflict (<= 60s difference or missing timestamps)
-        conflicts.push({ id, local: loc, cloud: cld });
-        mergedSessions.push(preferLocalOnTie ? loc : cld);
-      }
-    }
-
-    // 2. restDays (union of truthy keys)
-    const mergedRestDays = {};
-    for (const src of [cloudState.restDays, localState.restDays]) {
-      if (src && typeof src === 'object') {
-        for (const [iso, val] of Object.entries(src)) {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && val) {
-            mergedRestDays[iso] = true;
-          }
-        }
-      }
-    }
-
-    // 3. drafts (merge by key, keeping newer or both when distinct)
-    const mergedDrafts = {};
-    const cloudDrafts = cloudState.drafts && typeof cloudState.drafts === 'object' ? cloudState.drafts : {};
-    const localDrafts = localState.drafts && typeof localState.drafts === 'object' ? localState.drafts : {};
-    const draftKeys = new Set([...Object.keys(cloudDrafts), ...Object.keys(localDrafts)]);
-
-    for (const key of draftKeys) {
-      const ld = localDrafts[key];
-      const cd = cloudDrafts[key];
-      if (ld && !cd) {
-        mergedDrafts[key] = ld;
-      } else if (cd && !ld) {
-        mergedDrafts[key] = cd;
-      } else if (ld && cd) {
-        const ldMs = parseIsoMs(ld.updatedAt) || localEditMs;
-        const cdMs = parseIsoMs(cd.updatedAt) || cloudMs;
-        mergedDrafts[key] = ldMs > cdMs ? ld : cdMs > ldMs ? cd : (preferLocalOnTie ? ld : cd);
-      }
-    }
-
-    // 4. Base metadata & versioned sections (splits, targets, profile)
-    const baseState = localEditMs >= cloudMs
-      ? { ...cloudState, ...localState }
-      : { ...localState, ...cloudState };
-
-    const merged = {
-      ...baseState,
-      version: Math.max(Number(localState.version) || 1, Number(cloudState.version) || 1),
-      sessions: mergedSessions,
-      restDays: mergedRestDays,
-      drafts: mergedDrafts,
-    };
-
-    for (const section of ['splits', 'targets', 'profile']) {
-      const locTs = getSectionTimestamp(localState, section, localEditMs);
-      const cldTs = getSectionTimestamp(cloudState, section, cloudMs);
-      const chosen = pickSectionByTime(localState[section], cloudState[section], locTs, cldTs, preferLocalOnTie);
-      if (chosen !== undefined) {
-        merged[section] = chosen;
-      }
-      const tsKey = `${section}UpdatedAt`;
-      if (locTs > cldTs && localState[tsKey]) merged[tsKey] = localState[tsKey];
-      else if (cldTs > locTs && cloudState[tsKey]) merged[tsKey] = cloudState[tsKey];
-    }
-
-    return { merged, conflicts, backedUpDivergent };
   }
 
   function buildConflictSummaryText(conflicts) {
@@ -674,51 +520,54 @@
     return Promise.resolve(keepLocal ? 'local' : 'cloud');
   }
 
-  function applyConflictChoice(mergedState, conflicts, choice) {
-    if (!conflicts.length || !Array.isArray(mergedState.sessions)) return mergedState;
-    const map = new Map();
-    conflicts.forEach((c) => {
-      map.set(c.id, choice === 'cloud' ? c.cloud : c.local);
-    });
-    const nextSessions = mergedState.sessions.map((s, idx) => {
-      const key = sessionKeyForMerge(s, idx);
-      return map.has(key) ? map.get(key) : s;
-    });
-    return { ...mergedState, sessions: nextSessions };
-  }
-
-  function hasCloudChangedSinceSync(cloudRow, meta) {
-    if (!cloudRow || !isNonEmptyNotebookState(cloudRow.state)) return false;
-    if (!meta.lastSyncedAt) return true;
-    const cloudMs = parseIsoMs(cloudRow.updated_at);
-    const lastMs = parseIsoMs(meta.lastSyncedAt);
-    if (cloudMs === 0) return false;
-    return cloudMs > lastMs;
-  }
-
   // ---------------------------------------------------------------------------
-  // Cloud Sync (Push / Pull / Merge / Queue)
+  // Cloud Sync
   // ---------------------------------------------------------------------------
-  async function writeStateToCloud(stateToUpload) {
-    const writeIso = new Date().toISOString();
-    const { data: savedRow, error } = await sb
-      .from(TABLE_NAME)
-      .upsert(
-        {
-          user_id: currentUser.id,
-          display_name: getDisplayName(currentUser),
-          state: stateToUpload,
-          updated_at: writeIso,
-        },
-        { onConflict: 'user_id' }
-      )
-      .select('updated_at')
-      .maybeSingle();
-
-    return { error, updatedAt: savedRow?.updated_at || writeIso };
+  function sameInstant(a, b) {
+    return Boolean(a && b) && (a === b || Date.parse(a) === Date.parse(b));
   }
 
-  async function pushToCloud({ silent = false } = {}) {
+  /* Solo escribe si la fila sigue siendo la que se leyó. Devuelve { stale: true } si otro
+     dispositivo escribió entretanto, para volver a leer y fusionar. */
+  async function writeStateToCloud(userId, state, readRow) {
+    const values = {
+      display_name: getDisplayName(currentUser),
+      state,
+      updated_at: new Date().toISOString(),
+    };
+    // La marca debe cambiar siempre: es lo que detecta la escritura de otro dispositivo.
+    if (sameInstant(values.updated_at, readRow?.updated_at)) {
+      values.updated_at = new Date(Date.now() + 1).toISOString();
+    }
+    const table = sb.from(TABLE_NAME);
+    let query;
+    if (!readRow) query = table.insert({ user_id: userId, ...values });
+    else {
+      query = table.update(values).eq('user_id', userId);
+      query = readRow.updated_at ? query.eq('updated_at', readRow.updated_at) : query.is('updated_at', null);
+    }
+    const { data, error } = await query.select('updated_at');
+    if (error) return error.code === '23505' ? { stale: true } : { error };
+    if (!Array.isArray(data) || data.length === 0) return { stale: true };
+    return { updatedAt: data[0].updated_at || values.updated_at };
+  }
+
+  function finishSync(text) {
+    setSyncDot('online');
+    setSyncStatus(text);
+    refreshConnectivityUI();
+    return true;
+  }
+
+  function failSync(text) {
+    setSyncDot('error');
+    setSyncStatus(text);
+    return false;
+  }
+
+  /* Única vía de sincronización: lee la nube, fusiona con lo local y sube si hace falta.
+     replaceLocal: cambio de cuenta; lo local es de otra persona y no se mezcla. */
+  async function syncWithCloud({ silent = false, replaceLocal = false } = {}) {
     if (!sb || !currentUser) return false;
 
     if (!isOnline()) {
@@ -731,270 +580,150 @@
       return false;
     }
 
-    const localState = readLocalState();
-    if (!localState) return false;
+    const { mergeStates } = window.FORJA_SYNC;
+    const userId = currentUser.id;
+    const owner = readSyncMeta().ownerUserId;
+    if (!replaceLocal && owner && owner !== userId) {
+      await syncOnUserLogin(currentUser);
+      return true;
+    }
 
-    const metaBefore = readSyncMeta();
-    const pendingSnapshot = metaBefore.pendingCount;
-    const localEditSnapshot = metaBefore.lastLocalEditAt || null;
-
+    let completed = false;
     isSyncing = true;
-    let networkFailed = false;
+    syncQueued = false;
     setSyncDot('syncing');
     if (!silent) setSyncStatus('Sincronizando cambios…');
 
     try {
-      // Read cloud first to detect concurrent edits on another device
-      const { data: cloudRow, error: readErr } = await sb
-        .from(TABLE_NAME)
-        .select('state, updated_at, display_name')
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
+      for (let attempt = 0; attempt < MAX_SYNC_ATTEMPTS; attempt++) {
+        const { data: row, error: readErr } = await sb
+          .from(TABLE_NAME)
+          .select('state, updated_at, display_name')
+          .eq('user_id', userId)
+          .maybeSingle();
 
-      if (readErr) {
-        setSyncDot('error');
-        setSyncStatus(`Error al comprobar nube: ${readErr.message}`);
-        return false;
-      }
+        if (currentUser?.id !== userId) return false;
+        if (readErr) return failSync(`Error al comprobar nube: ${readErr.message}`);
 
-      let stateToUpload = localState;
-      let mergedFromCloud = false;
+        const cloudState = isNonEmptyNotebookState(row?.state) ? row.state : null;
+        const cloudStamp = row?.updated_at || null;
+        const stampText = formatHHMM(cloudStamp ? new Date(cloudStamp) : new Date());
 
-      if (hasCloudChangedSinceSync(cloudRow, metaBefore)) {
-        if (!metaBefore.dirty && metaBefore.lastSyncedAt) {
-          // Local has no unsynced edits while cloud moved ahead: refresh local instead of overwriting cloud
-          writeLocalStateAndNotify(cloudRow.state);
-          writeSyncMeta({
-            lastSyncedAt: cloudRow.updated_at || new Date().toISOString(),
-            dirty: false,
-            pendingCount: 0,
-            ownerUserId: currentUser.id,
-          });
-          setSyncDot('online');
-          const stamp = cloudRow.updated_at ? formatHHMM(new Date(cloudRow.updated_at)) : formatHHMM();
-          setSyncStatus(`Sincronizado desde la nube ${stamp}`);
-          refreshConnectivityUI();
-          return true;
-        }
-
-        const { merged, conflicts } = mergeNotebookStates(
-          localState,
-          cloudRow.state,
-          metaBefore,
-          cloudRow.updated_at
-        );
-        stateToUpload = merged;
-        mergedFromCloud = true;
-
-        if (conflicts.length > 0) {
-          safeSaveBackup('conflicto_sync_previo');
-          const choice = await promptConflictResolution(conflicts, localState, cloudRow.state);
-          if (choice === 'cancel') {
-            setSyncDot('error');
-            setSyncStatus('Conflicto pendiente de elegir. Cambios guardados en local.');
-            return false;
+        if (replaceLocal) {
+          if (cloudState) {
+            if (!writeLocalStateAndNotify(cloudState)) return failSync('No se pudo guardar localmente.');
+          } else {
+            clearLocalNotebookAndMeta();
           }
-          stateToUpload = applyConflictChoice(merged, conflicts, choice);
+          writeSyncMeta({ ...defaultSyncMeta(), lastSyncedAt: cloudState ? cloudStamp : null, ownerUserId: userId });
+          completed = true;
+          return finishSync(cloudState ? `Cuenta cambiada · Nube cargada ${stampText}` : 'Cuenta nueva iniciada limpia.');
         }
 
-        // Persist merged result locally before uploading
-        writeLocalStateAndNotify(stateToUpload);
+        // Desde aquí hasta escribir en local no hay esperas: nada de lo apuntado puede perderse en medio.
+        window.FORJA_API?.flushPendingEdits?.();
+        let meta = readSyncMeta();
+        let local = readLocalState();
+        const hasLocal = isNonEmptyNotebookState(local);
+        const cloudChanged = Boolean(cloudState) && (!hasLocal || !sameInstant(cloudStamp, meta.lastSyncedAt));
+        const needsPush = hasLocal && (meta.dirty || !cloudState || (!meta.lastSyncedAt && hasUserContent(local)));
+
+        if (!needsPush) {
+          if (cloudChanged && !writeLocalStateAndNotify(cloudState)) return failSync('No se pudo guardar localmente.');
+          writeSyncMeta({ ...defaultSyncMeta(), lastSyncedAt: cloudState ? cloudStamp : null, ownerUserId: userId });
+          completed = true;
+          return finishSync(cloudState ? `Sincronizado ${stampText}` : 'Aún no hay copia en la nube.');
+        }
+
+        let upload = local;
+        if (cloudChanged) {
+          const options = () => ({
+            preferLocal: meta.dirty,
+            localIsNewer: Date.parse(meta.lastLocalEditAt || 0) >= Date.parse(cloudStamp || 0),
+          });
+          let result = mergeStates(local, cloudState, options());
+          if (result.conflicts.length > 0) {
+            const choice = await promptConflictResolution(result.conflicts, local, cloudState);
+            if (currentUser?.id !== userId) return false;
+            if (choice === 'cancel') return failSync('Conflicto pendiente de elegir. Cambios guardados en local.');
+            window.FORJA_API?.flushPendingEdits?.();
+            meta = readSyncMeta();
+            local = readLocalState() || local;
+            result = mergeStates(local, cloudState, { ...options(), choice });
+            safeSaveBackup('Conflicto: versión descartada', choice === 'local' ? cloudState : local);
+          }
+          if (result.discarded.local) safeSaveBackup('Fusión: versión de este dispositivo', local);
+          if (result.discarded.cloud) safeSaveBackup('Fusión: versión de la nube', cloudState);
+          upload = result.merged;
+          if (!writeLocalStateAndNotify(upload)) return failSync('No se pudo guardar localmente.');
+        }
+
+        // Si la subida falla o se cierra la app, queda anotado que falta subir.
+        meta = writeSyncMeta({
+          ...readSyncMeta(),
+          dirty: true,
+          pendingCount: Math.max(1, meta.pendingCount),
+          ownerUserId: userId,
+          // Lo local ya incluye esta versión de la nube: un reintento no debe fusionarla otra vez.
+          lastSyncedAt: cloudStamp,
+        });
+
+        const { error, stale, updatedAt } = await writeStateToCloud(userId, upload, row);
+        if (currentUser?.id !== userId) return false;
+        if (stale) continue;
+        if (error) return failSync(`Error al sincronizar: ${error.message}`);
+
+        // Lo editado durante la subida sigue pendiente.
+        const after = readSyncMeta();
+        const stillDirty = after.pendingCount > meta.pendingCount || after.lastLocalEditAt !== meta.lastLocalEditAt;
+        writeSyncMeta({
+          lastSyncedAt: updatedAt,
+          dirty: stillDirty,
+          pendingCount: stillDirty ? Math.max(1, after.pendingCount - meta.pendingCount) : 0,
+          ownerUserId: userId,
+          lastLocalEditAt: stillDirty ? after.lastLocalEditAt : undefined,
+        });
+        if (stillDirty) syncQueued = true;
+        completed = true;
+        const doneAt = formatHHMM(new Date(updatedAt));
+        return finishSync(cloudChanged ? `Fusionado y sincronizado ${doneAt}` : `Sincronizado ${doneAt}`);
       }
-
-      const { error, updatedAt } = await writeStateToCloud(stateToUpload);
-
-      if (error) {
-        setSyncDot('error');
-        setSyncStatus(`Error al sincronizar: ${error.message}`);
-        return false;
-      }
-
-      // Preserve any new edits made while the network request was in flight
-      const metaAfter = readSyncMeta();
-      const remainingPending = Math.max(0, metaAfter.pendingCount - pendingSnapshot);
-      const stillDirty = remainingPending > 0 || syncQueued || (metaAfter.lastLocalEditAt && metaAfter.lastLocalEditAt !== localEditSnapshot);
-      writeSyncMeta({
-        ...metaAfter,
-        lastSyncedAt: updatedAt,
-        dirty: Boolean(stillDirty),
-        pendingCount: remainingPending,
-        ownerUserId: currentUser.id,
-        ...(stillDirty ? {} : { lastLocalEditAt: undefined }),
-      });
-
-      setSyncDot('online');
-      const stamp = formatHHMM(new Date(updatedAt));
-      setSyncStatus(
-        mergedFromCloud
-          ? `Fusionado y sincronizado ${stamp}`
-          : `Sincronizado ${stamp}`
-      );
-      if (isOnline() && els.btnLabel && currentUser) {
-        els.btnLabel.textContent = getDisplayName(currentUser);
-      }
-      return true;
+      return failSync('Otro dispositivo está guardando a la vez. Se reintentará.');
     } catch {
-      networkFailed = true;
-      setSyncDot(isOnline() ? 'error' : 'offline');
-      if (!isOnline()) {
-        refreshConnectivityUI();
-      } else {
-        setSyncStatus('Sin conexión. Guardado localmente.');
-      }
+      if (!isOnline()) refreshConnectivityUI();
+      else failSync('Sin conexión. Guardado localmente.');
       return false;
     } finally {
       isSyncing = false;
-      if (syncQueued && !networkFailed && isOnline() && sb && currentUser) {
-        syncQueued = false;
-        setTimeout(() => {
-          pushToCloud({ silent: true });
-        }, 0);
-      }
-    }
-  }
-
-  async function pullFromCloud({ pushIfMissing = false, manual = false, foreignAccount = false } = {}) {
-    if (!sb || !currentUser) return false;
-
-    if (!isOnline()) {
-      refreshConnectivityUI();
-      return false;
-    }
-
-    isPulling = true;
-    setSyncDot('syncing');
-    if (manual) setSyncStatus('Descargando de la nube…');
-
-    try {
-      const { data: cloudRow, error } = await sb
-        .from(TABLE_NAME)
-        .select('state, updated_at, display_name')
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
-
-      if (error) {
-        setSyncDot('error');
-        setSyncStatus(`Error al leer nube: ${error.message}`);
-        return false;
-      }
-
-      const meta = readSyncMeta();
-      const localState = readLocalState();
-
-      if (cloudRow && isNonEmptyNotebookState(cloudRow.state)) {
-        // Non-destructive merge if this same account has unsynced local edits or first sync with local data
-        if (!foreignAccount && (meta.dirty || !meta.lastSyncedAt) && isNonEmptyNotebookState(localState) && hasUserContent(localState)) {
-          const { merged, conflicts } = mergeNotebookStates(
-            localState,
-            cloudRow.state,
-            meta,
-            cloudRow.updated_at
-          );
-          let finalState = merged;
-
-          if (conflicts.length > 0) {
-            safeSaveBackup('conflicto_sync_previo');
-            const choice = await promptConflictResolution(conflicts, localState, cloudRow.state);
-            if (choice === 'cancel') {
-              setSyncDot('error');
-              setSyncStatus('Conflicto pendiente de elegir. Cambios guardados en local.');
-              return false;
-            }
-            finalState = applyConflictChoice(merged, conflicts, choice);
-          }
-
-          if (!writeLocalStateAndNotify(finalState)) {
-            setSyncDot('error');
-            setSyncStatus('No se pudo guardar localmente.');
-            return false;
-          }
-
-          isPulling = false;
-          writeSyncMeta({
-            ...meta,
-            lastSyncedAt: cloudRow.updated_at || meta.lastSyncedAt,
-            dirty: true,
-            pendingCount: Math.max(1, meta.pendingCount),
-            ownerUserId: currentUser.id,
-          });
-          return await pushToCloud({ silent: !manual });
-        }
-
-        // Direct cloud load (clean local, manual replace when not dirty, or foreign account switch)
-        if (!writeLocalStateAndNotify(cloudRow.state)) {
-          setSyncDot('error');
-          setSyncStatus('No se pudo guardar localmente.');
-          return false;
-        }
-
-        writeSyncMeta({
-          lastSyncedAt: cloudRow.updated_at || new Date().toISOString(),
-          dirty: false,
-          pendingCount: 0,
-          ownerUserId: currentUser.id,
-        });
-
-        setSyncDot('online');
-        const stamp = cloudRow.updated_at ? formatHHMM(new Date(cloudRow.updated_at)) : formatHHMM();
-        setSyncStatus(foreignAccount ? `Cuenta cambiada · Nube cargada ${stamp}` : `Sincronizado ${stamp}`);
-        return true;
-      }
-
-      // No cloud row yet
-      if (foreignAccount) {
-        clearLocalNotebookAndMeta();
-        writeSyncMeta({
-          lastSyncedAt: null,
-          dirty: false,
-          pendingCount: 0,
-          ownerUserId: currentUser.id,
-        });
-        setSyncDot('online');
-        setSyncStatus('Cuenta nueva iniciada limpia.');
-        return false;
-      }
-
-      if (pushIfMissing && isNonEmptyNotebookState(localState)) {
-        writeSyncMeta({
-          ...meta,
-          ownerUserId: currentUser.id,
-          dirty: true,
-          pendingCount: Math.max(1, meta.pendingCount),
-        });
-        isPulling = false;
-        return await pushToCloud({ silent: true });
-      }
-
-      writeSyncMeta({
-        ...meta,
-        ownerUserId: currentUser.id,
-      });
-      setSyncDot('online');
-      setSyncStatus('Aún no hay copia en la nube.');
-      return false;
-    } catch {
-      setSyncDot(isOnline() ? 'error' : 'offline');
-      if (!isOnline()) {
+      if (completed) {
+        loginSyncPending = false;
         refreshConnectivityUI();
-      } else {
-        setSyncStatus('Sin conexión con la nube.');
       }
-      return false;
-    } finally {
-      isPulling = false;
+      if (syncQueued && (completed || currentUser?.id !== userId)) {
+        setTimeout(() => syncWithCloud({ silent: true }), 0);
+      }
     }
   }
 
-  async function syncOnUserLogin(user) {
+  function syncOnUserLogin(user) {
+    // El formulario y onAuthStateChange avisan del mismo inicio de sesión.
+    if (!loginSyncRun) {
+      loginSyncRun = runLoginSync(user).finally(() => {
+        loginSyncRun = null;
+      });
+    }
+    return loginSyncRun;
+  }
+
+  async function runLoginSync(user) {
     const meta = readSyncMeta();
     const localState = readLocalState();
-    const isDifferentOwner = Boolean(
-      meta.ownerUserId &&
-      user?.id &&
-      meta.ownerUserId !== user.id &&
-      isNonEmptyNotebookState(localState) &&
-      hasUserContent(localState)
-    );
+    const isDifferentOwner = Boolean(meta.ownerUserId && user?.id && meta.ownerUserId !== user.id);
+
+    if (isDifferentOwner && !hasUserContent(localState)) {
+      await syncWithCloud({ replaceLocal: true });
+      return;
+    }
 
     if (isDifferentOwner) {
       safeSaveBackup('cambio_cuenta_local_previa');
@@ -1002,7 +731,7 @@
         'Este navegador contiene datos locales de otra cuenta.\n\nCancelar (recomendado): priorizar la nube o iniciar limpio sin mezclar.\nAceptar: fusionar y subir estos datos a la cuenta actual.'
       );
       if (!allowMergeForeign) {
-        await pullFromCloud({ pushIfMissing: false, manual: true, foreignAccount: true });
+        await syncWithCloud({ replaceLocal: true });
         return;
       }
       // User explicitly confirmed merging local data into the new account
@@ -1015,11 +744,11 @@
       });
     }
 
-    await pullFromCloud({ pushIfMissing: true });
+    await syncWithCloud({ silent: true });
   }
 
   function handleLocalStateSaved() {
-    if (isPulling) return;
+    if (applyingCloud) return;
     const localState = readLocalState();
     if (!isNonEmptyNotebookState(localState)) return;
 
@@ -1049,7 +778,7 @@
     setSyncDot('syncing');
     syncTimer = setTimeout(() => {
       syncTimer = null;
-      pushToCloud({ silent: true });
+      syncWithCloud({ silent: true });
     }, SYNC_DEBOUNCE_MS);
   }
 
@@ -1065,7 +794,7 @@
       syncQueued = true;
       return;
     }
-    pushToCloud({ silent: true });
+    syncWithCloud({ silent: true });
   }
 
   // ---------------------------------------------------------------------------
@@ -1279,7 +1008,7 @@
     const meta = readSyncMeta();
     if (meta.dirty && sb && currentUser && isOnline()) {
       setSyncStatus('Subiendo cambios pendientes…');
-      await pushToCloud({ silent: true });
+      await syncWithCloud({ silent: true });
     }
 
     const metaAfterPush = readSyncMeta();
@@ -1304,10 +1033,11 @@
       } catch {
         // ignore signOut errors
       }
+      forgetStoredSession();
     }
 
     if (shouldClearLocal) {
-      clearLocalNotebookAndMeta();
+      clearLocalNotebookAndMeta({ includeCopies: true });
     }
 
     currentUser = null;
@@ -1366,8 +1096,9 @@
       } catch {
         // ignore
       }
+      forgetStoredSession();
 
-      clearLocalNotebookAndMeta();
+      clearLocalNotebookAndMeta({ includeCopies: true });
       currentUser = null;
       isRecoveryMode = false;
       renderAuthState();
@@ -1406,9 +1137,9 @@
         clearTimeout(syncTimer);
         syncTimer = null;
       }
-      return pushToCloud({ silent: false });
+      return syncWithCloud({ silent: false });
     },
-    pullNow: () => pullFromCloud({ pushIfMissing: false, manual: true }),
+    pullNow: () => syncWithCloud(),
     isOnline,
     isDirty: () => Boolean(readSyncMeta().dirty),
   };
@@ -1466,9 +1197,9 @@
         clearTimeout(syncTimer);
         syncTimer = null;
       }
-      pushToCloud({ silent: false });
+      syncWithCloud({ silent: false });
     });
-    els.btnPullCloud?.addEventListener('click', () => pullFromCloud({ pushIfMissing: false, manual: true }));
+    els.btnPullCloud?.addEventListener('click', () => syncWithCloud());
     els.btnLogout?.addEventListener('click', handleLogout);
     els.btnDeleteAccount?.addEventListener('click', handleDeleteAccount);
 
@@ -1483,6 +1214,8 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         flushPendingSync();
+      } else if (currentUser && !loginSyncPending) {
+        syncWithCloud({ silent: true });
       }
     });
     window.addEventListener('pagehide', flushPendingSync);
@@ -1503,7 +1236,7 @@
       const rememberSaved = localStorage.getItem(REMEMBER_KEY);
       const shouldRemember = rememberSaved !== '0';
       if (els.rememberInput) els.rememberInput.checked = shouldRemember;
-      const authStorage = shouldRemember ? window.localStorage : window.sessionStorage;
+      authStorage = shouldRemember ? window.localStorage : window.sessionStorage;
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
         auth: {
           persistSession: true,
@@ -1530,9 +1263,14 @@
           // ignore
         }
       }
+      // Sin red, getSession tarda ~30 s en rendirse: se entra ya con la sesión guardada.
+      const authInUrl = hash.includes('access_token=') || window.location.search.includes('code=');
+      currentUser = authInUrl ? null : readStoredUser();
+      if (currentUser) renderAuthState();
+
       const { data } = await sb.auth.getSession();
-      if (data?.session?.user) {
-        currentUser = data.session.user;
+      currentUser = data?.session?.user || readStoredUser();
+      if (currentUser) {
         if (hash.includes('access_token=') || window.location.search.includes('code=')) {
           try {
             window.history.replaceState(null, '', window.location.pathname);
@@ -1557,11 +1295,13 @@
         return;
       }
 
-      const nextUser = session?.user || null;
+      const nextUser = session?.user || readStoredUser();
       const changed = nextUser?.id !== currentUser?.id;
       currentUser = nextUser;
+      if (changed || !currentUser) loginSyncPending = true;
       renderAuthState();
-      if (changed && currentUser && event === 'SIGNED_IN') {
+      // También al renovar un token caducado: la sincronización inicial quedó sin hacer.
+      if (session?.user && loginSyncPending) {
         const h = window.location.hash || '';
         if (h.includes('access_token=') || window.location.search.includes('code=')) {
           try {
@@ -1570,7 +1310,7 @@
             // ignore
           }
         }
-        syncOnUserLogin(currentUser);
+        setTimeout(() => currentUser && syncOnUserLogin(currentUser), 0);
       }
     });
   }
