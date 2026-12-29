@@ -26,10 +26,10 @@
   const DOOR_AUTH_DELAY_MS = 100;
   const INTRO_DECODE_RACE_MS = 180;
   const INTRO_PRELOAD_URLS = [
-    './assets/door-surround.webp?v=22',
-    './assets/iron-gate.webp?v=22',
-    './assets/iron-chain.webp?v=22',
-    './assets/temple-hall.jpg?v=22',
+    './assets/door-surround.webp?v=23',
+    './assets/iron-gate.webp?v=23',
+    './assets/iron-chain.webp?v=23',
+    './assets/temple-hall.jpg?v=23',
   ];
 
   const NOISE_BUFFER_SEC = 0.8;
@@ -1667,22 +1667,8 @@
     }
   }
 
-  // La puerta se abre sola una vez por dispositivo; luego, desde «Repetir puerta».
-  function isDoorSeen() {
-    try {
-      return window.localStorage.getItem('forja_puerta_vista') === '1';
-    } catch {
-      return false;
-    }
-  }
-
   function closeDoorIntro() {
     introSequenceToken += 1;
-    try {
-      window.localStorage.setItem('forja_puerta_vista', '1');
-    } catch {
-      // sin almacenamiento, volverá a salir
-    }
     clearIntroTimers();
     disconnectIntroWaiters();
     stopForgeDoorAudio(false);
@@ -1888,10 +1874,6 @@
     doorSceneEl = document.getElementById('door-scene');
 
     const isReplay = Boolean(options && options.replay);
-    if (!isReplay && isDoorSeen()) {
-      disconnectIntroWaiters();
-      return;
-    }
     if (!isReplay && isBlockedByAuthOrDialog()) {
       introNeedsShowAfterAuth = true;
       bindIntroAuthWaiters();
@@ -2118,11 +2100,6 @@
     introEl = document.getElementById('forge-intro');
     doorSceneEl = document.getElementById('door-scene');
     if (!introEl) return;
-
-    if (isDoorSeen()) {
-      introEl.setAttribute('hidden', '');
-      return;
-    }
 
     bindIntroAuthWaiters();
 
