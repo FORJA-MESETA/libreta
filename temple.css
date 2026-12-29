@@ -599,7 +599,7 @@ body.is-temple-open #temple-hub {
   box-shadow: var(--shadow-xs);
 }
 
-.temple-station:active {
+.temple-station:active .temple-station-card {
   transform: scale(0.985);
 }
 
@@ -800,11 +800,11 @@ body.is-temple-open #temple-hub {
     height: 106%;
     aspect-ratio: auto;
     min-height: 0;
-    transform: scale(1.04) translate3d(calc(var(--tx, 0) * -14px), calc(var(--ty, 0) * -9px), 0);
+    transform: scale(1.025) translate3d(calc(var(--tx, 0) * -6px), calc(var(--ty, 0) * -3.5px), 0);
   }
 
   .temple-sunbeam {
-    transform: translate3d(calc(var(--tx, 0) * -6px), calc(var(--ty, 0) * -3px), 0);
+    transform: translate3d(calc(var(--tx, 0) * -3px), calc(var(--ty, 0) * -1.5px), 0);
     transition: transform 0.34s ease-out;
   }
 
@@ -820,8 +820,7 @@ body.is-temple-open #temple-hub {
     background: transparent;
     border-top: 0;
     pointer-events: none;
-    transform: translate3d(calc(var(--tx, 0) * 5px), calc(var(--ty, 0) * 3px), 0);
-    transition: transform 0.24s ease-out;
+    transform: none;
   }
 
   [data-theme="light"] .temple-stations,
@@ -852,11 +851,12 @@ body.is-temple-open #temple-hub {
     background: transparent;
     box-shadow: none;
     pointer-events: auto;
+    cursor: pointer;
     flex-direction: column;
     align-items: center;
     gap: 0.44rem;
-    transform: translate(var(--st-shift-x), var(--st-shift-y)) translate3d(0, var(--st-lift), 0);
-    transition: transform 0.2s var(--ease), opacity 0.22s var(--ease), filter 0.22s var(--ease), z-index 0s;
+    transform: translate(var(--st-shift-x), var(--st-shift-y));
+    transition: opacity 0.22s var(--ease), filter 0.22s var(--ease), z-index 0s;
     z-index: 5;
   }
 
@@ -1023,24 +1023,28 @@ body.is-temple-open #temple-hub {
     opacity: 1;
     filter: none;
     z-index: 10;
-    --st-lift: -4px;
   }
 
   .temple-station.is-hovered .temple-station-pin,
   .temple-station:hover .temple-station-pin,
   .temple-station:focus-visible .temple-station-pin {
-    transform: scale(1.28);
+    transform: scale(1.22);
   }
 
   .temple-station.is-hovered .temple-station-card,
   .temple-station:hover .temple-station-card,
   .temple-station:focus-visible .temple-station-card {
+    transform: translate3d(0, -2px, 0);
     border-color: var(--accent);
     background: rgba(14, 13, 18, 0.96);
     box-shadow:
       0 14px 36px rgba(0, 0, 0, 0.72),
       0 0 26px color-mix(in srgb, var(--accent) 44%, transparent),
       0 0 0 1px color-mix(in srgb, var(--gold) 52%, transparent);
+  }
+
+  .temple-station:active .temple-station-card {
+    transform: translate3d(0, 0, 0) scale(0.985);
   }
 
   .temple-station:focus-visible {
@@ -1068,7 +1072,7 @@ body.is-temple-open #temple-hub {
   }
 
   #forge-intro.is-ready .door-frame {
-    transform: scale(1.02) translate3d(calc(var(--dx, 0) * -8px), calc(var(--dy, 0) * -5px), 0);
+    transform: scale(1.01) translate3d(calc(var(--dx, 0) * -4px), calc(var(--dy, 0) * -2.5px), 0);
     transition: transform 0.24s ease-out;
   }
 }
@@ -1148,12 +1152,16 @@ body.is-temple-open #temple-hub {
   .temple-hub,
   .temple-backdrop,
   .temple-stations,
-  .temple-station,
   .temple-station-card,
   .temple-stage.is-zooming,
   #forge-intro.is-ready .door-frame {
     animation: none !important;
     transform: none !important;
+  }
+
+  .temple-station {
+    animation: none !important;
+    transition: none !important;
   }
 
   .temple-stage.is-zooming {
