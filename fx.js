@@ -2,10 +2,14 @@
   'use strict';
 
   /* ==========================================================================
-     FORJA MESETA v11 — fx.js (Aislado, cero mutaciones de datos)
+     FORJA MESETA v12 — fx.js (Aislado, cero mutaciones de datos)
      - Intro interactiva «Puerta del Templo» con Zoom 3D en cada apertura.
      - Embers canvas desktop-only, audio forja 3 etapas, hook opcional de vídeo.
      - Evento temprano forja:intro-preparing para 0 flash antes de abrir puerta.
+     - Motor v12 «Cámaras del Templo & Polvo Vivo»: 84 partículas en 3 planos
+       con estela aerodinámica, brillo especular de cursor, ondas de clic,
+       sincronización y paralaje 2.5D (#room-backdrop), brillo especular
+       delegado en tarjetas, tilt 3D ampliado y entradas cinéticas seguras.
      - Solo lectura; sin escrituras de almacenamiento, sin llamadas de red,
        sin inserción HTML cruda ni ejecución dinámica.
      ========================================================================== */
@@ -26,14 +30,25 @@
   const RANK_ACTION_WINDOW_MS = 1500;
   const RANK_UP_CLASS_MS = 1650;
 
-  const CURSOR_LERP = 0.12;
-  const PARTICLE_COUNT = 30;
-  const DUST_COUNT = 20; // ~65% ceniza de forja, ~35% brasas
-  const MOUSE_REPEL_RADIUS = 140;
+  const CURSOR_LERP = 0.14;
+  const PARTICLE_COUNT = 84;
+  const BOKEH_COUNT = 29; // ~35% motas bokeh sunlit
+  const SPECK_COUNT = 29; // ~35% motas nítidas de polvo en suspensión
+  // Resto (26, ~30%): brasas de forja ámbar/oro/carmesí con halo radial
+  const MOUSE_INTERACT_RADIUS = 220;
+  const MAX_SHOCKWAVES = 4;
+  const MAX_CLICK_SPARKS = 20;
   const MAX_DPR = 1.5;
 
-  const MAX_TILT_DEG = 2.5;
-  const TILT_SELECTOR = '.hero-banner, #rank-card, .legend-card, .chart-card, .iron-tools-card';
+  const MAX_TILT_DEG = 2.0;
+  const TILT_SELECTOR =
+    '.hero-banner, .room-banner, #rank-card, .legend-card, .chart-card, .iron-tools-card, .kpi-card';
+  const CARD_SHEEN_SELECTOR =
+    '.exercise-card, .timer-bar, .legend-card, .kpi-card, .month-cal-card, .rank-card, .chart-card, .muscle-card, .history-card, .settings-block, .session-footer, .room-banner, .hero-banner, .coach-banner, .iron-tools-card';
+  const REVEAL_SELECTOR =
+    '.room-banner, .kpi-card, .chart-card, .muscle-card, .history-card, .settings-block, .exercise-card, .month-cal-card, .rank-card, .timer-bar, .legend-card';
+  const VALID_ROOMS = new Set(['hoy', 'semana', 'historial', 'ajustes']);
+  const REVEAL_WATCHDOG_MS = 450;
   const RANK_MAP = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
 
   // ---------------------------------------------------------------------------
@@ -1291,11 +1306,13 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 5. Desktop FX: Halo de cursor (#cursor-glow) + Canvas ambiental
+  // 5. Desktop FX: Polvo Vivo (#ambient-canvas), #cursor-glow & #room-backdrop
   // ---------------------------------------------------------------------------
   let cursorGlowEl = null;
   let ambientCanvas = null;
   let ambientCtx = null;
+  let roomBackdropEl = null;
+  let currentRoomKey = '';
   let desktopFXActive = false;
   let rafId = 0;
   let lastFrameTime = 0;
@@ -1307,6 +1324,11 @@
   let targetY = 0;
   let curX = 0;
   let curY = 0;
+  let ptrVelX = 0;
+  let ptrVelY = 0;
+  let lastPtrMoveTime = 0;
+  let roomRx = 0;
+  let roomRy = 0;
 
   let paletteObserver = null;
   let bodyPauseObserver = null;
@@ -1314,10 +1336,15 @@
     light: false,
     accent: [230, 59, 46],
     gold: [224, 168, 56],
-    dust: [242, 239, 233],
+    bokeh: [250, 241, 224],
+    speck: [236, 223, 200],
+    emberAmber: [246, 174, 68],
+    specular: [255, 226, 156],
   };
 
   let particles = [];
+  let shockwaves = [];
+  let clickSparks = [];
 
   function refreshPaletteColors() {
     const light = isLightPalette();
@@ -1328,33 +1355,160 @@
     );
     const gold = parseColorToRGB(
       cs.getPropertyValue('--gold'),
-      light ? [126, 85, 9] : [224, 168, 56]
+      light ? [136, 92, 16] : [224, 168, 56]
     );
-    const dust = light ? [44, 40, 35] : [242, 239, 233];
-    paletteColors = { light, accent, gold, dust };
+
+    if (light) {
+      paletteColors = {
+        light: true,
+        accent,
+        gold,
+        bokeh: [172, 126, 56],
+        speck: [98, 78, 54],
+        emberAmber: [178, 108, 24],
+        specular: [194, 132, 30],
+      };
+    } else {
+      paletteColors = {
+        light: false,
+        accent,
+        gold,
+        bokeh: [250, 241, 224],
+        speck: [236, 223, 200],
+        emberAmber: [246, 174, 68],
+        specular: [255, 226, 156],
+      };
+    }
   }
 
-  function createParticle(index, randomY) {
-    const isDust = index < DUST_COUNT;
+  function detectActiveRoom() {
+    const activeTabBtn = document.querySelector('.tab-btn[data-tab].is-active');
+    if (activeTabBtn) {
+      const tab = (activeTabBtn.getAttribute('data-tab') || '').trim().toLowerCase();
+      if (VALID_ROOMS.has(tab)) return tab;
+    }
+    const activeView = document.querySelector('.app-main .view.is-active');
+    if (activeView && typeof activeView.id === 'string' && activeView.id.startsWith('view-')) {
+      const tab = activeView.id.slice(5).trim().toLowerCase();
+      if (VALID_ROOMS.has(tab)) return tab;
+    }
+    return 'hoy';
+  }
+
+  function syncRoomBackdrop(preferredRoom) {
+    if (!roomBackdropEl || !roomBackdropEl.isConnected) {
+      roomBackdropEl = document.getElementById('room-backdrop');
+    }
+    if (!roomBackdropEl) return currentRoomKey || 'hoy';
+
+    const room =
+      typeof preferredRoom === 'string' && VALID_ROOMS.has(preferredRoom)
+        ? preferredRoom
+        : detectActiveRoom();
+
+    if (roomBackdropEl.dataset.room !== room) {
+      roomBackdropEl.dataset.room = room;
+    }
+
+    const layers = roomBackdropEl.querySelectorAll('.room-layer');
+    for (let i = 0; i < layers.length; i++) {
+      const layer = layers[i];
+      layer.classList.toggle('is-active', layer.classList.contains(`room-layer-${room}`));
+    }
+
+    const changed = currentRoomKey !== room;
+    currentRoomKey = room;
+    if (changed) {
+      scheduleActiveViewReveal();
+    }
+    return room;
+  }
+
+  function resetRoomParallax() {
+    roomRx = 0;
+    roomRy = 0;
+    if (!roomBackdropEl || !roomBackdropEl.isConnected) {
+      roomBackdropEl = document.getElementById('room-backdrop');
+    }
+    if (roomBackdropEl) {
+      roomBackdropEl.style.setProperty('--rx', '0');
+      roomBackdropEl.style.setProperty('--ry', '0');
+    }
+  }
+
+  function sampleDepthPlane(index) {
+    const plane = index % 3;
+    if (plane === 0) return 0.35 + Math.random() * 0.18;
+    if (plane === 1) return 0.55 + Math.random() * 0.22;
+    return 0.8 + Math.random() * 0.2;
+  }
+
+  function createParticle(index, randomY, spawnEdge) {
     const width = viewportW || window.innerWidth || 1280;
     const height = viewportH || window.innerHeight || 720;
+    const depth = sampleDepthPlane(index);
+    const kind =
+      index < BOKEH_COUNT
+        ? 'bokeh'
+        : index < BOKEH_COUNT + SPECK_COUNT
+          ? 'speck'
+          : 'ember';
+
+    let radius;
+    let baseVx;
+    let baseVy;
+    let baseAlpha;
+    let swayAmp;
+    let pulseSpeed;
+
+    if (kind === 'bokeh') {
+      radius = (1.5 + Math.random() * 2.2) * (0.55 + depth * 0.65);
+      baseVx = (Math.random() - 0.42) * (5 + depth * 7);
+      baseVy = -(4 + Math.random() * 7.5) * (0.55 + depth * 0.68);
+      baseAlpha = (0.14 + Math.random() * 0.18) * (0.65 + depth * 0.45);
+      swayAmp = (6 + Math.random() * 12) * (0.6 + depth * 0.5);
+      pulseSpeed = 0.55 + Math.random() * 0.65;
+    } else if (kind === 'speck') {
+      radius = (0.72 + Math.random() * 1.1) * (0.6 + depth * 0.55);
+      baseVx = (Math.random() - 0.46) * (7 + depth * 9);
+      baseVy = -(6 + Math.random() * 11) * (0.6 + depth * 0.65);
+      baseAlpha = (0.2 + Math.random() * 0.26) * (0.65 + depth * 0.45);
+      swayAmp = (8 + Math.random() * 14) * (0.6 + depth * 0.5);
+      pulseSpeed = 0.85 + Math.random() * 0.9;
+    } else {
+      radius = (0.95 + Math.random() * 1.45) * (0.6 + depth * 0.55);
+      baseVx = (Math.random() - 0.5) * (10 + depth * 12);
+      baseVy = -(14 + Math.random() * 20) * (0.65 + depth * 0.6);
+      baseAlpha = (0.28 + Math.random() * 0.32) * (0.7 + depth * 0.4);
+      swayAmp = (10 + Math.random() * 16) * (0.6 + depth * 0.5);
+      pulseSpeed = 1.3 + Math.random() * 1.6;
+    }
+
+    const toneRoll = Math.random();
+    const emberTone = toneRoll < 0.42 ? 0 : toneRoll < 0.76 ? 1 : 2;
+    const spawnY = randomY
+      ? Math.random() * height
+      : spawnEdge === 'top'
+        ? -(10 + Math.random() * 24)
+        : height + 8 + Math.random() * 36;
+
     return {
-      isDust,
-      useGold: Math.random() < 0.45,
+      kind,
+      depth,
+      emberTone,
       x: Math.random() * width,
-      y: randomY ? Math.random() * height : height + Math.random() * 40,
-      vx: (Math.random() - 0.5) * (isDust ? 9 : 14),
-      vy: isDust ? -(6 + Math.random() * 10) : -(12 + Math.random() * 18),
-      ox: 0,
-      oy: 0,
-      radius: isDust ? 0.7 + Math.random() * 1.1 : 1.0 + Math.random() * 1.4,
-      baseAlpha: isDust
-        ? 0.08 + Math.random() * 0.14
-        : 0.14 + Math.random() * 0.22,
+      y: spawnY,
+      baseVx,
+      baseVy,
+      vx: baseVx,
+      vy: baseVy,
+      radius,
+      baseAlpha,
+      glow: 0,
       phase: Math.random() * Math.PI * 2,
-      pulseSpeed: isDust ? 0.6 + Math.random() * 0.7 : 1.2 + Math.random() * 1.5,
-      swayAmp: isDust ? 4 + Math.random() * 8 : 8 + Math.random() * 14,
-      swaySpeed: 0.35 + Math.random() * 0.55,
+      pulseSpeed,
+      swayAmp,
+      swaySpeed: 0.34 + Math.random() * 0.56,
     };
   }
 
@@ -1362,7 +1516,7 @@
     if (particles.length === PARTICLE_COUNT) return;
     particles = [];
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      particles.push(createParticle(i, true));
+      particles.push(createParticle(i, true, 'bottom'));
     }
   }
 
@@ -1381,6 +1535,7 @@
   function shouldRunAmbientLoop() {
     if (!desktopFXActive) return false;
     if (introPhase !== 'closed') return false;
+    if (introEl && !introEl.hidden) return false;
     if (document.hidden) return false;
     if (document.body && document.body.classList.contains('auth-locked')) return false;
     if (document.body && document.body.classList.contains('is-temple-open')) return false;
@@ -1393,6 +1548,63 @@
       rafId = 0;
     }
     lastFrameTime = 0;
+    ptrVelX = 0;
+    ptrVelY = 0;
+    shockwaves.length = 0;
+    clickSparks.length = 0;
+    if (ambientCtx && viewportW > 0 && viewportH > 0) {
+      ambientCtx.clearRect(0, 0, viewportW, viewportH);
+    }
+    resetRoomParallax();
+  }
+
+  function spawnClickShockwave(x, y) {
+    if (shockwaves.length >= MAX_SHOCKWAVES) {
+      shockwaves.shift();
+    }
+    shockwaves.push({
+      x,
+      y,
+      radius: 8,
+      maxRadius: 158,
+      age: 0,
+      duration: 0.62,
+    });
+
+    // Impulso inicial sutil a motas muy próximas al clic
+    const nearSq = 95 * 95;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const dx = p.x - x;
+      const dy = p.y - y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > 0.01 && dSq < nearSq) {
+        const dist = Math.sqrt(dSq);
+        const factor = (1 - dist / 95) * (0.45 + p.depth * 0.85);
+        p.vx = clamp(p.vx + (dx / dist) * factor * 95, -420, 420);
+        p.vy = clamp(p.vy + (dy / dist) * factor * 95, -420, 420);
+        p.glow = Math.max(p.glow, factor * 0.95);
+      }
+    }
+
+    // 4 micro-chispas doradas dentro de #ambient-canvas (0 nodos DOM)
+    while (clickSparks.length > MAX_CLICK_SPARKS - 4) {
+      clickSparks.shift();
+    }
+    for (let s = 0; s < 4; s++) {
+      const angle = (Math.PI * 2 * s) / 4 + (Math.random() - 0.5) * 0.85;
+      const speed = 64 + Math.random() * 92;
+      clickSparks.push({
+        x: x + Math.cos(angle) * 4,
+        y: y + Math.sin(angle) * 4,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 22,
+        radius: 1.0 + Math.random() * 1.15,
+        age: 0,
+        duration: 0.36 + Math.random() * 0.24,
+        warmGold: s % 2 === 0,
+      });
+    }
   }
 
   function renderAmbientFrame(now) {
@@ -1406,83 +1618,300 @@
     const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
     lastFrameTime = now;
 
-    // Cursor glow lerp (actualiza directamente en #cursor-glow, nunca en :root)
-    if (cursorGlowEl && pointerInside) {
-      const k = 1 - Math.pow(1 - CURSOR_LERP, dt * 60);
-      curX += (targetX - curX) * k;
-      curY += (targetY - curY) * k;
-      cursorGlowEl.style.setProperty('--mx', `${curX.toFixed(1)}px`);
-      cursorGlowEl.style.setProperty('--my', `${curY.toFixed(1)}px`);
+    // 1. Cursor glow lerp + suavizado de velocidad aerodinámica
+    const cursorK = 1 - Math.pow(1 - CURSOR_LERP, dt * 60);
+    if (pointerInside) {
+      curX += (targetX - curX) * cursorK;
+      curY += (targetY - curY) * cursorK;
+      if (cursorGlowEl) {
+        cursorGlowEl.style.setProperty('--mx', `${curX.toFixed(1)}px`);
+        cursorGlowEl.style.setProperty('--my', `${curY.toFixed(1)}px`);
+      }
+    }
+    const velDecay = Math.exp(-dt * 7.2);
+    ptrVelX *= velDecay;
+    ptrVelY *= velDecay;
+    if (Math.abs(ptrVelX) < 0.4) ptrVelX = 0;
+    if (Math.abs(ptrVelY) < 0.4) ptrVelY = 0;
+
+    // 2. Paralaje 2.5D de cámara (#room-backdrop --rx / --ry, cero rAF extra)
+    if (!roomBackdropEl || !roomBackdropEl.isConnected) {
+      roomBackdropEl = document.getElementById('room-backdrop');
+    }
+    if (roomBackdropEl && viewportW > 0 && viewportH > 0) {
+      const roomK = 1 - Math.pow(1 - 0.08, dt * 60);
+      const goalRx = pointerInside ? clamp((targetX / viewportW - 0.5) * 2, -1, 1) : 0;
+      const goalRy = pointerInside ? clamp((targetY / viewportH - 0.5) * 2, -1, 1) : 0;
+      roomRx += (goalRx - roomRx) * roomK;
+      roomRy += (goalRy - roomRy) * roomK;
+      if (goalRx === 0 && Math.abs(roomRx) < 0.0006) roomRx = 0;
+      if (goalRy === 0 && Math.abs(roomRy) < 0.0006) roomRy = 0;
+      roomBackdropEl.style.setProperty('--rx', roomRx.toFixed(4));
+      roomBackdropEl.style.setProperty('--ry', roomRy.toFixed(4));
     }
 
-    // Ambient canvas particles
+    // 3. Polvo vivo, brasas y ondas de choque en #ambient-canvas
     if (ambientCtx && viewportW > 0 && viewportH > 0) {
       ambientCtx.clearRect(0, 0, viewportW, viewportH);
       const tSec = now * 0.001;
       const light = paletteColors.light;
-      const dustRGB = paletteColors.dust;
-      const accentRGB = paletteColors.accent;
+      const bokehRGB = paletteColors.bokeh;
+      const speckRGB = paletteColors.speck;
       const goldRGB = paletteColors.gold;
-      const rSq = MOUSE_REPEL_RADIUS * MOUSE_REPEL_RADIUS;
+      const amberRGB = paletteColors.emberAmber;
+      const accentRGB = paletteColors.accent;
+      const specRGB = paletteColors.specular;
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        p.x += (p.vx + Math.sin(tSec * p.swaySpeed + p.phase) * p.swayAmp * 0.35) * dt;
-        p.y += p.vy * dt;
+      const interactRSq = MOUSE_INTERACT_RADIUS * MOUSE_INTERACT_RADIUS;
+      const ptrSpeed = Math.hypot(ptrVelX, ptrVelY);
+      const glowDecay = Math.exp(-dt * 4.4);
 
-        if (p.y < -20 || p.x < -30 || p.x > viewportW + 30) {
-          particles[i] = createParticle(i, false);
+      // Avanzar edad y radio de ondas de choque antes de aplicar fuerzas
+      for (let s = shockwaves.length - 1; s >= 0; s--) {
+        const sw = shockwaves[s];
+        sw.age += dt;
+        if (sw.age >= sw.duration) {
+          shockwaves.splice(s, 1);
           continue;
         }
+        const progress = sw.age / sw.duration;
+        const eased = 1 - Math.pow(1 - progress, 3);
+        sw.radius = 8 + (sw.maxRadius - 8) * eased;
+      }
 
-        let boost = 0;
-        let repelX = 0;
-        let repelY = 0;
+      // Actualizar y dibujar las 84 partículas en 3 planos de profundidad
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+
+        const driftX = p.baseVx + Math.sin(tSec * p.swaySpeed + p.phase) * p.swayAmp;
+        const driftY = p.baseVy + Math.cos(tSec * p.swaySpeed * 0.65 + p.phase) * (p.swayAmp * 0.22);
+        const relax = 1 - Math.exp(-dt * (1.85 + (1 - p.depth) * 0.75));
+        p.vx += (driftX - p.vx) * relax;
+        p.vy += (driftY - p.vy) * relax;
 
         if (pointerInside) {
           const dx = p.x - curX;
           const dy = p.y - curY;
           const dSq = dx * dx + dy * dy;
-          if (dSq > 0.01 && dSq < rSq) {
+          if (dSq > 0.01 && dSq < interactRSq) {
             const dist = Math.sqrt(dSq);
-            const force = 1 - dist / MOUSE_REPEL_RADIUS;
-            const push = force * (p.isDust ? 18 : 26);
-            repelX = (dx / dist) * push;
-            repelY = (dy / dist) * push;
-            boost = force * (light ? 0.06 : 0.25);
+            const falloff = 1 - dist / MOUSE_INTERACT_RADIUS;
+            const proximity = falloff * falloff;
+            const depthWeight = 0.4 + p.depth * 0.95;
+            const invDist = 1 / Math.max(dist, 12);
+
+            // Estela aerodinámica + remolino tangencial guiado por (ptrVelX, ptrVelY)
+            if (ptrSpeed > 3) {
+              const wakeFactor = proximity * depthWeight * dt;
+              p.vx += ptrVelX * wakeFactor * 0.95;
+              p.vy += ptrVelY * wakeFactor * 0.95;
+
+              const cross = (dx * ptrVelY - dy * ptrVelX) * invDist;
+              const swirlSign = cross >= 0 ? 1 : -1;
+              const swirlMag = Math.min(ptrSpeed, 1100) * wakeFactor * 0.58;
+              p.vx += -dy * invDist * swirlSign * swirlMag;
+              p.vy += dx * invDist * swirlSign * swirlMag;
+            }
+
+            // Fuerza radial orgánica de apertura ponderada por profundidad 3D
+            const partBase = p.kind === 'ember' ? 245 : p.kind === 'speck' ? 205 : 165;
+            const partForce = partBase * proximity * depthWeight * dt;
+            p.vx += dx * invDist * partForce;
+            p.vy += dy * invDist * partForce;
+
+            // Iluminación especular dorada tipo haz de linterna
+            if (falloff > p.glow) {
+              p.glow = falloff;
+            }
           }
         }
 
-        const offsetLerp = 1 - Math.pow(1 - 0.14, dt * 60);
-        p.ox += (repelX - p.ox) * offsetLerp;
-        p.oy += (repelY - p.oy) * offsetLerp;
-
-        const drawX = p.x + p.ox;
-        const drawY = p.y + p.oy;
-        const pulse = 0.78 + 0.22 * Math.sin(tSec * p.pulseSpeed + p.phase);
-
-        let alpha = p.baseAlpha * pulse + boost;
-        let rgb = dustRGB;
-        if (light) {
-          alpha = Math.min(0.12, alpha * 0.46);
-          rgb = p.isDust ? dustRGB : accentRGB;
-        } else {
-          alpha = Math.min(0.68, alpha);
-          rgb = p.isDust ? dustRGB : p.useGold ? goldRGB : accentRGB;
+        // Empuje suave del frente de ondas de choque por clic
+        for (let s = 0; s < shockwaves.length; s++) {
+          const sw = shockwaves[s];
+          const sdx = p.x - sw.x;
+          const sdy = p.y - sw.y;
+          const sdSq = sdx * sdx + sdy * sdy;
+          const bandOuter = sw.radius + 46;
+          if (sdSq > 0.01 && sdSq < bandOuter * bandOuter) {
+            const sDist = Math.sqrt(sdSq);
+            const bandDiff = Math.abs(sDist - sw.radius);
+            if (bandDiff < 46) {
+              const bandFactor = 1 - bandDiff / 46;
+              const lifeLeft = 1 - sw.age / sw.duration;
+              const push = bandFactor * lifeLeft * (0.45 + p.depth * 0.85) * 430 * dt;
+              const invS = 1 / Math.max(sDist, 10);
+              p.vx += sdx * invS * push;
+              p.vy += sdy * invS * push;
+              const waveGlow = bandFactor * lifeLeft * 0.88;
+              if (waveGlow > p.glow) p.glow = waveGlow;
+            }
+          }
         }
+
+        p.vx = clamp(p.vx, -420, 420);
+        p.vy = clamp(p.vy, -420, 420);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.glow *= glowDecay;
+        if (p.glow < 0.005) p.glow = 0;
+
+        if (p.x < -42) {
+          p.x = viewportW + 32;
+        } else if (p.x > viewportW + 42) {
+          p.x = -32;
+        }
+
+        if (p.y < -38) {
+          particles[i] = createParticle(i, false, 'bottom');
+          continue;
+        }
+        if (p.y > viewportH + 52) {
+          particles[i] = createParticle(i, false, 'top');
+          continue;
+        }
+
+        const baseRGB =
+          p.kind === 'bokeh'
+            ? bokehRGB
+            : p.kind === 'speck'
+              ? speckRGB
+              : p.emberTone === 0
+                ? goldRGB
+                : p.emberTone === 1
+                  ? amberRGB
+                  : accentRGB;
+
+        const specMix = p.glow * (light ? 0.55 : 0.72);
+        const cr = Math.round(baseRGB[0] + (specRGB[0] - baseRGB[0]) * specMix);
+        const cg = Math.round(baseRGB[1] + (specRGB[1] - baseRGB[1]) * specMix);
+        const cb = Math.round(baseRGB[2] + (specRGB[2] - baseRGB[2]) * specMix);
+
+        const pulse = 0.72 + 0.28 * Math.sin(tSec * p.pulseSpeed + p.phase);
+        const alpha = light
+          ? clamp(
+              p.baseAlpha * pulse * 0.86 + p.glow * (p.kind === 'bokeh' ? 0.22 : 0.34),
+              0,
+              0.6
+            )
+          : clamp(
+              p.baseAlpha * pulse + p.glow * (p.kind === 'bokeh' ? 0.36 : 0.52),
+              0,
+              0.94
+            );
+
+        if (alpha <= 0.01) continue;
+
+        if (p.kind === 'bokeh') {
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(alpha * (light ? 0.16 : 0.18)).toFixed(3)})`;
+          ambientCtx.arc(p.x, p.y, p.radius * 3.1, 0, Math.PI * 2);
+          ambientCtx.fill();
+
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(alpha * (light ? 0.34 : 0.38)).toFixed(3)})`;
+          ambientCtx.arc(p.x, p.y, p.radius * 1.8, 0, Math.PI * 2);
+          ambientCtx.fill();
+
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(alpha * (light ? 0.74 : 0.84)).toFixed(3)})`;
+          ambientCtx.arc(p.x, p.y, p.radius * 0.9, 0, Math.PI * 2);
+          ambientCtx.fill();
+        } else if (p.kind === 'speck') {
+          if (p.glow > 0.12) {
+            ambientCtx.beginPath();
+            ambientCtx.fillStyle = `rgba(${specRGB[0]}, ${specRGB[1]}, ${specRGB[2]}, ${(
+              alpha *
+              p.glow *
+              (light ? 0.26 : 0.34)
+            ).toFixed(3)})`;
+            ambientCtx.arc(p.x, p.y, p.radius * (2.2 + p.glow * 1.5), 0, Math.PI * 2);
+            ambientCtx.fill();
+          }
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha.toFixed(3)})`;
+          ambientCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ambientCtx.fill();
+        } else {
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(alpha * (light ? 0.14 : 0.18)).toFixed(3)})`;
+          ambientCtx.arc(p.x, p.y, p.radius * 3.25, 0, Math.PI * 2);
+          ambientCtx.fill();
+
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(alpha * (light ? 0.32 : 0.38)).toFixed(3)})`;
+          ambientCtx.arc(p.x, p.y, p.radius * 1.75, 0, Math.PI * 2);
+          ambientCtx.fill();
+
+          ambientCtx.beginPath();
+          ambientCtx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${Math.min(0.96, alpha * 1.15).toFixed(3)})`;
+          ambientCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ambientCtx.fill();
+
+          if (!light && p.glow > 0.15) {
+            ambientCtx.beginPath();
+            ambientCtx.fillStyle = `rgba(255, 244, 214, ${Math.min(0.9, p.glow * 0.72).toFixed(3)})`;
+            ambientCtx.arc(p.x, p.y, p.radius * 0.45, 0, Math.PI * 2);
+            ambientCtx.fill();
+          }
+        }
+      }
+
+      // Dibujar ondas expansivas por clic
+      for (let s = 0; s < shockwaves.length; s++) {
+        const sw = shockwaves[s];
+        const progress = sw.age / sw.duration;
+        const fade = (1 - progress) * (1 - progress);
+        const ringAlpha = fade * (light ? 0.28 : 0.38);
+        if (ringAlpha <= 0.008) continue;
+
+        const ringRGB = light ? goldRGB : specRGB;
+        ambientCtx.beginPath();
+        ambientCtx.strokeStyle = `rgba(${ringRGB[0]}, ${ringRGB[1]}, ${ringRGB[2]}, ${ringAlpha.toFixed(3)})`;
+        ambientCtx.lineWidth = Math.max(0.55, 1.65 - progress * 1.05);
+        ambientCtx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ambientCtx.stroke();
+
+        if (sw.radius > 20) {
+          ambientCtx.beginPath();
+          ambientCtx.strokeStyle = `rgba(${goldRGB[0]}, ${goldRGB[1]}, ${goldRGB[2]}, ${(ringAlpha * 0.42).toFixed(3)})`;
+          ambientCtx.lineWidth = 0.75;
+          ambientCtx.arc(sw.x, sw.y, sw.radius * 0.74, 0, Math.PI * 2);
+          ambientCtx.stroke();
+        }
+      }
+
+      // Actualizar y dibujar micro-chispas doradas de clic
+      const sparkDrag = Math.exp(-dt * 4.2);
+      for (let k = clickSparks.length - 1; k >= 0; k--) {
+        const sp = clickSparks[k];
+        sp.age += dt;
+        if (sp.age >= sp.duration) {
+          clickSparks.splice(k, 1);
+          continue;
+        }
+        const prevX = sp.x;
+        const prevY = sp.y;
+        sp.vx *= sparkDrag;
+        sp.vy = sp.vy * sparkDrag - 16 * dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+
+        const spFade = 1 - sp.age / sp.duration;
+        const spAlpha = spFade * (light ? 0.68 : 0.92);
+        const spRGB = sp.warmGold ? specRGB : goldRGB;
 
         ambientCtx.beginPath();
-        ambientCtx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
-        ambientCtx.arc(drawX, drawY, p.radius, 0, Math.PI * 2);
-        ambientCtx.fill();
+        ambientCtx.strokeStyle = `rgba(${spRGB[0]}, ${spRGB[1]}, ${spRGB[2]}, ${(spAlpha * 0.52).toFixed(3)})`;
+        ambientCtx.lineWidth = Math.max(0.7, sp.radius * 0.85);
+        ambientCtx.moveTo(prevX, prevY);
+        ambientCtx.lineTo(sp.x, sp.y);
+        ambientCtx.stroke();
 
-        if (!light && !p.isDust && p.radius > 1.35) {
-          const glowAlpha = (alpha * 0.24).toFixed(3);
-          ambientCtx.beginPath();
-          ambientCtx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${glowAlpha})`;
-          ambientCtx.arc(drawX, drawY, p.radius * 2.5, 0, Math.PI * 2);
-          ambientCtx.fill();
-        }
+        ambientCtx.beginPath();
+        ambientCtx.fillStyle = `rgba(${spRGB[0]}, ${spRGB[1]}, ${spRGB[2]}, ${spAlpha.toFixed(3)})`;
+        ambientCtx.arc(sp.x, sp.y, sp.radius * (0.65 + spFade * 0.45), 0, Math.PI * 2);
+        ambientCtx.fill();
       }
     }
 
@@ -1491,17 +1920,36 @@
 
   function startAmbientLoopIfAllowed() {
     if (!shouldRunAmbientLoop() || rafId) return;
+    if (viewportW <= 0 || viewportH <= 0) {
+      resizeAmbientCanvas();
+    }
+    ensureParticles();
     lastFrameTime = 0;
     rafId = window.requestAnimationFrame(renderAmbientFrame);
   }
 
   function onDesktopPointerMove(e) {
     if (!desktopFXActive || e.pointerType === 'touch') return;
+    if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
+
+    const now = performance.now();
+    if (pointerInside) {
+      const elapsed = clamp((now - lastPtrMoveTime) / 1000, 0.008, 0.1);
+      const instVx = clamp((e.clientX - targetX) / elapsed, -1800, 1800);
+      const instVy = clamp((e.clientY - targetY) / elapsed, -1800, 1800);
+      ptrVelX = ptrVelX * 0.52 + instVx * 0.48;
+      ptrVelY = ptrVelY * 0.52 + instVy * 0.48;
+    }
+
     targetX = e.clientX;
     targetY = e.clientY;
+    lastPtrMoveTime = now;
+
     if (!pointerInside) {
       curX = targetX;
       curY = targetY;
+      ptrVelX = 0;
+      ptrVelY = 0;
       pointerInside = true;
       if (cursorGlowEl) {
         cursorGlowEl.style.setProperty('--mx', `${curX.toFixed(1)}px`);
@@ -1512,11 +1960,32 @@
     startAmbientLoopIfAllowed();
   }
 
+  function onDesktopPointerDown(e) {
+    if (!shouldRunAmbientLoop() || e.pointerType === 'touch') return;
+    if (e.button !== undefined && e.button !== 0) return;
+    if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    const target = e.target;
+    if (
+      target &&
+      typeof target.closest === 'function' &&
+      target.closest('dialog, #forge-intro, #temple-hub')
+    ) {
+      return;
+    }
+
+    spawnClickShockwave(e.clientX, e.clientY);
+  }
+
   function onDesktopPointerLeave() {
     pointerInside = false;
+    ptrVelX = 0;
+    ptrVelY = 0;
     if (cursorGlowEl) {
       cursorGlowEl.classList.remove('is-active');
     }
+    resetRoomParallax();
   }
 
   function onVisibilityChange() {
@@ -1537,8 +2006,9 @@
     }
     cursorGlowEl = document.getElementById('cursor-glow');
     ambientCanvas = document.getElementById('ambient-canvas');
+    roomBackdropEl = document.getElementById('room-backdrop');
     ambientCtx = ambientCanvas ? ambientCanvas.getContext('2d') : null;
-    if (!cursorGlowEl && !ambientCanvas) return;
+    if (!cursorGlowEl && !ambientCanvas && !roomBackdropEl) return;
 
     desktopFXActive = true;
     refreshPaletteColors();
@@ -1546,6 +2016,7 @@
     resizeAmbientCanvas();
 
     document.addEventListener('pointermove', onDesktopPointerMove, { passive: true });
+    document.addEventListener('pointerdown', onDesktopPointerDown, { passive: true });
     document.documentElement.addEventListener('mouseleave', onDesktopPointerLeave);
     window.addEventListener('blur', onDesktopPointerLeave);
     window.addEventListener('resize', resizeAmbientCanvas, { passive: true });
@@ -1559,7 +2030,14 @@
       });
 
       if (document.body) {
+        let wasTempleOpen = document.body.classList.contains('is-temple-open');
         bodyPauseObserver = new MutationObserver(() => {
+          const nowTempleOpen = document.body.classList.contains('is-temple-open');
+          syncRoomBackdrop();
+          if (wasTempleOpen && !nowTempleOpen) {
+            scheduleActiveViewReveal();
+          }
+          wasTempleOpen = nowTempleOpen;
           if (shouldRunAmbientLoop()) {
             startAmbientLoopIfAllowed();
           } else {
@@ -1581,8 +2059,11 @@
     stopAmbientLoop();
     desktopFXActive = false;
     pointerInside = false;
+    ptrVelX = 0;
+    ptrVelY = 0;
 
     document.removeEventListener('pointermove', onDesktopPointerMove);
+    document.removeEventListener('pointerdown', onDesktopPointerDown);
     document.documentElement.removeEventListener('mouseleave', onDesktopPointerLeave);
     window.removeEventListener('blur', onDesktopPointerLeave);
     window.removeEventListener('resize', resizeAmbientCanvas);
@@ -1608,13 +2089,23 @@
       ambientCanvas.style.removeProperty('width');
       ambientCanvas.style.removeProperty('height');
     }
+    resetRoomParallax();
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Specular Glint + Tilt 3D sutil (±2.5° máx)
+  // 6. Specular Sheen delegado (--card-mx / --card-my) + Tilt 3D (±2.0° máx)
   // ---------------------------------------------------------------------------
-  let tiltBoundEls = [];
-  let tiltActive = false;
+  let appMainEl = null;
+  let cardFXActive = false;
+  let activeSheenCard = null;
+  let activeTiltEl = null;
+
+  function clearCardSheen(el) {
+    if (!el) return;
+    el.classList.remove('has-card-sheen');
+    el.style.removeProperty('--card-mx');
+    el.style.removeProperty('--card-my');
+  }
 
   function resetTiltElement(el) {
     if (!el) return;
@@ -1625,66 +2116,298 @@
     el.style.removeProperty('--gy');
   }
 
-  function onTiltPointerMove(e) {
-    if (!isDesktopFXAllowed() || e.pointerType === 'touch') return;
-    const el = e.currentTarget;
-    if (!el) return;
+  function clearAllActiveCardFX() {
+    if (activeSheenCard) {
+      clearCardSheen(activeSheenCard);
+      activeSheenCard = null;
+    }
+    if (activeTiltEl) {
+      resetTiltElement(activeTiltEl);
+      activeTiltEl = null;
+    }
+  }
 
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+  function updateCardInteractionFX(e) {
+    if (!isDesktopFXAllowed() || e.pointerType === 'touch') {
+      clearAllActiveCardFX();
+      return;
+    }
+    if (!appMainEl || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
 
-    const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-    const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
 
-    el.style.setProperty('--gx', `${(nx * 100).toFixed(2)}%`);
-    el.style.setProperty('--gy', `${(ny * 100).toFixed(2)}%`);
-
-    if (el.matches(':focus-within')) {
-      el.style.setProperty('--rx', '0deg');
-      el.style.setProperty('--ry', '0deg');
-    } else {
-      const ry = (nx - 0.5) * (MAX_TILT_DEG * 2);
-      const rx = (0.5 - ny) * (MAX_TILT_DEG * 2);
-      el.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
-      el.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+    // A. Brillo especular delegado (.has-card-sheen + --card-mx / --card-my)
+    const sheenCard = target.closest(CARD_SHEEN_SELECTOR);
+    if (sheenCard && appMainEl.contains(sheenCard)) {
+      if (activeSheenCard && activeSheenCard !== sheenCard) {
+        clearCardSheen(activeSheenCard);
+      }
+      const rect = sheenCard.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const mx = clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100);
+        const my = clamp(((e.clientY - rect.top) / rect.height) * 100, 0, 100);
+        sheenCard.style.setProperty('--card-mx', `${mx.toFixed(1)}%`);
+        sheenCard.style.setProperty('--card-my', `${my.toFixed(1)}%`);
+        sheenCard.classList.add('has-card-sheen');
+        activeSheenCard = sheenCard;
+      }
+    } else if (activeSheenCard) {
+      clearCardSheen(activeSheenCard);
+      activeSheenCard = null;
     }
 
-    el.classList.add('is-fx-glint');
+    // B. Tilt 3D sutil ampliado (±2.0° máx, delegado sin fugas)
+    const tiltCard = target.closest(TILT_SELECTOR);
+    if (tiltCard && appMainEl.contains(tiltCard)) {
+      if (activeTiltEl && activeTiltEl !== tiltCard) {
+        resetTiltElement(activeTiltEl);
+      }
+      const rect = tiltCard.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+        const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+        tiltCard.style.setProperty('--gx', `${(nx * 100).toFixed(2)}%`);
+        tiltCard.style.setProperty('--gy', `${(ny * 100).toFixed(2)}%`);
+
+        if (tiltCard.matches(':focus-within')) {
+          tiltCard.style.setProperty('--rx', '0deg');
+          tiltCard.style.setProperty('--ry', '0deg');
+        } else {
+          const ry = (nx - 0.5) * (MAX_TILT_DEG * 2);
+          const rx = (0.5 - ny) * (MAX_TILT_DEG * 2);
+          tiltCard.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+          tiltCard.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+        }
+
+        tiltCard.classList.add('is-fx-glint');
+        activeTiltEl = tiltCard;
+      }
+    } else if (activeTiltEl) {
+      resetTiltElement(activeTiltEl);
+      activeTiltEl = null;
+    }
   }
 
-  function onTiltFocusIn(e) {
-    const el = e.currentTarget;
-    if (!el || !el.classList.contains('is-fx-glint')) return;
-    el.style.setProperty('--rx', '0deg');
-    el.style.setProperty('--ry', '0deg');
+  function onAppMainPointerOut(e) {
+    const related = e.relatedTarget;
+    if (
+      activeSheenCard &&
+      (!related || !(related instanceof Node) || !activeSheenCard.contains(related))
+    ) {
+      clearCardSheen(activeSheenCard);
+      activeSheenCard = null;
+    }
+    if (
+      activeTiltEl &&
+      (!related || !(related instanceof Node) || !activeTiltEl.contains(related))
+    ) {
+      resetTiltElement(activeTiltEl);
+      activeTiltEl = null;
+    }
   }
 
-  function onTiltPointerLeave(e) {
-    resetTiltElement(e.currentTarget);
+  function onAppMainFocusIn(e) {
+    if (!activeTiltEl || !activeTiltEl.classList.contains('is-fx-glint')) return;
+    if (e.target instanceof Node && activeTiltEl.contains(e.target)) {
+      activeTiltEl.style.setProperty('--rx', '0deg');
+      activeTiltEl.style.setProperty('--ry', '0deg');
+    }
   }
 
   function activateTiltFX() {
-    if (tiltActive) return;
-    tiltBoundEls = Array.from(document.querySelectorAll(TILT_SELECTOR));
-    if (tiltBoundEls.length === 0) return;
-    tiltActive = true;
-    for (const el of tiltBoundEls) {
-      el.addEventListener('pointermove', onTiltPointerMove, { passive: true });
-      el.addEventListener('pointerleave', onTiltPointerLeave);
-      el.addEventListener('focusin', onTiltFocusIn);
-    }
+    if (cardFXActive) return;
+    appMainEl = document.querySelector('.app-main');
+    if (!appMainEl) return;
+
+    cardFXActive = true;
+    appMainEl.addEventListener('pointermove', updateCardInteractionFX, { passive: true });
+    appMainEl.addEventListener('pointerover', updateCardInteractionFX, { passive: true });
+    appMainEl.addEventListener('pointerout', onAppMainPointerOut, { passive: true });
+    appMainEl.addEventListener('pointerleave', clearAllActiveCardFX);
+    appMainEl.addEventListener('focusin', onAppMainFocusIn);
   }
 
   function destroyTiltFX() {
-    if (!tiltActive) return;
-    tiltActive = false;
-    for (const el of tiltBoundEls) {
-      el.removeEventListener('pointermove', onTiltPointerMove);
-      el.removeEventListener('pointerleave', onTiltPointerLeave);
-      el.removeEventListener('focusin', onTiltFocusIn);
-      resetTiltElement(el);
+    if (!cardFXActive) {
+      clearAllActiveCardFX();
+      return;
     }
-    tiltBoundEls = [];
+    cardFXActive = false;
+    if (appMainEl) {
+      appMainEl.removeEventListener('pointermove', updateCardInteractionFX);
+      appMainEl.removeEventListener('pointerover', updateCardInteractionFX);
+      appMainEl.removeEventListener('pointerout', onAppMainPointerOut);
+      appMainEl.removeEventListener('pointerleave', clearAllActiveCardFX);
+      appMainEl.removeEventListener('focusin', onAppMainFocusIn);
+    }
+    clearAllActiveCardFX();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6B. Entradas cinéticas escalonadas (garantía 0 elementos ocultos)
+  // ---------------------------------------------------------------------------
+  let revealObserver = null;
+  let revealDomObserver = null;
+  let revealScheduledRaf = 0;
+  let revealWatchdogTimer = 0;
+  let revealObserved = new WeakSet();
+  let revealDone = new WeakSet();
+
+  function finishRevealElement(el) {
+    if (!el) return;
+    el.classList.remove('fx-enter', 'fx-animate-in');
+    el.style.removeProperty('--fx-delay');
+  }
+
+  function animateRevealElement(el, staggerIndex) {
+    if (!el || !el.isConnected) return;
+    if (reducedMotionMQ.matches) {
+      finishRevealElement(el);
+      return;
+    }
+    revealDone.add(el);
+    const delayMs = Math.min(Math.max(0, staggerIndex || 0), 5) * 24;
+    el.style.setProperty('--fx-delay', `${delayMs}ms`);
+    el.classList.remove('fx-enter', 'fx-animate-in');
+    void el.offsetWidth;
+    el.classList.add('fx-enter', 'fx-animate-in');
+
+    let settled = false;
+    const onAnimEnd = (ev) => {
+      if (ev && ev.target !== el) return;
+      cleanup();
+    };
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      el.removeEventListener('animationend', onAnimEnd);
+      finishRevealElement(el);
+    };
+    el.addEventListener('animationend', onAnimEnd);
+    window.setTimeout(cleanup, REVEAL_WATCHDOG_MS + delayMs + 60);
+  }
+
+  function sweepRevealSafety() {
+    revealWatchdogTimer = 0;
+    const container = document.querySelector('.app-main');
+    if (!container) return;
+    const nodes = container.querySelectorAll(REVEAL_SELECTOR);
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      el.classList.remove('fx-enter', 'fx-animate-in');
+      el.style.removeProperty('--fx-delay');
+    }
+  }
+
+  function observeRevealCandidates(resetViewReveals) {
+    const container = document.querySelector('.app-main');
+    if (!container) return;
+
+    if (reducedMotionMQ.matches || typeof IntersectionObserver !== 'function') {
+      sweepRevealSafety();
+      return;
+    }
+
+    if (!revealObserver) {
+      revealObserver = new IntersectionObserver(
+        (entries) => {
+          let batchIdx = 0;
+          for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            if (!entry.isIntersecting) continue;
+            const target = entry.target;
+            revealObserver.unobserve(target);
+            if (!revealDone.has(target)) {
+              animateRevealElement(target, batchIdx++);
+            }
+          }
+        },
+        { threshold: 0.04, rootMargin: '0px 0px -12px 0px' }
+      );
+    }
+
+    const activeView = container.querySelector('.view.is-active') || container;
+    const candidates = activeView.querySelectorAll(REVEAL_SELECTOR);
+    const vh = window.innerHeight || 800;
+    let visibleIdx = 0;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (resetViewReveals) {
+        revealDone.delete(el);
+        revealObserved.delete(el);
+      }
+      if (revealDone.has(el)) continue;
+
+      const rect = el.getBoundingClientRect();
+      const inViewNow = rect.height > 0 && rect.top < vh * 1.04 && rect.bottom > -20;
+      if (inViewNow) {
+        animateRevealElement(el, visibleIdx++);
+      } else if (!revealObserved.has(el)) {
+        revealObserved.add(el);
+        revealObserver.observe(el);
+      }
+    }
+
+    if (revealWatchdogTimer) {
+      clearTimeout(revealWatchdogTimer);
+    }
+    revealWatchdogTimer = window.setTimeout(sweepRevealSafety, REVEAL_WATCHDOG_MS);
+  }
+
+  function scheduleActiveViewReveal() {
+    if (revealScheduledRaf) return;
+    revealScheduledRaf = window.requestAnimationFrame(() => {
+      revealScheduledRaf = 0;
+      observeRevealCandidates(true);
+    });
+  }
+
+  function initKineticReveals() {
+    const container = document.querySelector('.app-main');
+    if (!container) return;
+
+    if (reducedMotionMQ.matches || typeof IntersectionObserver !== 'function') {
+      sweepRevealSafety();
+      return;
+    }
+
+    observeRevealCandidates(false);
+
+    if (!revealDomObserver && typeof MutationObserver === 'function') {
+      revealDomObserver = new MutationObserver(() => {
+        if (reducedMotionMQ.matches) return;
+        if (revealScheduledRaf) return;
+        revealScheduledRaf = window.requestAnimationFrame(() => {
+          revealScheduledRaf = 0;
+          observeRevealCandidates(false);
+        });
+      });
+      revealDomObserver.observe(container, { childList: true, subtree: true });
+    }
+  }
+
+  function destroyKineticReveals() {
+    if (revealScheduledRaf) {
+      window.cancelAnimationFrame(revealScheduledRaf);
+      revealScheduledRaf = 0;
+    }
+    if (revealWatchdogTimer) {
+      clearTimeout(revealWatchdogTimer);
+      revealWatchdogTimer = 0;
+    }
+    if (revealObserver) {
+      revealObserver.disconnect();
+      revealObserver = null;
+    }
+    if (revealDomObserver) {
+      revealDomObserver.disconnect();
+      revealDomObserver = null;
+    }
+    revealObserved = new WeakSet();
+    revealDone = new WeakSet();
+    sweepRevealSafety();
   }
 
   function syncDesktopCapabilities() {
@@ -1747,7 +2470,10 @@
     }
 
     if (typeof MutationObserver === 'function') {
-      tabObserver = new MutationObserver(scheduleTabIndicatorUpdate);
+      tabObserver = new MutationObserver(() => {
+        scheduleTabIndicatorUpdate();
+        syncRoomBackdrop();
+      });
       const tabBtns = tabNavEl.querySelectorAll('.tab-btn');
       for (const btn of tabBtns) {
         tabObserver.observe(btn, { attributes: true, attributeFilter: ['class'] });
@@ -1990,13 +2716,15 @@
       return;
     }
 
-    // Pestañas: whoosh + indicador deslizante
+    // Pestañas: whoosh + indicador deslizante + cámara de fondo
     const tabBtn = target.closest('[data-tab]');
     if (tabBtn) {
       const meta = captureMeta.get(tabBtn);
       if (!meta || !meta.wasActive) {
         playWhooshTab();
       }
+      const tabKey = (tabBtn.getAttribute('data-tab') || '').trim().toLowerCase();
+      syncRoomBackdrop(VALID_ROOMS.has(tabKey) ? tabKey : undefined);
       scheduleTabIndicatorUpdate();
       return;
     }
@@ -2158,10 +2886,13 @@
   // ---------------------------------------------------------------------------
   function init() {
     popLayerEl = document.getElementById('fx-pop-layer');
+    roomBackdropEl = document.getElementById('room-backdrop');
 
     initIntro();
+    syncRoomBackdrop();
     syncDesktopCapabilities();
     initTabIndicator();
+    initKineticReveals();
     initReadOnlyObservers();
 
     document.addEventListener('click', onDocumentClickCapture, true);
@@ -2180,6 +2911,9 @@
       }
       if (reducedMotionMQ.matches) {
         stopIntroVideo();
+        destroyKineticReveals();
+      } else {
+        initKineticReveals();
       }
       syncDesktopCapabilities();
       scheduleTabIndicatorUpdate();
