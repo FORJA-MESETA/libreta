@@ -2,9 +2,10 @@
   'use strict';
 
   /* ==========================================================================
-     FORJA MESETA v10 — fx.js (Aislado, cero mutaciones de datos)
+     FORJA MESETA v11 — fx.js (Aislado, cero mutaciones de datos)
      - Intro interactiva «Puerta del Templo» con Zoom 3D en cada apertura.
      - Embers canvas desktop-only, audio forja 3 etapas, hook opcional de vídeo.
+     - Evento temprano forja:intro-preparing para 0 flash antes de abrir puerta.
      - Solo lectura; sin escrituras de almacenamiento, sin llamadas de red,
        sin inserción HTML cruda ni ejecución dinámica.
      ========================================================================== */
@@ -485,6 +486,32 @@
         osc.start(t);
         osc.stop(t + 1.5);
       }
+    } catch {
+      // Audio error ignored
+    }
+  }
+
+  function playStationHover() {
+    if (!isSoundAllowed() || !canPlayChannel('stationHover', 95)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1680, t);
+      osc.frequency.exponentialRampToValueAtTime(1180, t + 0.024);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.024, t + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.034);
     } catch {
       // Audio error ignored
     }
@@ -1061,6 +1088,7 @@
     if (!introEl || introPhase !== 'ready') return;
     introPhase = 'entering';
     pendingIntroOutcome = 'entered';
+    window.dispatchEvent(new CustomEvent('forja:intro-preparing'));
 
     clearIntroTimers();
     unbindIntroKeyListener();
@@ -1089,6 +1117,7 @@
     if (!introEl || introPhase !== 'ready') return;
     introPhase = 'skipping';
     pendingIntroOutcome = 'skipped';
+    window.dispatchEvent(new CustomEvent('forja:intro-preparing'));
 
     clearIntroTimers();
     unbindIntroKeyListener();
@@ -1150,6 +1179,7 @@
     pendingIntroOutcome = null;
     stopAmbientLoop(); // 100% GPU para la puerta mientras esté visible
     resetDoorParallaxVars();
+    window.dispatchEvent(new CustomEvent('forja:intro-preparing'));
 
     introEl.classList.remove('is-entering', 'is-skipping', 'is-playing', 'is-exiting', 'has-intro-video');
     introEl.style.pointerEvents = '';
@@ -1535,6 +1565,7 @@
           } else {
             stopAmbientLoop();
           }
+          scheduleTabIndicatorUpdate();
         });
         bodyPauseObserver.observe(document.body, {
           attributes: true,
@@ -2162,6 +2193,7 @@
   // API pública mínima para temple.js
   window.ForjaFX = {
     playStationClick,
+    playStationHover,
     replayIntro: () => openDoorIntro({ replay: true }),
   };
 
