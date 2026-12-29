@@ -10,23 +10,23 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=13">
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=13">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=13">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=13">
+  <link rel="manifest" href="./manifest.json?v=14">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=14">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=14">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=14">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=13">
-  <link rel="stylesheet" href="./temple.css?v=13">
-  <link rel="stylesheet" href="./sanctuary.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=14">
+  <link rel="stylesheet" href="./temple.css?v=14">
+  <link rel="stylesheet" href="./sanctuary.css?v=14">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./app.js?v=13" defer></script>
-  <script src="./cloud.js?v=13" defer></script>
-  <script src="./fx.js?v=13" defer></script>
-  <script src="./temple.js?v=13" defer></script>
+  <script src="./app.js?v=14" defer></script>
+  <script src="./cloud.js?v=14" defer></script>
+  <script src="./fx.js?v=14" defer></script>
+  <script src="./temple.js?v=14" defer></script>
 </head>
 <body>
   <div id="room-backdrop" class="room-backdrop" data-room="hoy" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
@@ -42,8 +42,12 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="brand-group">
-        <div class="brand-mark" aria-hidden="true">
-          <img src="./assets/forja-crest.png?v=13" alt="" width="44" height="44" decoding="async">
+        <div class="brand-mark forja-logo-anim forja-logo-crest" aria-hidden="true">
+          <span class="forja-fire-aura" aria-hidden="true"></span>
+          <img src="./assets/forja-crest.png?v=14" alt="" width="44" height="44" decoding="async">
+          <span class="forja-fire-sheen" aria-hidden="true"></span>
+          <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
+          <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
         </div>
         <div>
           <h1 class="brand-title">Forja Meseta</h1>
@@ -739,7 +743,13 @@
     <div class="dialog-form">
       <div class="auth-hero">
         <button type="button" id="auth-close-btn" class="icon-btn auth-close-btn" aria-label="Cerrar ventana de cuenta">×</button>
-        <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=13" alt="Emblema Forja" width="92" height="92" decoding="async">
+        <div class="auth-hero-logo-shell forja-logo-anim forja-logo-full">
+          <span class="forja-fire-aura" aria-hidden="true"></span>
+          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=14" alt="Emblema Forja" width="92" height="92" decoding="async">
+          <span class="forja-fire-sheen" aria-hidden="true"></span>
+          <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
+          <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
+        </div>
         <h3 id="auth-dialog-title" class="auth-hero-title">FORJA MESETA</h3>
         <p class="auth-hero-sub">TEMPLO PRIVADO · HIERRO, MÚSCULO &amp; POTENCIA</p>
       </div>
@@ -955,7 +965,13 @@
           <circle class="forge-ring-track" cx="100" cy="100" r="90" stroke="rgba(242, 239, 233, 0.14)" stroke-width="2.5"/>
           <circle class="forge-ring-progress" cx="100" cy="100" r="90" stroke="url(#forge-ring-grad)" stroke-width="3.2" stroke-linecap="round"/>
         </svg>
-        <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=13" alt="" width="134" height="134" aria-hidden="true" decoding="async">
+        <div class="forge-intro-emblem-shell forja-logo-anim forja-logo-crest" aria-hidden="true">
+          <span class="forja-fire-aura" aria-hidden="true"></span>
+          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=14" alt="" width="134" height="134" aria-hidden="true" decoding="async">
+          <span class="forja-fire-sheen" aria-hidden="true"></span>
+          <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
+          <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="forge-intro-sparks" aria-hidden="true">
         <i class="forge-spark" style="--i:0;--ang:8deg;--dist:126px"></i>
