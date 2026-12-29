@@ -1,21 +1,25 @@
-/* Forja Meseta v12 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v13 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v12';
-const RUNTIME_CACHE = 'forja-runtime-v12';
+const CACHE_VERSION = 'forja-shell-v13';
+const RUNTIME_CACHE = 'forja-runtime-v13';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=12',
-  './temple.css?v=12',
-  './sanctuary.css?v=12',
-  './app.js?v=12',
-  './cloud.js?v=12',
-  './fx.js?v=12',
-  './temple.js?v=12',
-  './manifest.json?v=12',
-  './icon.svg',
+  './styles.css?v=13',
+  './temple.css?v=13',
+  './sanctuary.css?v=13',
+  './app.js?v=13',
+  './cloud.js?v=13',
+  './fx.js?v=13',
+  './temple.js?v=13',
+  './manifest.json?v=13',
+  './icon.svg?v=13',
+  './assets/forja-crest.png?v=13',
+  './assets/icon-192.png?v=13',
+  './assets/icon-512.png?v=13',
+  './assets/apple-touch-icon.png?v=13',
   './assets/gym-door.jpg',
   './assets/temple-hall.jpg',
 ];
@@ -256,10 +260,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=12 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=13 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '12' &&
+    url.searchParams.get('v') === '13' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
