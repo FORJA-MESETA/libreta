@@ -673,6 +673,39 @@ body:not(.is-temple-open) .tab-nav .tab-btn.is-active {
   border-top: 3px solid var(--accent);
 }
 
+.doctrine-list {
+  gap: 0.46rem;
+  line-height: 1.48;
+}
+
+.doctrine-list li {
+  overflow-wrap: break-word;
+}
+
+.doctrine-list em {
+  font-style: italic;
+  color: var(--ink);
+}
+
+[data-theme="light"] .doctrine-list,
+[data-palette="tiza"] .doctrine-list {
+  color: #2E2A25;
+}
+
+[data-theme="light"] .doctrine-list strong,
+[data-palette="tiza"] .doctrine-list strong,
+[data-theme="light"] .doctrine-list em,
+[data-palette="tiza"] .doctrine-list em {
+  color: #161513;
+}
+
+[data-theme="light"] .doctrine-list code,
+[data-palette="tiza"] .doctrine-list code {
+  background: rgba(226, 218, 204, 0.92);
+  border-color: rgba(132, 104, 70, 0.36);
+  color: #6B4604;
+}
+
 .rest-day-card {
   border-style: dashed;
   border-width: 1.5px;
@@ -1746,7 +1779,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   transform: translate(-50%, -50%) rotate(-16deg);
 }
 
-/* 1. Cabecera (.brand-mark) */
+/* 1. Cabecera (.brand-mark): 44px móvil, 50px escritorio >= 720px */
 .brand-mark {
   width: 44px;
   height: 44px;
@@ -1764,6 +1797,18 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   border-radius: 9px;
 }
 
+@media (min-width: 720px) {
+  .brand-mark {
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+  }
+
+  .brand-mark img {
+    border-radius: 10px;
+  }
+}
+
 .brand-group:hover .brand-mark {
   transform: scale(1.04);
   box-shadow:
@@ -1771,17 +1816,17 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
     0 8px 18px rgba(0, 0, 0, 0.54);
 }
 
-/* 2. Pantalla de acceso (.auth-hero-logo-shell) */
+/* 2. Pantalla de acceso (.auth-hero-logo-shell): 112px */
 .auth-hero-logo-shell {
-  width: 96px;
-  height: 96px;
+  width: 112px;
+  height: 112px;
   padding: 2.5px;
-  border-radius: 20px;
+  border-radius: 22px;
   border: 1px solid rgba(255, 98, 34, 0.55);
-  margin-bottom: 0.28rem;
+  margin-bottom: 0.32rem;
   box-shadow:
-    0 0 26px color-mix(in srgb, var(--accent) 48%, transparent),
-    0 12px 28px rgba(0, 0, 0, 0.72);
+    0 0 28px color-mix(in srgb, var(--accent) 48%, transparent),
+    0 12px 30px rgba(0, 0, 0, 0.72);
 }
 
 .auth-hero-logo-shell img.auth-hero-logo {
@@ -1789,24 +1834,54 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   height: 100%;
   margin: 0;
   border: 0;
-  border-radius: 17px;
+  border-radius: 19px;
   box-shadow: none;
   filter: none;
 }
 
-/* 3. Puerta 3D (#forge-intro .forge-intro-emblem-shell) */
+/* 3. Puerta 3D (#forge-intro .forge-intro-emblem-shell 176px + aro 236px) */
+#forge-intro .door-crest-wrap {
+  top: 22%;
+  width: 236px;
+  height: 236px;
+}
+
+#forge-intro .forge-intro-ring {
+  width: 236px;
+  height: 236px;
+}
+
 #forge-intro .forge-intro-emblem-shell {
   position: relative;
-  width: 136px;
-  height: 136px;
-  padding: 3px;
+  width: 176px;
+  height: 176px;
+  padding: 3.5px;
   border-radius: 50%;
   border: 1px solid rgba(255, 112, 38, 0.62);
   box-shadow:
     0 0 0 3px rgba(9, 9, 11, 0.86),
-    0 0 30px color-mix(in srgb, var(--accent) 55%, transparent),
-    0 14px 36px rgba(0, 0, 0, 0.9);
+    0 0 34px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 16px 40px rgba(0, 0, 0, 0.9);
   animation: forjaEmblemPulse 4.4s ease-in-out infinite;
+}
+
+@media (max-width: 520px) {
+  #forge-intro .door-crest-wrap {
+    top: 20%;
+    width: 196px;
+    height: 196px;
+  }
+
+  #forge-intro .forge-intro-ring {
+    width: 196px;
+    height: 196px;
+  }
+
+  #forge-intro .forge-intro-emblem-shell {
+    width: 144px;
+    height: 144px;
+    padding: 3px;
+  }
 }
 
 #forge-intro .forge-intro-emblem-shell img.forge-intro-emblem {
