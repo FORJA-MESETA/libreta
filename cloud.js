@@ -11,7 +11,7 @@
   const MAX_SYNC_ATTEMPTS = 4;
   const AUTH_TOKEN_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
   // Copias y restos locales que también contienen entrenamientos.
-  const LOCAL_COPY_KEYS = ['forja_backups_v1', 'forja_corrupt_v1'];
+  const LOCAL_COPY_KEYS = ['forja_backups_v1', 'forja_corrupt_v1', 'forja_series_v1'];
   const REQUIRE_AUTH = true;
 
   const $ = (sel) => document.querySelector(sel);

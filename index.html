@@ -10,25 +10,26 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=19">
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=19">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=19">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=19">
+  <link rel="manifest" href="./manifest.json?v=20">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=20">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=19">
-  <link rel="stylesheet" href="./temple.css?v=19">
-  <link rel="stylesheet" href="./sanctuary.css?v=19">
+  <link rel="stylesheet" href="./styles.css?v=20">
+  <link rel="stylesheet" href="./temple.css?v=20">
+  <link rel="stylesheet" href="./sanctuary.css?v=20">
+  <link rel="stylesheet" href="./hoy.css?v=20">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./sync-core.js?v=19" defer></script>
-  <script src="./app.js?v=19" defer></script>
-  <script src="./cloud.js?v=19" defer></script>
-  <script src="./fx.js?v=19" defer></script>
-  <script src="./temple.js?v=19" defer></script>
-  <script src="./logo-showcase.js?v=19" defer></script>
+  <script src="./sync-core.js?v=20" defer></script>
+  <script src="./app.js?v=20" defer></script>
+  <script src="./cloud.js?v=20" defer></script>
+  <script src="./fx.js?v=20" defer></script>
+  <script src="./temple.js?v=20" defer></script>
+  <script src="./logo-showcase.js?v=20" defer></script>
 </head>
 <body>
   <div id="room-backdrop" class="room-backdrop" data-room="hoy" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
@@ -46,7 +47,7 @@
       <div class="brand-group">
         <button type="button" class="brand-mark forja-logo-anim forja-logo-crest forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img src="./assets/forja-crest.png?v=19" alt="" width="50" height="50" decoding="async">
+          <img src="./assets/forja-crest.png?v=20" alt="" width="50" height="50" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -59,35 +60,7 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" id="btn-temple-toggle" class="btn-temple-toggle" aria-label="Abrir o cerrar Vista Templo" aria-pressed="false" title="Vista Templo">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 21h18"/>
-            <path d="M5 21V9.5L12 4l7 5.5V21"/>
-            <path d="M9 21v-6a3 3 0 0 1 6 0v6"/>
-          </svg>
-          <span class="temple-toggle-label">Templo</span>
-        </button>
         <span id="header-week-badge" class="week-badge" title="Resumen semanal">0 series</span>
-        <div id="palette-switcher" class="palette-switcher" role="group" aria-label="Selector rápido de paleta férrica">
-          <button type="button" class="palette-dot is-active" data-palette="hierro" aria-label="Paleta Hierro" title="Hierro"></button>
-          <button type="button" class="palette-dot" data-palette="bronce" aria-label="Paleta Bronce" title="Bronce"></button>
-          <button type="button" class="palette-dot" data-palette="titanio" aria-label="Paleta Titanio" title="Titanio"></button>
-          <button type="button" class="palette-dot" data-palette="oro" aria-label="Paleta Oro" title="Oro"></button>
-          <button type="button" class="palette-dot" data-palette="tiza" aria-label="Paleta Tiza" title="Tiza"></button>
-        </div>
-        <button type="button" class="icon-btn header-sound-btn" id="header-sound-btn" aria-label="Activar o silenciar sonido" title="Sonido">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-          </svg>
-        </button>
-        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Cambiar tema hierro o tiza" title="Cambiar tema">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-          </svg>
-        </button>
         <button type="button" class="btn-account" id="auth-open-btn" aria-label="Abrir cuenta y sincronización en la nube">
           <span class="sync-dot" id="sync-dot" aria-hidden="true"></span>
           <span id="auth-btn-label">Cuenta</span>
@@ -229,18 +202,12 @@
     <main class="app-main">
       <!-- ==================== HOY ==================== -->
       <section class="view is-active" id="view-hoy" aria-label="Sesión de hoy">
-        <div class="hero-banner room-banner room-banner-hoy" aria-label="Templo del Hierro">
-          <div class="hero-banner-content">
-            <span class="hero-eyebrow">SANGRE · ACERO · HIPERTROFIA</span>
-            <h2 class="hero-title">TEMPLO DEL HIERRO</h2>
-            <p class="hero-sub">Hierro pesado · Músculo denso · Testosterona y sobrecarga brutal</p>
-          </div>
-        </div>
+        <div class="hoy-grid">
+        <div class="hoy-main">
         <div id="editing-date-banner" class="editing-banner" hidden>
           <span id="editing-date-label"></span>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-back-today">Volver a hoy</button>
         </div>
-        <div id="coach-banner" class="coach-banner" role="status" aria-live="polite"></div>
         <div id="drafts-bar" class="drafts-bar" hidden aria-label="Borradores pendientes"></div>
         <div class="session-controls">
           <div class="split-switcher" id="split-switcher" role="group" aria-label="Seleccionar día de rutina">
@@ -258,21 +225,8 @@
             </button>
           </div>
 
-          <article id="legend-card" class="legend-card" aria-label="Leyenda del culturismo">
-            <div class="legend-top">
-              <span id="legend-monogram" class="legend-monogram" aria-hidden="true">AS</span>
-              <div class="legend-meta">
-                <strong id="legend-name" class="legend-name">Arnold Schwarzenegger</strong>
-                <span id="legend-era" class="legend-era">Era Dorada</span>
-                <span id="legend-style" class="legend-style">Alto volumen &amp; Split Arnold</span>
-              </div>
-              <button type="button" id="btn-next-legend" class="btn btn-ghost btn-sm legend-next-btn">Siguiente leyenda →</button>
-            </div>
-            <blockquote id="legend-quote" class="legend-quote">«Aplica el volumen con intención y disfruta del hierro.»</blockquote>
-          </article>
-
           <div class="date-row">
-            <label for="session-date" class="field-label">Fecha de la sesión</label>
+            <label for="session-date" class="sr-only">Fecha de la sesión</label>
             <div class="date-row-controls">
               <input type="date" id="session-date" class="date-input">
               <button type="button" class="btn btn-ghost btn-rest-day" id="btn-toggle-rest-day">Marcar descanso</button>
@@ -280,45 +234,11 @@
           </div>
         </div>
 
-        <div id="last-session-hint" class="hint-card" role="note">
-          Sin registros previos para este día. Empieza anotando tus series efectivas.
-        </div>
-
-        <section class="timer-bar" aria-label="Temporizador de descanso">
-          <div class="timer-main">
-            <span class="timer-label">Descanso</span>
-            <output id="timer-display" class="timer-display" aria-live="off">01:30</output>
-          </div>
-          <div class="timer-presets" role="group" aria-label="Tiempos rápidos">
-            <button type="button" class="preset-btn" data-timer="20">20s</button>
-            <button type="button" class="preset-btn is-active" data-timer="90">1:30</button>
-            <button type="button" class="preset-btn" data-timer="120">2:00</button>
-            <button type="button" class="preset-btn" data-timer="180">3:00</button>
-          </div>
-          <div class="timer-actions">
-            <button type="button" id="timer-toggle" class="btn btn-primary btn-sm">Iniciar</button>
-            <button type="button" id="timer-reset" class="btn btn-ghost btn-sm">Reiniciar</button>
-          </div>
-        </section>
-
-        <div id="superset-bar" class="superset-bar" hidden aria-label="Flujo guiado de biserie"></div>
-
         <div class="section-head">
-          <h2 class="section-title">Ejercicios</h2>
+          <h2 id="session-focus" class="section-title">Ejercicios</h2>
           <div class="section-head-meta">
-            <span id="session-status-badge" class="session-status-badge" aria-live="polite">Borrador sin guardar</span>
-            <span class="section-meta">Series directas</span>
+            <span id="session-status-badge" class="session-status-badge" aria-live="polite">Sin empezar</span>
           </div>
-        </div>
-
-        <div id="log-mode-tabs" class="log-mode-tabs" role="tablist" aria-label="Modo de registro">
-          <button type="button" class="log-mode-btn is-active" data-log-mode="exercises" role="tab" aria-selected="true">Por ejercicios</button>
-          <button type="button" class="log-mode-btn" data-log-mode="quick" role="tab" aria-selected="false">Modo rápido (por músculo)</button>
-        </div>
-
-        <div class="session-quick-actions">
-          <button type="button" id="btn-copy-prev-loads" class="btn btn-ghost btn-sm btn-copy-prev">Copiar cargas prev.</button>
-          <button type="button" id="btn-start-quick-clean" class="btn btn-ghost btn-sm" hidden>Empezar rápido desde 0</button>
         </div>
 
         <div id="rest-day-card" class="rest-day-card" hidden>Día marcado como descanso. Recuperación y crecimiento.</div>
@@ -333,6 +253,47 @@
         <button type="button" id="btn-add-exercise" class="btn btn-ghost btn-block add-exercise-btn">
           + Añadir ejercicio
         </button>
+
+        <div id="superset-bar" class="superset-bar" hidden aria-label="Flujo guiado de biserie"></div>
+
+        <div class="session-quick-actions">
+          <button type="button" id="btn-copy-prev-loads" class="btn btn-ghost btn-sm btn-copy-prev">Copiar cargas prev.</button>
+          <button type="button" id="btn-start-quick-clean" class="btn btn-ghost btn-sm" hidden>Empezar rápido desde 0</button>
+        </div>
+
+        <div id="log-mode-tabs" class="log-mode-tabs" role="tablist" aria-label="Modo de registro">
+          <button type="button" class="log-mode-btn is-active" data-log-mode="exercises" role="tab" aria-selected="true">Por ejercicios</button>
+          <button type="button" class="log-mode-btn" data-log-mode="quick" role="tab" aria-selected="false">Modo rápido (por músculo)</button>
+        </div>
+
+        <div id="coach-banner" class="coach-banner" role="status" aria-live="polite"></div>
+        </div>
+
+        <aside class="hoy-side" aria-label="Descanso, referencia y notas">
+        <section class="timer-bar" aria-label="Descanso y fin de la sesión">
+          <div class="timer-main">
+            <span class="timer-label">Descanso</span>
+            <button type="button" id="timer-expand" class="timer-expand" aria-expanded="false" aria-controls="timer-presets" title="Cambiar el tiempo de descanso">
+              <output id="timer-display" class="timer-display" aria-live="off">01:30</output>
+            </button>
+          </div>
+          <div id="timer-presets" class="timer-presets" role="group" aria-label="Tiempos de descanso">
+            <button type="button" class="preset-btn" data-timer="20">20s</button>
+            <button type="button" class="preset-btn is-active" data-timer="90">1:30</button>
+            <button type="button" class="preset-btn" data-timer="120">2:00</button>
+            <button type="button" class="preset-btn" data-timer="180">3:00</button>
+            <button type="button" id="timer-reset" class="preset-btn">Reiniciar</button>
+          </div>
+          <div class="timer-actions">
+            <button type="button" id="timer-toggle" class="btn">Descansar</button>
+            <button type="button" id="timer-add" class="btn" aria-label="Añadir 30 segundos de descanso">+30 s</button>
+            <button type="button" id="btn-save-session" class="btn btn-finish">Terminar</button>
+          </div>
+        </section>
+
+        <div id="last-session-hint" class="hint-card" role="note">
+          Sin registros previos para este día. Empieza anotando tus series efectivas.
+        </div>
 
         <footer class="session-footer">
           <div class="notes-field">
@@ -360,10 +321,24 @@
             </div>
             <div class="session-footer-actions">
               <button type="button" id="btn-new-blank" class="btn btn-ghost">Limpiar</button>
-              <button type="button" id="btn-save-session" class="btn btn-primary">Guardar sesión</button>
             </div>
           </div>
         </footer>
+
+          <article id="legend-card" class="legend-card" aria-label="Leyenda del culturismo">
+            <div class="legend-top">
+              <span id="legend-monogram" class="legend-monogram" aria-hidden="true">AS</span>
+              <div class="legend-meta">
+                <strong id="legend-name" class="legend-name">Arnold Schwarzenegger</strong>
+                <span id="legend-era" class="legend-era">Era Dorada</span>
+                <span id="legend-style" class="legend-style">Alto volumen &amp; Split Arnold</span>
+              </div>
+              <button type="button" id="btn-next-legend" class="btn btn-ghost btn-sm legend-next-btn">Siguiente leyenda →</button>
+            </div>
+            <blockquote id="legend-quote" class="legend-quote">«Aplica el volumen con intención y disfruta del hierro.»</blockquote>
+          </article>
+        </aside>
+        </div>
 
         <dialog id="add-exercise-dialog" class="exercise-dialog" aria-labelledby="dialog-title">
           <form method="dialog" id="exercise-form" class="dialog-form" novalidate>
@@ -751,7 +726,7 @@
         <button type="button" id="auth-close-btn" class="icon-btn auth-close-btn" aria-label="Cerrar ventana de cuenta">×</button>
         <button type="button" class="auth-hero-logo-shell forja-logo-anim forja-logo-full forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=19" alt="Emblema Forja" width="112" height="112" decoding="async">
+          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=20" alt="Emblema Forja" width="112" height="112" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -975,7 +950,7 @@
         </svg>
         <button type="button" class="forge-intro-emblem-shell forja-logo-anim forja-logo-crest forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=19" alt="" width="176" height="176" aria-hidden="true" decoding="async">
+          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=20" alt="" width="176" height="176" aria-hidden="true" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -1021,7 +996,7 @@
       <div class="showcase-emblem-wrap">
         <div class="showcase-emblem-shell forja-logo-anim forja-logo-full">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="showcase-emblem-img" src="./assets/icon-512.png?v=19" alt="Emblema Forja — Yelmo de Hierro" width="512" height="512" decoding="async">
+          <img class="showcase-emblem-img" src="./assets/icon-512.png?v=20" alt="Emblema Forja — Yelmo de Hierro" width="512" height="512" decoding="async">
           <span class="showcase-metal-glint" aria-hidden="true"></span>
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>

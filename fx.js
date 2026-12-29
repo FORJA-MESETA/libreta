@@ -1095,7 +1095,21 @@
     }
   }
 
+  // La puerta se abre sola una vez por dispositivo; luego, desde «Repetir puerta».
+  function isDoorSeen() {
+    try {
+      return window.localStorage.getItem('forja_puerta_vista') === '1';
+    } catch {
+      return false;
+    }
+  }
+
   function closeDoorIntro() {
+    try {
+      window.localStorage.setItem('forja_puerta_vista', '1');
+    } catch {
+      // sin almacenamiento, volverá a salir
+    }
     clearIntroTimers();
     unbindIntroKeyListener();
     unbindDoorParallax();
@@ -1209,6 +1223,10 @@
     doorSceneEl = document.getElementById('door-scene');
 
     const isReplay = Boolean(options && options.replay);
+    if (!isReplay && isDoorSeen()) {
+      disconnectIntroWaiters();
+      return;
+    }
     if (!isReplay && isBlockedByAuthOrDialog()) {
       bindIntroAuthWaiters();
       return;
@@ -1574,6 +1592,7 @@
     if (document.hidden) return false;
     if (document.body && document.body.classList.contains('auth-locked')) return false;
     if (document.body && document.body.classList.contains('is-temple-open')) return false;
+    if (document.getElementById('view-hoy')?.classList.contains('is-active')) return false; // Hoy: sin animación continua
     return true;
   }
 
@@ -2508,6 +2527,8 @@
       tabObserver = new MutationObserver(() => {
         scheduleTabIndicatorUpdate();
         syncRoomBackdrop();
+        if (shouldRunAmbientLoop()) startAmbientLoopIfAllowed();
+        else stopAmbientLoop();
       });
       const tabBtns = tabNavEl.querySelectorAll('.tab-btn');
       for (const btn of tabBtns) {
