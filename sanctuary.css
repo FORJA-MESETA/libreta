@@ -2132,7 +2132,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
 .showcase-bg-temple {
   position: absolute;
   inset: 0;
-  background-image: url('./assets/showcase-lava-bg.jpg?v=22');
+  background-image: url('./assets/showcase-lava-bg.jpg?v=23');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;
