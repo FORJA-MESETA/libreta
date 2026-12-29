@@ -432,6 +432,15 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+button,
+.btn,
+.tab-btn,
+.temple-station,
+.door-btn-enter,
+.door-btn-skip {
+  touch-action: manipulation;
+}
+
 button:disabled {
   opacity: 0.44;
   cursor: not-allowed;
@@ -6002,6 +6011,11 @@ dialog#auth-dialog::backdrop,
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.36); filter: brightness(1.85); }
 }
 
+@keyframes fxDoorCrestFadeMobile {
+  0% { opacity: 0.94; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.18); }
+}
+
 @keyframes fxDoorSeamFade {
   to { opacity: 0; }
 }
@@ -6248,11 +6262,65 @@ dialog#auth-dialog::backdrop,
   }
 }
 
-/* Fallback móvil obligatorio: fondo estático, cero batería extra, targets >= 40px */
+/* Fallback móvil obligatorio: fondo estático, cero batería extra, 0 blur GPU, targets >= 40px */
 @media (hover: none), (pointer: coarse) {
+  body::after,
   .cursor-glow,
-  .ambient-canvas {
+  .ambient-canvas,
+  .forge-intro-sparks {
     display: none !important;
+  }
+
+  .app-header,
+  .tab-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+  }
+
+  .timer-bar,
+  .card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  dialog::backdrop,
+  .exercise-dialog::backdrop,
+  dialog#add-exercise-dialog::backdrop,
+  dialog#auth-dialog::backdrop,
+  .modal-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(0, 0, 0, 0.84);
+  }
+
+  body.auth-locked #auth-dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background:
+      linear-gradient(135deg, rgba(11, 11, 14, 0.94), rgba(11, 11, 14, 0.88)),
+      url('./assets/hero-iron.jpg') center / cover no-repeat;
+  }
+
+  body.auth-locked .app-shell {
+    filter: none;
+    opacity: 0.25;
+  }
+
+  .forge-ring-progress {
+    filter: none;
+  }
+
+  .forge-intro.is-ready .forge-ring-progress {
+    animation: none;
+  }
+
+  .forge-intro.is-entering .door-scene {
+    will-change: auto;
+  }
+
+  .forge-intro.is-entering .door-crest-wrap {
+    animation: fxDoorCrestFadeMobile 0.3s var(--ease) forwards;
   }
 
   #rank-progress-fill,
