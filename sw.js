@@ -1,19 +1,19 @@
-/* Forja Meseta v10 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v11 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v10';
-const RUNTIME_CACHE = 'forja-runtime-v10';
+const CACHE_VERSION = 'forja-shell-v11';
+const RUNTIME_CACHE = 'forja-runtime-v11';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=10',
-  './temple.css?v=10',
-  './app.js?v=10',
-  './cloud.js?v=10',
-  './fx.js?v=10',
-  './temple.js?v=10',
-  './manifest.json?v=10',
+  './styles.css?v=11',
+  './temple.css?v=11',
+  './app.js?v=11',
+  './cloud.js?v=11',
+  './fx.js?v=11',
+  './temple.js?v=11',
+  './manifest.json?v=11',
   './icon.svg',
   './assets/gym-door.jpg',
   './assets/temple-hall.jpg',
@@ -254,10 +254,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=10 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=11 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '10' &&
+    url.searchParams.get('v') === '11' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
