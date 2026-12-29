@@ -1,28 +1,39 @@
-/* Forja Meseta v14 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v15 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v14';
-const RUNTIME_CACHE = 'forja-runtime-v14';
+const CACHE_VERSION = 'forja-shell-v15';
+const RUNTIME_CACHE = 'forja-runtime-v15';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=14',
-  './temple.css?v=14',
-  './sanctuary.css?v=14',
-  './app.js?v=14',
-  './cloud.js?v=14',
-  './fx.js?v=14',
-  './temple.js?v=14',
-  './manifest.json?v=14',
-  './icon.svg?v=14',
-  './assets/forja-crest.png?v=14',
-  './assets/icon-192.png?v=14',
-  './assets/icon-512.png?v=14',
-  './assets/apple-touch-icon.png?v=14',
+  './styles.css?v=15',
+  './temple.css?v=15',
+  './sanctuary.css?v=15',
+  './app.js?v=15',
+  './cloud.js?v=15',
+  './fx.js?v=15',
+  './temple.js?v=15',
+  './manifest.json?v=15',
+  './icon.svg?v=15',
+  './assets/forja-crest.png?v=15',
+  './assets/icon-192.png?v=15',
+  './assets/icon-512.png?v=15',
+  './assets/apple-touch-icon.png?v=15',
   './assets/gym-door.jpg',
-  './assets/temple-hall.jpg',
+  './assets/door-surround.webp?v=15',
+  './assets/door-leaf-left.webp?v=15',
+  './assets/door-leaf-right.webp?v=15',
+  './assets/temple-hall.jpg?v=15',
 ];
+
+const SHELL_HERO_ASSETS = new Set([
+  'assets/gym-door.jpg',
+  'assets/door-surround.webp',
+  'assets/door-leaf-left.webp',
+  'assets/door-leaf-right.webp',
+  'assets/temple-hall.jpg',
+]);
 
 const SHELL_EXTRA_FILES = new Set([
   'manifest.json',
@@ -233,10 +244,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Fondos de la puerta y del templo precacheados en CACHE_VERSION: SWR instantáneo y offline desde el primer arranque.
-  if (relPath === 'assets/gym-door.jpg' || relPath === 'assets/temple-hall.jpg') {
+  if (relPath !== null && SHELL_HERO_ASSETS.has(relPath)) {
     const { responsePromise, networkPromise } = staleWhileRevalidate(
       request,
-      CACHE_VERSION
+      CACHE_VERSION,
+      { ignoreSearchFallback: true }
     );
     event.respondWith(responsePromise);
     event.waitUntil(networkPromise);
@@ -260,10 +272,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=14 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=15 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '14' &&
+    url.searchParams.get('v') === '15' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
