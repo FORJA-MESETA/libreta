@@ -1,30 +1,32 @@
-/* Forja Meseta v15 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v16 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v15';
-const RUNTIME_CACHE = 'forja-runtime-v15';
+const CACHE_VERSION = 'forja-shell-v16';
+const RUNTIME_CACHE = 'forja-runtime-v16';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=15',
-  './temple.css?v=15',
-  './sanctuary.css?v=15',
-  './app.js?v=15',
-  './cloud.js?v=15',
-  './fx.js?v=15',
-  './temple.js?v=15',
-  './manifest.json?v=15',
-  './icon.svg?v=15',
-  './assets/forja-crest.png?v=15',
-  './assets/icon-192.png?v=15',
-  './assets/icon-512.png?v=15',
-  './assets/apple-touch-icon.png?v=15',
+  './styles.css?v=16',
+  './temple.css?v=16',
+  './sanctuary.css?v=16',
+  './app.js?v=16',
+  './cloud.js?v=16',
+  './fx.js?v=16',
+  './temple.js?v=16',
+  './logo-showcase.js?v=16',
+  './manifest.json?v=16',
+  './icon.svg?v=16',
+  './assets/forja-crest.png?v=16',
+  './assets/icon-192.png?v=16',
+  './assets/icon-512.png?v=16',
+  './assets/apple-touch-icon.png?v=16',
   './assets/gym-door.jpg',
-  './assets/door-surround.webp?v=15',
-  './assets/door-leaf-left.webp?v=15',
-  './assets/door-leaf-right.webp?v=15',
-  './assets/temple-hall.jpg?v=15',
+  './assets/door-surround.webp?v=16',
+  './assets/door-leaf-left.webp?v=16',
+  './assets/door-leaf-right.webp?v=16',
+  './assets/temple-hall.jpg?v=16',
+  './assets/showcase-lava-bg.jpg?v=16',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
@@ -33,6 +35,7 @@ const SHELL_HERO_ASSETS = new Set([
   'assets/door-leaf-left.webp',
   'assets/door-leaf-right.webp',
   'assets/temple-hall.jpg',
+  'assets/showcase-lava-bg.jpg',
 ]);
 
 const SHELL_EXTRA_FILES = new Set([
@@ -45,6 +48,7 @@ const SHELL_EXTRA_FILES = new Set([
   'cloud.js',
   'fx.js',
   'temple.js',
+  'logo-showcase.js',
 ]);
 
 function isExcludedHost(hostname) {
@@ -272,10 +276,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=15 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=16 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '15' &&
+    url.searchParams.get('v') === '16' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
