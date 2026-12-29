@@ -2,10 +2,11 @@
   'use strict';
 
   /* ==========================================================================
-     FORJA MESETA v7 — fx.js (Aislado, cero mutaciones de datos)
+     FORJA MESETA v10 — fx.js (Aislado, cero mutaciones de datos)
      - Intro interactiva «Puerta del Templo» con Zoom 3D en cada apertura.
-     - Prohibido escribir en localStorage/sessionStorage, llamar a Supabase,
-       usar eval o innerHTML.
+     - Embers canvas desktop-only, audio forja 3 etapas, hook opcional de vídeo.
+     - Solo lectura; sin escrituras de almacenamiento, sin llamadas de red,
+       sin inserción HTML cruda ni ejecución dinámica.
      ========================================================================== */
 
   const DATA_STORAGE_KEY = 'libreta_meseta_v1';
@@ -489,6 +490,46 @@
     }
   }
 
+  function playStationClick() {
+    if (!isSoundAllowed() || !canPlayChannel('stationClick', 65)) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    try {
+      const t = ctx.currentTime;
+
+      // Golpe seco de hierro
+      const bodyOsc = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      bodyOsc.type = 'triangle';
+      bodyOsc.frequency.setValueAtTime(215, t);
+      bodyOsc.frequency.exponentialRampToValueAtTime(108, t + 0.048);
+      bodyGain.gain.setValueAtTime(0.0001, t);
+      bodyGain.gain.linearRampToValueAtTime(0.068, t + 0.003);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.056);
+      bodyOsc.connect(bodyGain);
+      bodyGain.connect(ctx.destination);
+      bodyOsc.start(t);
+      bodyOsc.stop(t + 0.065);
+
+      // Detente metálico agudo
+      const tickOsc = ctx.createOscillator();
+      const tickGain = ctx.createGain();
+      tickOsc.type = 'sine';
+      tickOsc.frequency.setValueAtTime(1420, t);
+      tickOsc.frequency.exponentialRampToValueAtTime(860, t + 0.028);
+      tickGain.gain.setValueAtTime(0.0001, t);
+      tickGain.gain.linearRampToValueAtTime(0.036, t + 0.002);
+      tickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+      tickOsc.connect(tickGain);
+      tickGain.connect(ctx.destination);
+      tickOsc.start(t);
+      tickOsc.stop(t + 0.038);
+    } catch {
+      // Audio error ignored
+    }
+  }
+
   function playForgeDoorOpen() {
     if (!isSoundAllowed() || !canPlayChannel('forgeDoor', 800)) return;
     const ctx = ensureAudioContext();
@@ -497,93 +538,131 @@
     try {
       const t = ctx.currentTime;
 
-      // 1. Retumbo grave de hoja de acero abriéndose (sub + ruido filtrado)
+      // Etapa 1: Choque metálico nítido del cerrojo (0.00s - 0.16s)
+      const latchSrc = ctx.createBufferSource();
+      latchSrc.buffer = getNoiseBuffer(ctx);
+      const latchBp = ctx.createBiquadFilter();
+      latchBp.type = 'bandpass';
+      latchBp.Q.setValueAtTime(2.6, t);
+      latchBp.frequency.setValueAtTime(2400, t);
+      latchBp.frequency.exponentialRampToValueAtTime(980, t + 0.055);
+      const latchNoiseGain = ctx.createGain();
+      latchNoiseGain.gain.setValueAtTime(0.0001, t);
+      latchNoiseGain.gain.linearRampToValueAtTime(0.072, t + 0.003);
+      latchNoiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+      latchSrc.connect(latchBp);
+      latchBp.connect(latchNoiseGain);
+      latchNoiseGain.connect(ctx.destination);
+      latchSrc.start(t);
+      latchSrc.stop(t + 0.09);
+
+      const latchHp = ctx.createBiquadFilter();
+      latchHp.type = 'highpass';
+      latchHp.frequency.setValueAtTime(680, t);
+      latchHp.connect(ctx.destination);
+      const latchPartials = [
+        { freq: 920, amp: 0.044, dur: 0.18 },
+        { freq: 1560, amp: 0.03, dur: 0.14 },
+        { freq: 2380, amp: 0.018, dur: 0.095 },
+      ];
+      for (const p of latchPartials) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(p.freq, t);
+        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.94, t + p.dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(p.amp, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+        osc.connect(g);
+        g.connect(latchHp);
+        osc.start(t);
+        osc.stop(t + p.dur + 0.02);
+      }
+
+      // Etapa 2: Arrastre y desplazamiento pesado de hojas de hierro (0.07s - 1.08s)
+      const swingStart = t + 0.07;
       const rumbleSrc = ctx.createBufferSource();
       rumbleSrc.buffer = getNoiseBuffer(ctx);
       const rumbleFilter = ctx.createBiquadFilter();
       rumbleFilter.type = 'bandpass';
-      rumbleFilter.Q.setValueAtTime(1.1, t);
-      rumbleFilter.frequency.setValueAtTime(85, t);
-      rumbleFilter.frequency.exponentialRampToValueAtTime(165, t + 0.38);
-      rumbleFilter.frequency.exponentialRampToValueAtTime(72, t + 0.95);
+      rumbleFilter.Q.setValueAtTime(1.15, swingStart);
+      rumbleFilter.frequency.setValueAtTime(92, swingStart);
+      rumbleFilter.frequency.exponentialRampToValueAtTime(220, swingStart + 0.4);
+      rumbleFilter.frequency.exponentialRampToValueAtTime(76, swingStart + 0.96);
       const rumbleGain = ctx.createGain();
-      rumbleGain.gain.setValueAtTime(0.0001, t);
-      rumbleGain.gain.linearRampToValueAtTime(0.085, t + 0.09);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.032, t + 0.55);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
+      rumbleGain.gain.setValueAtTime(0.0001, swingStart);
+      rumbleGain.gain.linearRampToValueAtTime(0.09, swingStart + 0.1);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.036, swingStart + 0.58);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 1.0);
       rumbleSrc.connect(rumbleFilter);
       rumbleFilter.connect(rumbleGain);
       rumbleGain.connect(ctx.destination);
-      rumbleSrc.start(t);
-      rumbleSrc.stop(t + 1.1);
+      rumbleSrc.start(swingStart);
+      rumbleSrc.stop(swingStart + 1.04);
+
+      const scrapeSrc = ctx.createBufferSource();
+      scrapeSrc.buffer = getNoiseBuffer(ctx);
+      const scrapeFilter = ctx.createBiquadFilter();
+      scrapeFilter.type = 'bandpass';
+      scrapeFilter.Q.setValueAtTime(3.2, swingStart);
+      scrapeFilter.frequency.setValueAtTime(420, swingStart);
+      scrapeFilter.frequency.exponentialRampToValueAtTime(680, swingStart + 0.34);
+      scrapeFilter.frequency.exponentialRampToValueAtTime(260, swingStart + 0.82);
+      const scrapeGain = ctx.createGain();
+      scrapeGain.gain.setValueAtTime(0.0001, swingStart);
+      scrapeGain.gain.linearRampToValueAtTime(0.022, swingStart + 0.12);
+      scrapeGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.85);
+      scrapeSrc.connect(scrapeFilter);
+      scrapeFilter.connect(scrapeGain);
+      scrapeGain.connect(ctx.destination);
+      scrapeSrc.start(swingStart);
+      scrapeSrc.stop(swingStart + 0.88);
 
       const subOsc = ctx.createOscillator();
       const subGain = ctx.createGain();
       subOsc.type = 'triangle';
-      subOsc.frequency.setValueAtTime(68, t);
-      subOsc.frequency.exponentialRampToValueAtTime(42, t + 0.85);
-      subGain.gain.setValueAtTime(0.0001, t);
-      subGain.gain.linearRampToValueAtTime(0.095, t + 0.06);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      subOsc.frequency.setValueAtTime(72, swingStart);
+      subOsc.frequency.exponentialRampToValueAtTime(38, swingStart + 0.9);
+      subGain.gain.setValueAtTime(0.0001, swingStart);
+      subGain.gain.linearRampToValueAtTime(0.095, swingStart + 0.065);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.96);
       subOsc.connect(subGain);
       subGain.connect(ctx.destination);
-      subOsc.start(t);
-      subOsc.stop(t + 1.0);
+      subOsc.start(swingStart);
+      subOsc.stop(swingStart + 1.0);
 
-      // 2. Choque metálico del cerrojo de hierro
-      const latchHp = ctx.createBiquadFilter();
-      latchHp.type = 'highpass';
-      latchHp.frequency.setValueAtTime(620, t);
-      latchHp.connect(ctx.destination);
-      const partials = [
-        { freq: 740, amp: 0.04, dur: 0.24 },
-        { freq: 1180, amp: 0.028, dur: 0.19 },
-        { freq: 1890, amp: 0.018, dur: 0.14 },
-      ];
-      for (const p of partials) {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(p.freq, t + 0.015);
-        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.96, t + 0.015 + p.dur);
-        g.gain.setValueAtTime(0.0001, t + 0.015);
-        g.gain.linearRampToValueAtTime(p.amp, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.015 + p.dur);
-        osc.connect(g);
-        g.connect(latchHp);
-        osc.start(t + 0.015);
-        osc.stop(t + 0.04 + p.dur);
-      }
-
-      // 3. Brillo armónico cálido al cruzar el umbral
+      // Etapa 3: Acorde de resonancia profunda del templo (0.28s - 1.65s)
+      const chordStart = t + 0.28;
       const bloomLp = ctx.createBiquadFilter();
       bloomLp.type = 'lowpass';
-      bloomLp.frequency.setValueAtTime(480, t + 0.16);
-      bloomLp.frequency.exponentialRampToValueAtTime(1850, t + 0.56);
-      bloomLp.frequency.exponentialRampToValueAtTime(920, t + 1.25);
+      bloomLp.frequency.setValueAtTime(380, chordStart);
+      bloomLp.frequency.exponentialRampToValueAtTime(1650, chordStart + 0.44);
+      bloomLp.frequency.exponentialRampToValueAtTime(720, chordStart + 1.32);
       const bloomGain = ctx.createGain();
-      bloomGain.gain.setValueAtTime(0.0001, t + 0.16);
-      bloomGain.gain.linearRampToValueAtTime(0.052, t + 0.34);
-      bloomGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.28);
+      bloomGain.gain.setValueAtTime(0.0001, chordStart);
+      bloomGain.gain.linearRampToValueAtTime(0.058, chordStart + 0.22);
+      bloomGain.gain.exponentialRampToValueAtTime(0.0001, chordStart + 1.36);
       bloomLp.connect(bloomGain);
       bloomGain.connect(ctx.destination);
 
       const chord = [
-        { freq: 146.83, type: 'sawtooth', amp: 0.24 },
-        { freq: 220.0, type: 'triangle', amp: 0.22 },
-        { freq: 293.66, type: 'triangle', amp: 0.2 },
-        { freq: 440.0, type: 'sine', amp: 0.15 },
+        { freq: 73.42, type: 'sawtooth', amp: 0.2 },
+        { freq: 110.0, type: 'triangle', amp: 0.22 },
+        { freq: 146.83, type: 'sawtooth', amp: 0.2 },
+        { freq: 220.0, type: 'triangle', amp: 0.18 },
+        { freq: 293.66, type: 'sine', amp: 0.14 },
       ];
       for (const c of chord) {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = c.type;
-        osc.frequency.setValueAtTime(c.freq, t + 0.16);
-        g.gain.setValueAtTime(c.amp, t + 0.16);
+        osc.frequency.setValueAtTime(c.freq, chordStart);
+        g.gain.setValueAtTime(c.amp, chordStart);
         osc.connect(g);
         g.connect(bloomLp);
-        osc.start(t + 0.16);
-        osc.stop(t + 1.32);
+        osc.start(chordStart);
+        osc.stop(chordStart + 1.4);
       }
     } catch {
       // Audio error ignored
@@ -596,6 +675,7 @@
   let introEl = null;
   let doorSceneEl = null;
   let introPhase = 'closed'; // 'closed' | 'ready' | 'entering' | 'skipping'
+  let pendingIntroOutcome = null; // 'entered' | 'skipped' | null
   let introHideTimer = 0;
   let introWatchdogTimer = 0;
   let introAuthDelayTimer = 0;
@@ -606,6 +686,233 @@
   let introKeyBound = false;
   let doorParallaxBound = false;
   let introReturnFocusEl = null;
+
+  // Desktop-only ember loop for #intro-embers-canvas
+  const INTRO_EMBER_COUNT = 26;
+  let emberCanvas = null;
+  let emberCtx = null;
+  let emberRafId = 0;
+  let emberLastTime = 0;
+  let emberW = 0;
+  let emberH = 0;
+  let emberResizeBound = false;
+  let embers = [];
+
+  // Opt-in video hook (#intro-video-slot)
+  let introVideoEl = null;
+  let introVideoErrorBound = false;
+
+  function createEmber(randomY) {
+    const w = emberW || window.innerWidth || 1280;
+    const h = emberH || window.innerHeight || 720;
+    const centerBias = (Math.random() + Math.random()) * 0.5;
+    return {
+      x: centerBias * w,
+      y: randomY ? Math.random() * h : h + Math.random() * 28,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -(22 + Math.random() * 44),
+      radius: 0.9 + Math.random() * 1.9,
+      alpha: 0.25 + Math.random() * 0.52,
+      life: Math.random() * Math.PI * 2,
+      flicker: 2.2 + Math.random() * 3.4,
+      warmGold: Math.random() < 0.62,
+    };
+  }
+
+  function resizeEmberCanvas() {
+    if (!emberCanvas || !emberCtx) return;
+    emberW = window.innerWidth || 1280;
+    emberH = window.innerHeight || 720;
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    emberCanvas.width = Math.max(1, Math.floor(emberW * dpr));
+    emberCanvas.height = Math.max(1, Math.floor(emberH * dpr));
+    emberCanvas.style.width = `${emberW}px`;
+    emberCanvas.style.height = `${emberH}px`;
+    emberCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function shouldRunIntroEmbers() {
+    if (!isDesktopFXAllowed()) return false;
+    if (introPhase !== 'ready' && introPhase !== 'entering') return false;
+    if (document.hidden) return false;
+    return true;
+  }
+
+  function stopIntroEmbers(clearSize) {
+    if (emberRafId) {
+      window.cancelAnimationFrame(emberRafId);
+      emberRafId = 0;
+    }
+    emberLastTime = 0;
+    if (emberResizeBound) {
+      emberResizeBound = false;
+      window.removeEventListener('resize', resizeEmberCanvas);
+    }
+    if (emberCtx && emberW > 0 && emberH > 0) {
+      emberCtx.clearRect(0, 0, emberW, emberH);
+    }
+    if (clearSize && emberCanvas) {
+      emberCanvas.width = 0;
+      emberCanvas.height = 0;
+      emberCanvas.style.removeProperty('width');
+      emberCanvas.style.removeProperty('height');
+      emberW = 0;
+      emberH = 0;
+    }
+  }
+
+  function renderIntroEmbersFrame(now) {
+    emberRafId = 0;
+    if (!shouldRunIntroEmbers() || !emberCtx || emberW <= 0 || emberH <= 0) {
+      emberLastTime = 0;
+      return;
+    }
+
+    if (!emberLastTime) emberLastTime = now;
+    const dt = Math.min((now - emberLastTime) / 1000, 0.05);
+    emberLastTime = now;
+
+    emberCtx.clearRect(0, 0, emberW, emberH);
+    const tSec = now * 0.001;
+    const draftBoost = introPhase === 'entering' ? 2.45 : 1.0;
+
+    for (let i = 0; i < embers.length; i++) {
+      const e = embers[i];
+      const sway = Math.sin(tSec * 1.4 + e.life) * 14;
+      e.x += (e.vx + sway) * dt * draftBoost;
+      e.y += e.vy * dt * draftBoost;
+
+      if (e.y < -18 || e.x < -24 || e.x > emberW + 24) {
+        embers[i] = createEmber(false);
+        continue;
+      }
+
+      const normY = clamp(e.y / emberH, 0, 1);
+      const edgeFade = Math.min(1, normY * 3.2) * Math.min(1, (1 - normY) * 4.5 + 0.25);
+      const twinkle = 0.65 + 0.35 * Math.sin(tSec * e.flicker + e.life);
+      const a = clamp(e.alpha * edgeFade * twinkle, 0, 0.85);
+      if (a <= 0.01) continue;
+
+      const rgb = e.warmGold ? '240, 178, 72' : '232, 82, 48';
+      emberCtx.beginPath();
+      emberCtx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+      emberCtx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+      emberCtx.fill();
+
+      if (e.radius > 1.55) {
+        emberCtx.beginPath();
+        emberCtx.fillStyle = `rgba(${rgb}, ${(a * 0.28).toFixed(3)})`;
+        emberCtx.arc(e.x, e.y, e.radius * 2.6, 0, Math.PI * 2);
+        emberCtx.fill();
+      }
+    }
+
+    emberRafId = window.requestAnimationFrame(renderIntroEmbersFrame);
+  }
+
+  function startIntroEmbersIfAllowed() {
+    if (!isDesktopFXAllowed()) {
+      stopIntroEmbers(true);
+      return;
+    }
+    if (!emberCanvas) emberCanvas = document.getElementById('intro-embers-canvas');
+    if (!emberCanvas) return;
+    emberCtx = emberCanvas.getContext('2d');
+    if (!emberCtx || !shouldRunIntroEmbers()) return;
+
+    if (emberW <= 0 || emberH <= 0) {
+      resizeEmberCanvas();
+    }
+    if (embers.length !== INTRO_EMBER_COUNT) {
+      embers = [];
+      for (let i = 0; i < INTRO_EMBER_COUNT; i++) {
+        embers.push(createEmber(true));
+      }
+    }
+    if (!emberResizeBound) {
+      emberResizeBound = true;
+      window.addEventListener('resize', resizeEmberCanvas, { passive: true });
+    }
+    if (!emberRafId) {
+      emberLastTime = 0;
+      emberRafId = window.requestAnimationFrame(renderIntroEmbersFrame);
+    }
+  }
+
+  function hideIntroVideoFallback() {
+    if (!introVideoEl) return;
+    try {
+      introVideoEl.pause();
+    } catch {
+      // ignore
+    }
+    introVideoEl.setAttribute('hidden', '');
+    if (introEl) introEl.classList.remove('has-intro-video');
+  }
+
+  function onIntroVideoError() {
+    hideIntroVideoFallback();
+  }
+
+  function tryActivateIntroVideo() {
+    introVideoEl = document.getElementById('intro-video-slot');
+    if (!introVideoEl) return;
+    const rawSrc =
+      introVideoEl.dataset && typeof introVideoEl.dataset.src === 'string'
+        ? introVideoEl.dataset.src.trim()
+        : '';
+    if (!rawSrc || reducedMotionMQ.matches) {
+      hideIntroVideoFallback();
+      return;
+    }
+
+    if (!introVideoErrorBound) {
+      introVideoErrorBound = true;
+      introVideoEl.addEventListener('error', onIntroVideoError);
+    }
+
+    try {
+      introVideoEl.muted = true;
+      introVideoEl.playsInline = true;
+      if (introVideoEl.getAttribute('src') !== rawSrc) {
+        introVideoEl.setAttribute('src', rawSrc);
+      }
+      introVideoEl.removeAttribute('hidden');
+      const playPromise = introVideoEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (introPhase === 'ready' || introPhase === 'entering') {
+              if (introEl) introEl.classList.add('has-intro-video');
+            } else {
+              hideIntroVideoFallback();
+            }
+          })
+          .catch(() => {
+            hideIntroVideoFallback();
+          });
+      } else if (introEl) {
+        introEl.classList.add('has-intro-video');
+      }
+    } catch {
+      hideIntroVideoFallback();
+    }
+  }
+
+  function stopIntroVideo() {
+    if (!introVideoEl) introVideoEl = document.getElementById('intro-video-slot');
+    if (!introVideoEl) return;
+    try {
+      introVideoEl.pause();
+      if (introVideoEl.readyState >= 1) {
+        introVideoEl.currentTime = 0;
+      }
+    } catch {
+      // ignore
+    }
+    introVideoEl.setAttribute('hidden', '');
+    if (introEl) introEl.classList.remove('has-intro-video');
+  }
 
   function clearIntroTimers() {
     if (introHideTimer) {
@@ -715,21 +1022,45 @@
     clearIntroTimers();
     unbindIntroKeyListener();
     unbindDoorParallax();
+    stopIntroEmbers(true);
+    stopIntroVideo();
     introPhase = 'closed';
 
+    const outcome = pendingIntroOutcome;
+    pendingIntroOutcome = null;
+
     if (introEl) {
-      introEl.classList.remove('is-ready', 'is-entering', 'is-skipping', 'is-playing', 'is-exiting');
+      introEl.classList.remove(
+        'is-ready',
+        'is-entering',
+        'is-skipping',
+        'is-playing',
+        'is-exiting',
+        'has-intro-video'
+      );
       introEl.style.pointerEvents = '';
       introEl.setAttribute('hidden', '');
     }
 
-    restoreIntroFocus();
+    if (outcome !== 'entered') {
+      restoreIntroFocus();
+    } else {
+      introReturnFocusEl = null;
+    }
+
+    if (outcome === 'entered') {
+      window.dispatchEvent(new CustomEvent('forja:intro-entered'));
+    } else if (outcome === 'skipped') {
+      window.dispatchEvent(new CustomEvent('forja:intro-skipped'));
+    }
+
     startAmbientLoopIfAllowed();
   }
 
   function enterDoorIntro() {
     if (!introEl || introPhase !== 'ready') return;
     introPhase = 'entering';
+    pendingIntroOutcome = 'entered';
 
     clearIntroTimers();
     unbindIntroKeyListener();
@@ -741,6 +1072,7 @@
     introEl.style.pointerEvents = 'none';
 
     if (reducedMotionMQ.matches) {
+      stopIntroEmbers(true);
       introHideTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_REDUCED_MS);
       introWatchdogTimer = window.setTimeout(closeDoorIntro, DOOR_ENTER_REDUCED_MS + 160);
       return;
@@ -756,10 +1088,12 @@
   function skipDoorIntro() {
     if (!introEl || introPhase !== 'ready') return;
     introPhase = 'skipping';
+    pendingIntroOutcome = 'skipped';
 
     clearIntroTimers();
     unbindIntroKeyListener();
     unbindDoorParallax();
+    stopIntroEmbers(true);
 
     introEl.classList.remove('is-ready', 'is-entering');
     introEl.classList.add('is-skipping');
@@ -813,10 +1147,11 @@
       active && active instanceof HTMLElement && !introEl.contains(active) ? active : null;
 
     introPhase = 'ready';
+    pendingIntroOutcome = null;
     stopAmbientLoop(); // 100% GPU para la puerta mientras esté visible
     resetDoorParallaxVars();
 
-    introEl.classList.remove('is-entering', 'is-skipping', 'is-playing', 'is-exiting');
+    introEl.classList.remove('is-entering', 'is-skipping', 'is-playing', 'is-exiting', 'has-intro-video');
     introEl.style.pointerEvents = '';
     introEl.removeAttribute('hidden');
     void introEl.offsetWidth;
@@ -825,6 +1160,8 @@
     introKeyBound = true;
     document.addEventListener('keydown', onIntroKeyDown);
     bindDoorParallax();
+    startIntroEmbersIfAllowed();
+    tryActivateIntroVideo();
 
     const enterBtn = document.getElementById('btn-intro-enter');
     if (enterBtn && typeof enterBtn.focus === 'function') {
@@ -1016,6 +1353,7 @@
     if (introPhase !== 'closed') return false;
     if (document.hidden) return false;
     if (document.body && document.body.classList.contains('auth-locked')) return false;
+    if (document.body && document.body.classList.contains('is-temple-open')) return false;
     return true;
   }
 
@@ -1154,8 +1492,10 @@
   function onVisibilityChange() {
     if (document.hidden) {
       stopAmbientLoop();
+      stopIntroEmbers(false);
       onDesktopPointerLeave();
     } else {
+      startIntroEmbersIfAllowed();
       startAmbientLoopIfAllowed();
     }
   }
@@ -1798,12 +2138,17 @@
     document.addEventListener('change', onDocumentChange);
 
     const handleEnvChange = () => {
-      if (introPhase === 'ready') {
+      if (introPhase === 'ready' || introPhase === 'entering') {
         if (isDesktopFXAllowed()) {
-          bindDoorParallax();
+          if (introPhase === 'ready') bindDoorParallax();
+          startIntroEmbersIfAllowed();
         } else {
           unbindDoorParallax();
+          stopIntroEmbers(true);
         }
+      }
+      if (reducedMotionMQ.matches) {
+        stopIntroVideo();
       }
       syncDesktopCapabilities();
       scheduleTabIndicatorUpdate();
@@ -1813,6 +2158,12 @@
     listenMediaQuery(reducedMotionMQ, handleEnvChange);
     listenMediaQuery(desktopLayoutMQ, scheduleTabIndicatorUpdate);
   }
+
+  // API pública mínima para temple.js
+  window.ForjaFX = {
+    playStationClick,
+    replayIntro: () => openDoorIntro({ replay: true }),
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });
