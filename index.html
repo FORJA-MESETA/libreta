@@ -10,23 +10,23 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=14">
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=14">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=14">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=14">
+  <link rel="manifest" href="./manifest.json?v=15">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=15">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=15">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=15">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=14">
-  <link rel="stylesheet" href="./temple.css?v=14">
-  <link rel="stylesheet" href="./sanctuary.css?v=14">
+  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./temple.css?v=15">
+  <link rel="stylesheet" href="./sanctuary.css?v=15">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./app.js?v=14" defer></script>
-  <script src="./cloud.js?v=14" defer></script>
-  <script src="./fx.js?v=14" defer></script>
-  <script src="./temple.js?v=14" defer></script>
+  <script src="./app.js?v=15" defer></script>
+  <script src="./cloud.js?v=15" defer></script>
+  <script src="./fx.js?v=15" defer></script>
+  <script src="./temple.js?v=15" defer></script>
 </head>
 <body>
   <div id="room-backdrop" class="room-backdrop" data-room="hoy" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
@@ -44,7 +44,7 @@
       <div class="brand-group">
         <div class="brand-mark forja-logo-anim forja-logo-crest" aria-hidden="true">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img src="./assets/forja-crest.png?v=14" alt="" width="44" height="44" decoding="async">
+          <img src="./assets/forja-crest.png?v=15" alt="" width="50" height="50" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -141,6 +141,7 @@
     <section id="temple-hub" class="temple-hub" aria-label="Vista Templo — Navegación del gimnasio" hidden>
       <div class="temple-stage">
         <div class="temple-backdrop" aria-hidden="true"></div>
+        <canvas id="temple-lava-canvas" class="temple-lava-canvas" aria-hidden="true"></canvas>
         <div class="temple-vignette" aria-hidden="true"></div>
         <div class="temple-sunbeam" aria-hidden="true"></div>
         <div class="temple-spotlight" aria-hidden="true"></div>
@@ -727,12 +728,15 @@
         <article class="doctrine-card">
           <h2 class="doctrine-title">Doctrina rápida · La Meseta</h2>
           <ul class="doctrine-list">
-            <li><strong>Conteo estricto:</strong> 1,0 serie directa · 0,0 indirecta.</li>
-            <li><strong>Repeticiones:</strong> rango base <code>6–12</code> reps limpias.</li>
-            <li><strong>Intensidad:</strong> <code>RIR 1–2</code> en prioridades y fallo ocasional.</li>
-            <li><strong>Descansos:</strong> <code>1,5–2 min</code> en aislados · <code>2–3 min</code> en básicos.</li>
-            <li><strong>Biseries bíceps + tríceps:</strong> <code>20–30 s</code> entre ejercicios, empezando por bíceps.</li>
-            <li><strong>Deltoides (semanal):</strong> <code>8–12</code> lateral · <code>3–6</code> posterior · <code>0–4</code> anterior.</li>
+            <li><strong>Conteo estricto:</strong> <code>1,0</code> serie directa · <code>0,0</code> indirecta (sin contar medias series para no inflar volumen basura).</li>
+            <li><strong>Principio de la Meseta (Pelland 2026):</strong> más volumen produce más hipertrofia, pero con <strong>rendimientos decrecientes</strong>; las primeras series generan el grueso del estímulo y el exceso dispara la fatiga antes que el crecimiento.</li>
+            <li><strong>Maximizar volumen efectivo (prioridades):</strong> concentra <code>12–16</code> series directas/7d (hasta <code>18–20</code> de forma progresiva) en <strong>2–3 músculos prioritarios</strong> y mantén el resto en <code>6–10</code> series para proteger tu recuperación global.</li>
+            <li><strong>Calidad intra-sesión y frecuencia:</strong> reparte el volumen semanal en <strong>frecuencia 2×–3×</strong> (<code>4–8</code> series duras por músculo y sesión) en vez de acumular <code>12+</code> series en un solo día donde las últimas pierden calidad.</li>
+            <li><strong>Tensión mecánica, reps y RIR:</strong> <code>6–12</code> reps limpias con técnica estable y buen estiramiento bajo carga; <code>RIR 1–2</code> como base en alto volumen y fallo (<code>RIR 0</code>) solo en aislados o última serie segura.</li>
+            <li><strong>Sobrecarga real (tonelaje efectivo):</strong> contar series no basta; el volumen solo es efectivo si progresas en <strong>carga o repeticiones</strong> manteniendo técnica, recorrido y RIR.</li>
+            <li><strong>Descansos y biseries:</strong> <code>1,5–2 min</code> en aislados · <code>2–3 min</code> en básicos pesados; biseries antagonistas (bíceps + tríceps) con <code>20–30 s</code> de transición empezando siempre por <strong>bíceps</strong>.</li>
+            <li><strong>Deltoides (reparto regional):</strong> <code>8–12</code> lateral · <code>3–6</code> posterior · <code>0–4</code> anterior.</li>
+            <li><strong>Freno anti-fatiga y descarga:</strong> si bajas rendimiento <code>2</code> sesiones seguidas o arrastras molestia en codos/hombros (<em>Tocado</em>), recorta <code>20–30 %</code> el volumen o mete <code>1–2</code> días de descanso.</li>
           </ul>
         </article>
       </section>
@@ -745,7 +749,7 @@
         <button type="button" id="auth-close-btn" class="icon-btn auth-close-btn" aria-label="Cerrar ventana de cuenta">×</button>
         <div class="auth-hero-logo-shell forja-logo-anim forja-logo-full">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=14" alt="Emblema Forja" width="92" height="92" decoding="async">
+          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=15" alt="Emblema Forja" width="112" height="112" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -932,29 +936,27 @@
   <div id="fx-pop-layer" class="fx-pop-layer" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:880"></div>
   <div id="forge-intro" class="forge-intro" role="dialog" aria-modal="true" aria-labelledby="forge-intro-title" hidden style="position:fixed;inset:0;width:100%;height:100%;z-index:1100">
     <div class="door-scene" id="door-scene">
-      <div class="door-interior-bg" aria-hidden="true"></div>
-      <div class="door-temple-reveal" aria-hidden="true"></div>
-      <video id="intro-video-slot" class="door-video-slot" hidden playsinline muted preload="none" poster="./assets/gym-door.jpg" aria-hidden="true"></video>
-      <div class="door-light-beam" aria-hidden="true"></div>
-      <div class="door-frame" aria-hidden="true">
-        <div class="door-arch-top"></div>
-        <div class="door-wing door-wing-left">
-          <span class="door-wing-photo" aria-hidden="true"></span>
-          <span class="door-panel-detail"></span>
-          <span class="door-rivets"></span>
-          <span class="door-handle"></span>
+      <div class="door-arch-stage" aria-hidden="true">
+        <div class="door-temple-reveal"></div>
+        <div class="door-opening-viewport">
+          <div class="door-light-beam"></div>
+          <div class="door-wing door-wing-left">
+            <span class="door-leaf-glint"></span>
+            <span class="door-leaf-shade"></span>
+          </div>
+          <div class="door-wing door-wing-right">
+            <span class="door-leaf-glint"></span>
+            <span class="door-leaf-shade"></span>
+          </div>
+          <div class="door-seam-glow"></div>
         </div>
-        <div class="door-wing door-wing-right">
-          <span class="door-wing-photo" aria-hidden="true"></span>
-          <span class="door-panel-detail"></span>
-          <span class="door-rivets"></span>
-          <span class="door-handle"></span>
-        </div>
-        <div class="door-seam-glow"></div>
+        <div class="door-surround"></div>
+        <div class="door-floor-shimmer"></div>
       </div>
+      <video id="intro-video-slot" class="door-video-slot" hidden playsinline muted preload="none" poster="./assets/gym-door.jpg" aria-hidden="true"></video>
       <canvas id="intro-embers-canvas" class="intro-embers-canvas" aria-hidden="true"></canvas>
       <div class="door-crest-wrap" aria-hidden="true">
-        <svg class="forge-intro-ring" width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <svg class="forge-intro-ring" width="236" height="236" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <linearGradient id="forge-ring-grad" x1="20" y1="18" x2="182" y2="184" gradientUnits="userSpaceOnUse">
               <stop offset="0%" style="stop-color:var(--accent, #E63B2E)"/>
@@ -967,7 +969,7 @@
         </svg>
         <div class="forge-intro-emblem-shell forja-logo-anim forja-logo-crest" aria-hidden="true">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=14" alt="" width="134" height="134" aria-hidden="true" decoding="async">
+          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=15" alt="" width="176" height="176" aria-hidden="true" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
