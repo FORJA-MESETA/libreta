@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=9">
+  <link rel="manifest" href="./manifest.json?v=10">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon.svg">
 
@@ -18,11 +18,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./temple.css?v=10">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./app.js?v=9" defer></script>
-  <script src="./cloud.js?v=9" defer></script>
-  <script src="./fx.js?v=9" defer></script>
+  <script src="./app.js?v=10" defer></script>
+  <script src="./cloud.js?v=10" defer></script>
+  <script src="./fx.js?v=10" defer></script>
+  <script src="./temple.js?v=10" defer></script>
 </head>
 <body>
   <div id="cursor-glow" class="cursor-glow" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0"></div>
@@ -50,6 +52,14 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" id="btn-temple-toggle" class="btn-temple-toggle" aria-label="Abrir o cerrar Vista Templo" aria-pressed="false" title="Vista Templo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 21h18"/>
+            <path d="M5 21V9.5L12 4l7 5.5V21"/>
+            <path d="M9 21v-6a3 3 0 0 1 6 0v6"/>
+          </svg>
+          <span class="temple-toggle-label">Templo</span>
+        </button>
         <span id="header-week-badge" class="week-badge" title="Resumen semanal">0 series</span>
         <div id="palette-switcher" class="palette-switcher" role="group" aria-label="Selector rápido de paleta férrica">
           <button type="button" class="palette-dot is-active" data-palette="hierro" aria-label="Paleta Hierro" title="Hierro"></button>
@@ -118,6 +128,90 @@
         <span>Ajustes</span>
       </button>
     </nav>
+
+    <section id="temple-hub" class="temple-hub" aria-label="Vista Templo — Navegación del gimnasio" hidden>
+      <div class="temple-stage">
+        <div class="temple-backdrop" aria-hidden="true"></div>
+        <div class="temple-vignette" aria-hidden="true"></div>
+        <div class="temple-spotlight" aria-hidden="true"></div>
+        <canvas id="temple-dust-canvas" class="temple-dust-canvas" aria-hidden="true"></canvas>
+
+        <div class="temple-stage-header">
+          <span class="temple-eyebrow">NAVE CENTRAL · ELIGE TU ESTACIÓN</span>
+          <h2 class="temple-title">Santuario del Hierro</h2>
+        </div>
+
+        <div class="temple-stations" role="group" aria-label="Estaciones del Templo">
+          <button type="button" class="temple-station" data-station="hoy">
+            <span class="temple-station-pin" aria-hidden="true"></span>
+            <span class="temple-station-card">
+              <span class="temple-station-top">
+                <span class="temple-station-kicker">Press de Banca</span>
+                <span class="temple-station-badge" data-temple-badge="hoy">Listo</span>
+              </span>
+              <span class="temple-station-name">Hoy</span>
+              <span class="temple-station-desc">Sesión activa, cargas y temporizador</span>
+            </span>
+          </button>
+
+          <button type="button" class="temple-station" data-station="quick">
+            <span class="temple-station-pin" aria-hidden="true"></span>
+            <span class="temple-station-card">
+              <span class="temple-station-top">
+                <span class="temple-station-kicker">Rack Express</span>
+                <span class="temple-station-badge" data-temple-badge="quick">Rápido</span>
+              </span>
+              <span class="temple-station-name">Modo rápido</span>
+              <span class="temple-station-desc">Series directas por músculo al instante</span>
+            </span>
+          </button>
+
+          <button type="button" class="temple-station" data-station="semana">
+            <span class="temple-station-pin" aria-hidden="true"></span>
+            <span class="temple-station-card">
+              <span class="temple-station-top">
+                <span class="temple-station-kicker">Pizarra de Acero</span>
+                <span class="temple-station-badge" data-temple-badge="semana">0 series</span>
+              </span>
+              <span class="temple-station-name">Semana (7d)</span>
+              <span class="temple-station-desc">Balance, gráficos y calendario</span>
+            </span>
+          </button>
+
+          <button type="button" class="temple-station" data-station="historial">
+            <span class="temple-station-pin" aria-hidden="true"></span>
+            <span class="temple-station-card">
+              <span class="temple-station-top">
+                <span class="temple-station-kicker">Muro de Récords</span>
+                <span class="temple-station-badge" data-temple-badge="historial">0 ses.</span>
+              </span>
+              <span class="temple-station-name">Historial y PRs</span>
+              <span class="temple-station-desc">Diario completo y mejores 1RM</span>
+            </span>
+          </button>
+
+          <button type="button" class="temple-station" data-station="ajustes">
+            <span class="temple-station-pin" aria-hidden="true"></span>
+            <span class="temple-station-card">
+              <span class="temple-station-top">
+                <span class="temple-station-kicker">Armería</span>
+                <span class="temple-station-badge" data-temple-badge="ajustes">Config</span>
+              </span>
+              <span class="temple-station-name">Ajustes y Splits</span>
+              <span class="temple-station-desc">Rutinas, objetivos, paletas y copias</span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <footer class="temple-dock">
+        <p id="temple-live-summary" class="temple-live-summary" aria-live="polite">Cargando resumen de tu ciclo…</p>
+        <div class="temple-dock-actions">
+          <button type="button" id="btn-temple-replay-door" class="btn btn-ghost btn-sm temple-dock-btn">Repetir puerta</button>
+          <button type="button" id="btn-temple-enter-hoy" class="btn btn-primary btn-sm temple-dock-btn">Ir directo a Hoy →</button>
+        </div>
+      </footer>
+    </section>
 
     <main class="app-main">
       <!-- ==================== HOY ==================== -->
@@ -807,21 +901,26 @@
   <div id="forge-intro" class="forge-intro" role="dialog" aria-modal="true" aria-labelledby="forge-intro-title" hidden style="position:fixed;inset:0;width:100%;height:100%;z-index:1100">
     <div class="door-scene" id="door-scene">
       <div class="door-interior-bg" aria-hidden="true"></div>
+      <div class="door-temple-reveal" aria-hidden="true"></div>
+      <video id="intro-video-slot" class="door-video-slot" hidden playsinline muted preload="none" poster="./assets/gym-door.jpg" aria-hidden="true"></video>
       <div class="door-light-beam" aria-hidden="true"></div>
       <div class="door-frame" aria-hidden="true">
         <div class="door-arch-top"></div>
         <div class="door-wing door-wing-left">
+          <span class="door-wing-photo" aria-hidden="true"></span>
           <span class="door-panel-detail"></span>
           <span class="door-rivets"></span>
           <span class="door-handle"></span>
         </div>
         <div class="door-wing door-wing-right">
+          <span class="door-wing-photo" aria-hidden="true"></span>
           <span class="door-panel-detail"></span>
           <span class="door-rivets"></span>
           <span class="door-handle"></span>
         </div>
         <div class="door-seam-glow"></div>
       </div>
+      <canvas id="intro-embers-canvas" class="intro-embers-canvas" aria-hidden="true"></canvas>
       <div class="door-crest-wrap" aria-hidden="true">
         <svg class="forge-intro-ring" width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
