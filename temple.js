@@ -225,7 +225,6 @@
   let templeLavaCtx = null;
 
   let templeOpen = false;
-  let userChoseTab = false;
   let isZooming = false;
   let zoomTimer = 0;
   let zoomWatchdogTimer = 0;
@@ -1496,8 +1495,6 @@
   // ---------------------------------------------------------------------------
   function activateStationTarget(station) {
     if (!VALID_STATIONS.has(station)) return;
-    userChoseTab = true;
-
     if (station === 'hoy') {
       const hoyTab = document.querySelector('.tab-btn[data-tab="hoy"]');
       if (hoyTab) hoyTab.click();
@@ -1623,7 +1620,6 @@
 
     // Sincronización dual: cualquier pestaña .tab-btn[data-tab] marca elección y cierra Templo
     if (target.closest('.tab-btn[data-tab]')) {
-      userChoseTab = true;
       if (templeOpen) {
         closeTemple();
       }
@@ -1668,11 +1664,6 @@
     syncToggleButton();
     refreshTempleBadges();
 
-    // Si no está bloqueado y aún no se eligió pestaña, montar Templo al instante (0 flash)
-    if (!isBlockedByAuthOrDialog() && !userChoseTab) {
-      openTemple({ silent: true, skipFocus: true });
-    }
-
     // Regla de aterrizaje v11+: Templo ya pintado detrás de #forge-intro desde el primer instante
     window.addEventListener('forja:intro-preparing', () => {
       if (isBlockedByAuthOrDialog()) return;
@@ -1694,9 +1685,6 @@
     window.addEventListener('forja:state-saved', refreshTempleBadges);
     window.addEventListener('forja:cloud-loaded', scheduleBadgeRefresh);
     window.addEventListener('forja:auth-unlocked', () => {
-      if (!isBlockedByAuthOrDialog() && !userChoseTab) {
-        openTemple({ silent: true, skipFocus: true });
-      }
       scheduleBadgeRefresh();
     });
 

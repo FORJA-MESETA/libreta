@@ -1,0 +1,674 @@
+/* Forja Meseta — Pantalla Hoy, cabecera de una línea y barra de descanso (fase 2).
+   Se carga la última: ajusta las otras hojas sin tocarlas. */
+
+/* ---------- Toda la app: campos a 16 px (iOS no amplía) y botones de 44 px ---------- */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  font-size: 1rem !important;
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 719px) {
+  .btn,
+  .btn-sm,
+  .preset-btn,
+  .fatigue-chip,
+  .log-mode-btn,
+  .window-mode-btn,
+  .filter-btn,
+  .stepper-btn,
+  .date-input,
+  .toast button,
+  .draft-chip button {
+    min-height: 44px !important;
+  }
+
+  .btn-icon,
+  .icon-btn,
+  .stepper-btn,
+  .prev-copy-btn {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}
+
+/* ---------- Cabecera ---------- */
+.app-shell {
+  padding-top: calc(0.6rem + env(safe-area-inset-top)) !important;
+}
+
+body.is-temple-open .app-shell {
+  padding-top: env(safe-area-inset-top) !important;
+}
+
+.app-header {
+  flex-wrap: nowrap;
+}
+
+.header-actions {
+  width: auto !important;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.brand-subtitle {
+  display: none;
+}
+
+.header-date,
+#header-today-label {
+  margin-top: 0.16rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.header-date::first-letter {
+  text-transform: uppercase;
+}
+
+.btn-account {
+  min-height: 44px;
+  font-size: 0.84rem;
+}
+
+/* El emblema conserva su cinemática al tocarlo; en reposo no gasta batería. */
+.app-header .brand-mark,
+.app-header .brand-mark::before,
+.app-header .brand-mark::after,
+.app-header .brand-mark * {
+  animation: none !important;
+}
+
+.app-header .forja-fire-aura,
+.app-header .forja-fire-sheen,
+.app-header .forja-eye {
+  display: none;
+}
+
+.room-backdrop[data-room="hoy"] * {
+  animation: none !important;
+}
+
+@media (max-width: 719px) {
+  body:not(.is-temple-open) .app-header {
+    padding: 0.2rem 0.1rem;
+    margin-bottom: 0.6rem;
+    border: 0;
+    border-radius: 0;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .app-header::after,
+  #header-week-badge {
+    display: none;
+  }
+
+  .tab-nav .tab-btn {
+    min-height: 50px;
+    font-size: 0.72rem;
+  }
+
+  .tab-btn-temple {
+    border-color: transparent !important;
+    background: none !important;
+  }
+}
+
+@media (min-width: 720px) and (max-width: 1059px) {
+  .tab-nav .tab-btn {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Hoy ---------- */
+.hoy-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hoy-main .drafts-bar {
+  order: 2;
+  margin-top: 0.7rem;
+}
+
+.hoy-main .drafts-bar.has-others {
+  order: 0;
+  margin: 0 0 0.7rem;
+}
+
+.hoy-main > .superset-bar,
+.hoy-main > .session-quick-actions,
+.hoy-main > .log-mode-tabs,
+.hoy-main > .coach-banner {
+  order: 1;
+  margin: 0.7rem 0 0;
+}
+
+.session-quick-actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.session-controls {
+  margin-bottom: 0.5rem;
+}
+
+.split-btn {
+  min-height: 46px;
+}
+
+.date-row-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.date-row .date-input {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.btn-rest-day {
+  border-color: transparent !important;
+  color: var(--gold) !important;
+}
+
+.hoy-main .section-head {
+  flex-wrap: nowrap;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  border: 0;
+}
+
+.hoy-main .section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hoy-main .section-head-meta {
+  flex-shrink: 0;
+}
+
+/* Tarjeta plegable */
+.exercise-card {
+  gap: 0;
+  padding: 0;
+  animation: none !important;
+}
+
+.exercise-card.is-open {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border-strong));
+}
+
+.exercise-card:not(.is-priority):not(.is-superset) {
+  border-left-width: 1px;
+}
+
+.exercise-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 64px;
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+}
+
+.exercise-toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+.exercise-name {
+  font-family: var(--font-sans);
+  font-size: 1.06rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.exercise-sub {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.exercise-count {
+  flex-shrink: 0;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.exercise-card.is-complete .exercise-count {
+  color: var(--sage);
+}
+
+.exercise-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 0.9rem 0.9rem;
+}
+
+.exercise-steppers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.big-field label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.big-stepper {
+  display: flex;
+  height: 50px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink-muted) 75%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.big-stepper:focus-within {
+  border-color: var(--accent);
+}
+
+.big-stepper button {
+  flex: 0 0 46px;
+  font-size: 1.4rem;
+  background: var(--surface-alt);
+  touch-action: manipulation;
+}
+
+.big-stepper button:active {
+  background: var(--accent-soft);
+}
+
+.big-stepper input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 1.12rem !important;
+  font-weight: 600;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.big-stepper input:focus {
+  outline: none;
+}
+
+.big-stepper input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.big-stepper input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+#view-hoy .legend-monogram::before,
+#view-hoy .legend-monogram::after {
+  animation: none;
+}
+
+.btn-set-done.btn-primary:hover:not(:disabled) {
+  background: var(--accent-btn, var(--accent));
+}
+
+.btn-set-done {
+  min-height: 52px !important;
+  font-size: 1rem;
+}
+
+.exercise-extra {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.exercise-extra .exercise-prog-row {
+  flex: 1;
+}
+
+.exercise-extra .prev-copy-btn {
+  padding-inline: 0.6rem;
+  border-color: var(--border-strong);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+}
+
+.trend-chip,
+.rep-warn {
+  font-size: 0.75rem;
+}
+
+.exercise-body .exercise-card-controls {
+  flex-wrap: nowrap;
+}
+
+.sets-unit {
+  margin-right: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.exercise-body .sets-value {
+  min-width: 1.6rem;
+}
+
+.rir-select {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 110px;
+  height: 46px;
+  padding: 0 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.exercise-extra .exercise-actions {
+  margin-left: auto;
+}
+
+.exercise-body .exercise-notes {
+  font-size: 0.86rem;
+}
+
+/* ---------- Descanso y Terminar ---------- */
+.timer-bar,
+.timer-bar.is-running {
+  animation: none !important;
+}
+
+.timer-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-secondary);
+}
+
+.timer-expand {
+  border-radius: var(--radius-xs);
+}
+
+#timer-display,
+.timer-display {
+  padding: 0;
+  border: 0;
+  background: none !important;
+  box-shadow: none !important;
+  letter-spacing: 0;
+}
+
+.timer-bar.is-running #timer-display,
+#timer-display.is-running {
+  color: var(--gold);
+  text-shadow: none;
+}
+
+.btn-finish,
+.btn-finish:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+@media (max-width: 1059px) {
+  .hoy-side {
+    margin-top: 0.9rem;
+  }
+
+  .hoy-side > * {
+    margin-bottom: 0.7rem;
+  }
+
+  #view-hoy.is-active {
+    padding-bottom: 72px;
+  }
+
+  .timer-bar {
+    position: fixed;
+    z-index: 39;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.7rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.28);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .timer-bar .timer-label {
+    display: none;
+  }
+
+  .timer-expand {
+    min-width: 76px;
+    min-height: 46px;
+  }
+
+  #timer-display,
+  .timer-display {
+    font-size: 1.45rem;
+  }
+
+  .timer-actions {
+    flex: 1;
+    flex-wrap: nowrap;
+    max-width: 460px;
+  }
+
+  .timer-actions .btn {
+    padding-inline: 0.7rem;
+    white-space: nowrap;
+  }
+
+  .btn-finish {
+    margin-left: auto;
+  }
+
+  .timer-presets {
+    display: none;
+  }
+
+  .timer-bar.is-expanded .timer-presets {
+    display: flex;
+    flex-wrap: nowrap;
+    order: -1;
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+
+  .timer-presets .preset-btn {
+    flex: 1 1 0;
+    max-width: 110px;
+    padding-inline: 0.2rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .timer-bar {
+    gap: 0.3rem;
+    padding-inline: 0.5rem;
+  }
+
+  .timer-expand {
+    min-width: 68px;
+  }
+
+  .timer-actions {
+    gap: 0.3rem;
+  }
+
+  .timer-actions .btn {
+    padding-inline: 0.5rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+  }
+}
+
+/* La barra va justo encima del menú inferior */
+@media (max-width: 719px) {
+  .timer-bar {
+    bottom: calc(var(--nav-h, 62px) + env(safe-area-inset-bottom));
+    padding-bottom: 0.5rem;
+  }
+
+  .split-sub {
+    display: none;
+  }
+
+  .hoy-main .section-title {
+    font-size: 1rem;
+  }
+
+  .toast {
+    width: calc(100% - 1.5rem);
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    text-align: left;
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+  }
+}
+
+/* ---------- PC: menú en la cabecera y dos columnas ---------- */
+@media (min-width: 1060px) {
+  body:not(.is-temple-open) .app-shell {
+    max-width: min(100%, 1240px);
+  }
+
+  .view:not(#view-hoy) {
+    max-width: 1020px;
+    margin-inline: auto;
+  }
+
+  body:not(.is-temple-open) .app-header {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 39;
+    height: 68px;
+    margin-bottom: 1rem;
+  }
+
+  body:not(.is-temple-open) .tab-nav {
+    top: calc(0.5rem + 11px);
+    width: max-content;
+    height: 46px;
+    margin: calc(-68px - 1rem + 11px) auto calc(11px + 1rem);
+    padding: 0;
+    border: 0;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .tab-nav .tab-btn {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 0.85rem;
+  }
+
+  /* El aviso no tapa el menú */
+  .toast {
+    top: auto;
+    bottom: 1.2rem;
+  }
+
+  .tab-btn-temple {
+    border-color: transparent !important;
+    background: none !important;
+  }
+
+  .hoy-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 1.4rem;
+    align-items: start;
+  }
+
+  .hoy-side {
+    position: sticky;
+    top: calc(68px + 1rem);
+    display: grid;
+    gap: 0.9rem;
+    max-height: calc(100dvh - 68px - 2rem);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .hoy-side > * {
+    margin: 0;
+  }
+
+  .hoy-side .timer-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1rem;
+    background-color: var(--surface);
+  }
+
+  .timer-presets {
+    flex-wrap: nowrap;
+  }
+
+  .timer-presets .preset-btn {
+    flex: 1 1 auto;
+    padding-inline: 0.3rem;
+  }
+
+  .timer-main {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  #timer-display,
+  .timer-display {
+    font-size: 2.7rem;
+  }
+
+  .timer-actions {
+    flex-wrap: nowrap;
+  }
+
+  .timer-actions .btn {
+    padding-inline: 0.7rem;
+    white-space: nowrap;
+  }
+
+  .btn-finish {
+    flex: 1;
+  }
+}

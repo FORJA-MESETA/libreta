@@ -5,6 +5,9 @@
   const BACKUPS_KEY = 'forja_backups_v1';
   const MAX_BACKUPS = 5;
   const CORRUPT_KEY = 'forja_corrupt_v1';
+  // Ayudas de este dispositivo: no forman parte de la libreta ni se sincronizan.
+  const SETS_DONE_KEY = 'forja_series_v1';
+  const TIMER_KEY = 'forja_timer_v1';
   const SYNC_META_KEY = 'forja_sync_meta';
   const ACTIVE_SESSION_MS = 3 * 60 * 60 * 1000;
   const MAX_SPLITS = 8;
@@ -1037,6 +1040,10 @@
   let timerEndAt = null;
   let timerQueueNext = null;
   let timerPhaseLabel = 'Descanso';
+  let timerChosenSec = 0; // tiempo elegido a mano; 0 = el sugerido por ejercicio
+  let wakeLock = null;
+  let setsDone = loadSetsDone();
+  let openExerciseId; // undefined = el primero sin terminar; null = todos plegados
 
   let toastTimeoutId = null;
   let toastActionHandler = null;
@@ -1053,8 +1060,6 @@
   const els = {
     headerTodayLabel: $('#header-today-label'),
     headerWeekBadge: $('#header-week-badge'),
-    headerSoundBtn: $('#header-sound-btn'),
-    themeToggle: $('#theme-toggle'),
     paletteBtns: $$('[data-palette]'),
     sparkCanvas: $('#spark-canvas'),
     tabBtns: $$('[data-tab]'),
@@ -1083,6 +1088,9 @@
     timerDisplay: $('#timer-display'),
     timerPresets: $$('[data-timer]'),
     timerToggle: $('#timer-toggle'),
+    timerExpand: $('#timer-expand'),
+    timerAdd: $('#timer-add'),
+    sessionFocus: $('#session-focus'),
     timerReset: $('#timer-reset'),
     supersetBar: $('#superset-bar'),
     sessionStatusBadge: $('#session-status-badge'),
@@ -1264,23 +1272,6 @@
       btn.setAttribute('aria-pressed', String(active));
     }
 
-    const isDark = theme === 'dark';
-    if (els.themeToggle) {
-      els.themeToggle.setAttribute('aria-pressed', String(isDark));
-      els.themeToggle.setAttribute('title', isDark ? 'Cambiar a modo tiza claro' : 'Volver a paleta oscura');
-      els.themeToggle.innerHTML = isDark
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>'
-        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-    }
-  }
-
-  function toggleTheme() {
-    if (state.palette === 'tiza') {
-      applyPalette(state.lastDarkPalette && state.lastDarkPalette !== 'tiza' ? state.lastDarkPalette : 'hierro');
-    } else {
-      applyPalette('tiza');
-    }
-    saveState();
   }
 
   function renderSoundControls() {
@@ -1288,22 +1279,6 @@
     if (els.soundToggle) {
       els.soundToggle.checked = enabled;
     }
-    if (els.headerSoundBtn) {
-      els.headerSoundBtn.classList.toggle('is-muted', !enabled);
-      els.headerSoundBtn.setAttribute('aria-pressed', String(enabled));
-      els.headerSoundBtn.setAttribute('title', enabled ? 'Silenciar sonidos' : 'Activar sonidos');
-      els.headerSoundBtn.innerHTML = enabled
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
-        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
-    }
-  }
-
-  function toggleSound() {
-    state.soundEnabled = !state.soundEnabled;
-    renderSoundControls();
-    saveState();
-    if (state.soundEnabled) playMetallicClick(true);
-    showToast(state.soundEnabled ? 'Sonidos metálicos activados' : 'Sonidos silenciados');
   }
 
   // ---------------------------------------------------------------------------
@@ -1838,6 +1813,9 @@
   function renderSplitSwitcher() {
     if (!els.splitSwitcher) return;
     const splits = getSplits();
+    if (els.sessionFocus) {
+      els.sessionFocus.textContent = getSplitById(currentSplit).subtitle || 'Ejercicios';
+    }
     els.splitSwitcher.innerHTML = splits
       .map((s) => {
         const active = s.id === currentSplit;
@@ -1891,6 +1869,7 @@
     }
 
     renderSplitSwitcher();
+    if (openExerciseId === null) openExerciseId = undefined;
 
     const existing = state.sessions.find((s) => s.date === date && s.split === split);
     const draft = state.drafts[sessionKey(date, split)];
@@ -1968,6 +1947,12 @@
   function renderSessionStatusBadge() {
     if (!els.sessionStatusBadge) return;
     els.sessionStatusBadge.classList.remove('is-saved', 'is-dirty');
+    if (els.btnSaveSession) {
+      els.btnSaveSession.textContent = currentSessionId
+        ? 'Guardada'
+        : currentDate === getTodayLocalISO() ? 'Terminar' : 'Guardar';
+    }
+    renderSetsProgress();
     if (currentSessionId) {
       els.sessionStatusBadge.textContent = 'Guardada';
       els.sessionStatusBadge.classList.add('is-saved');
@@ -1975,10 +1960,10 @@
     }
     const draft = state.drafts[sessionKey(currentDate, currentSplit)];
     if (hasNonEmptyDraft(draft)) {
-      els.sessionStatusBadge.textContent = 'Borrador sin guardar';
+      els.sessionStatusBadge.textContent = 'Sin terminar';
       els.sessionStatusBadge.classList.add('is-dirty');
     } else {
-      els.sessionStatusBadge.textContent = 'Borrador sin guardar';
+      els.sessionStatusBadge.textContent = 'Sin empezar';
     }
   }
 
@@ -1995,6 +1980,10 @@
     }
 
     els.draftsBar.hidden = false;
+    els.draftsBar.classList.toggle(
+      'has-others',
+      entries.some(([, d]) => d.date !== currentDate || d.split !== currentSplit)
+    );
     const chipsHtml = entries
       .map(([key, d]) => {
         const sets = countSessionSets(d.exercises);
@@ -2258,7 +2247,13 @@
       saveRect ? saveRect.top + saveRect.height / 2 : null,
       44
     );
-    showToast(`Sesión guardada · ${total} series directas`);
+    const marked = activeExercises.reduce((sum, ex) => sum + getSetsDone(ex), 0);
+    showToast(
+      marked > 0 && marked < total
+        ? `Sesión guardada con ${total} series (has marcado ${marked})`
+        : `Sesión guardada · ${total} series directas`,
+      { duration: 4000 }
+    );
   }
 
   function clearCurrentSession() {
@@ -2542,11 +2537,9 @@
     if (ex.quickLog) return '';
     const parts = [];
     if (prevMatch) {
-      const wText = prevMatch.ex.weight ? `${escapeHtml(prevMatch.ex.weight)} kg` : '—';
-      const rText = prevMatch.ex.reps ? escapeHtml(prevMatch.ex.reps) : '—';
-      const rirText = prevMatch.ex.rir ? `RIR ${escapeHtml(prevMatch.ex.rir)}` : '';
+      const day = escapeHtml(formatShortDate(prevMatch.date));
       parts.push(
-        `<span class="prev-ref-chip">Ant: ${wText} × ${rText}${rirText ? ` · ${rirText}` : ''} (${escapeHtml(formatShortDate(prevMatch.date))}) <button type="button" class="prev-copy-btn" data-action="copy-prev" title="Copiar carga, reps y RIR previos" aria-label="Copiar referencia previa de ${escapeHtml(ex.name)}">↺</button></span>`
+        `<button type="button" class="prev-copy-btn" data-action="copy-prev" title="Copiar kilos, repeticiones y RIR del ${day}">↺ Igual que el ${day}</button>`
       );
     }
     const trend = computeTrendMeta(ex, prevMatch);
@@ -2592,6 +2585,132 @@
     }
   }
 
+  // Series marcadas como hechas: solo guían en pantalla, no cambian lo que se guarda.
+  function loadSetsDone() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETS_DONE_KEY));
+      if (saved && Date.now() - saved.at < 24 * 60 * 60 * 1000) return saved.done || {};
+    } catch { /* sin marcas previas */ }
+    return {};
+  }
+
+  function getSetsDone(ex) {
+    return ex.quickLog ? 0 : Math.min(ex.sets, setsDone[ex.id] || 0);
+  }
+
+  function setSetsDone(ex, count) {
+    setsDone[ex.id] = Math.max(0, count);
+    try {
+      localStorage.setItem(SETS_DONE_KEY, JSON.stringify({ at: Date.now(), done: setsDone }));
+    } catch { /* la marca es solo una ayuda visual */ }
+  }
+
+  function isTrackingSets() {
+    return currentExercises.some((ex) => getSetsDone(ex) > 0)
+      || (!currentSessionId && currentDate === getTodayLocalISO());
+  }
+
+  function findNextPending(fromIdx = -1) {
+    const pending = (ex) => !ex.quickLog && getSetsDone(ex) < ex.sets;
+    return currentExercises.slice(fromIdx + 1).find(pending) || currentExercises.find(pending) || null;
+  }
+
+  function renderSetsProgress() {
+    if (!els.exerciseList) return;
+    const tracking = isTrackingSets();
+    for (const card of els.exerciseList.querySelectorAll('[data-ex-id]')) {
+      const ex = currentExercises.find((item) => item.id === card.dataset.exId);
+      if (!ex) continue;
+      const done = getSetsDone(ex);
+      const complete = tracking && !ex.quickLog && ex.sets > 0 && done >= ex.sets;
+      const open = ex.id === openExerciseId;
+      card.classList.toggle('is-open', open);
+      card.classList.toggle('is-complete', complete);
+      card.querySelector('[data-action="toggle"]').setAttribute('aria-expanded', String(open));
+      card.querySelector('.exercise-body').hidden = !open;
+      card.querySelector('[data-role="sets-count"]').textContent = tracking && !ex.quickLog
+        ? `${done}/${ex.sets}`
+        : `${ex.sets} ${ex.sets === 1 ? 'serie' : 'series'}`;
+      const doneBtn = card.querySelector('[data-action="set-done"]');
+      if (!doneBtn) continue;
+      doneBtn.hidden = !tracking || ex.sets === 0;
+      doneBtn.classList.toggle('btn-primary', !complete);
+      doneBtn.textContent = !complete
+        ? `Serie ${done + 1} hecha`
+        : findNextPending() ? 'Siguiente ejercicio'
+          : currentSessionId ? 'Entreno guardado' : 'Terminar entreno';
+    }
+  }
+
+  function openExercise(id, scroll = false) {
+    openExerciseId = id;
+    renderSetsProgress();
+    if (!scroll || !id) return;
+    const card = els.exerciseList.querySelector(`[data-ex-id="${CSS.escape(id)}"]`);
+    card?.scrollIntoView({ block: 'nearest' });
+    card?.querySelector('[data-action="set-done"]')?.focus({ preventScroll: true });
+  }
+
+  function markSetDone(card, ex, exIdx) {
+    const done = getSetsDone(ex);
+    if (done >= ex.sets) {
+      const next = findNextPending(exIdx);
+      if (next) openExercise(next.id, true);
+      else if (!currentSessionId) saveCurrentSession();
+      return;
+    }
+    // Si no has escrito el peso, vale el que se ve en gris: el de la última vez.
+    if (!String(ex.weight).trim()) {
+      const prevWeight = findPreviousExercise(ex.name, ex.muscle, currentDate)?.ex.weight;
+      if (prevWeight) {
+        ex.weight = String(prevWeight).trim();
+        card.querySelector('[data-field="weight"]').value = ex.weight.replace(',', '.');
+        updateCardProgressionUI(card, ex);
+        updateQuickCleanButton();
+      }
+    }
+    setSetsDone(ex, done + 1);
+    playMetallicClick(true);
+    persistCurrentEdits();
+
+    const pair = getAdjacentSupersetPairs().find((p) => p.idxA === exIdx || p.idxB === exIdx);
+    const partner = pair && (pair.idxA === exIdx ? pair.b : pair.a);
+    const partnerPending = Boolean(partner) && getSetsDone(partner) < partner.sets;
+    if (pair && pair.idxA === exIdx && partnerPending) {
+      setTimerPreset(25, true, 'Transición biserie');
+    } else {
+      setTimerPreset(timerChosenSec || (isCompoundExercise(ex) ? 180 : 120), true);
+    }
+    if (partnerPending) openExercise(partner.id, true);
+
+    showToast(`${ex.name}: serie ${done + 1} de ${ex.sets}`, {
+      actionLabel: 'Deshacer',
+      duration: 4000,
+      onAction: () => {
+        setSetsDone(ex, done);
+        resetTimer();
+        openExercise(ex.id, true);
+      },
+    });
+  }
+
+  function stepWeight(ex, dir) {
+    const base = String(ex.weight).trim()
+      ? ex.weight
+      : findPreviousExercise(ex.name, ex.muscle, currentDate)?.ex.weight;
+    const next = parseWeightNumber(base) + dir * 2.5;
+    return String(Math.round(Math.min(500, Math.max(0, next)) * 100) / 100);
+  }
+
+  // "8-10": + pone 10 y − pone 8. "10,10,8": cambia la última serie.
+  function stepReps(raw, dir) {
+    const text = String(raw || '').trim();
+    const range = text.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+    if (range) return dir > 0 ? range[2] : range[1];
+    if (!/\d/.test(text)) return dir > 0 ? '1' : '';
+    return text.replace(/\d+(?=\D*$)/, (n) => String(Math.min(100, Math.max(1, Number(n) + dir))));
+  }
+
   function renderExercises() {
     if (!els.exerciseList) return;
 
@@ -2627,57 +2746,72 @@
         ).join('');
 
         const prevMatch = ex.quickLog ? null : findPreviousExercise(ex.name, ex.muscle, currentDate);
-        const suggestedRestSec = isCompoundExercise(ex) ? 180 : 120;
-        const suggestedRestLabel = suggestedRestSec === 180 ? '3:00' : '2:00';
+        const prev = prevMatch?.ex;
+        const prevText = prev && prev.weight
+          ? `Última vez: ${escapeHtml(prev.sets)} × ${escapeHtml(prev.reps || '—')} con ${escapeHtml(prev.weight)} kg`
+          : '';
+        const numericWeight = String(ex.weight).replace(',', '.');
 
         return `
           <article class="${classes.join(' ')}" data-ex-id="${escapeHtml(ex.id)}">
-            <div class="exercise-card-top">
-              <div class="exercise-info">
-                <h3 class="exercise-name">${escapeHtml(ex.name)}</h3>
-                <div class="exercise-badges">
-                  <span class="muscle-badge">${isPriority ? '⭐ ' : ''}${escapeHtml(muscle.name)}</span>
-                  ${ex.superset ? '<span class="superset-badge">Biserie</span>' : ''}
-                  ${ex.quickLog ? '<span class="quick-badge">Rápido</span>' : ''}
+            <button type="button" class="exercise-toggle" data-action="toggle" aria-expanded="false">
+              <span class="exercise-info">
+                <span class="exercise-name" role="heading" aria-level="3">${escapeHtml(ex.name)}</span>
+                <span class="exercise-sub">${isPriority ? '⭐ ' : ''}${escapeHtml(muscle.name)}${ex.superset ? ' · Biserie' : ''}${ex.quickLog ? ' · Rápido' : ''}${prevText ? `. ${prevText}` : ''}</span>
+              </span>
+              <span class="exercise-count mono" data-role="sets-count"></span>
+            </button>
+
+            <div class="exercise-body" hidden>
+            <div class="exercise-steppers">
+              <div class="big-field">
+                <label for="kg-${escapeHtml(ex.id)}">Kg</label>
+                <div class="big-stepper">
+                  <button type="button" data-action="step-weight" data-dir="-1" aria-label="Bajar 2,5 kg">−</button>
+                  <input id="kg-${escapeHtml(ex.id)}" type="number" step="any" min="0" inputmode="decimal" data-field="weight" value="${escapeHtml(numericWeight)}" placeholder="${escapeHtml(prev?.weight || '—')}">
+                  <button type="button" data-action="step-weight" data-dir="1" aria-label="Subir 2,5 kg">+</button>
                 </div>
               </div>
+              <div class="big-field">
+                <label for="reps-${escapeHtml(ex.id)}">Reps</label>
+                <div class="big-stepper">
+                  <button type="button" data-action="step-reps" data-dir="-1" aria-label="Bajar repeticiones">−</button>
+                  <input id="reps-${escapeHtml(ex.id)}" type="text" data-field="reps" value="${escapeHtml(ex.reps)}" placeholder="8-12">
+                  <button type="button" data-action="step-reps" data-dir="1" aria-label="Subir repeticiones">+</button>
+                </div>
+              </div>
+            </div>
+
+            ${ex.quickLog ? '' : '<button type="button" class="btn btn-primary btn-block btn-set-done" data-action="set-done"></button>'}
+
+            <div class="exercise-extra">
+              ${buildExerciseProgressionHtml(ex, prevMatch)}
               <div class="exercise-actions">
-                ${!ex.quickLog ? `<button type="button" class="btn-icon" data-action="quick-timer" data-sec="${suggestedRestSec}" title="Descanso ${suggestedRestLabel}" aria-label="Iniciar descanso ${suggestedRestLabel}">⏱</button>` : ''}
                 <button type="button" class="btn-icon" data-action="edit" aria-label="Editar ${escapeHtml(ex.name)}" title="Editar">✎</button>
                 <button type="button" class="btn-icon btn-icon-danger" data-action="delete" aria-label="Borrar ${escapeHtml(ex.name)}" title="Borrar">✕</button>
               </div>
             </div>
 
-            ${buildExerciseProgressionHtml(ex, prevMatch)}
-
             <div class="exercise-card-controls">
-              <div class="sets-stepper" aria-label="Series directas">
+              <div class="sets-stepper" role="group" aria-label="Series directas">
                 <button type="button" class="stepper-btn" data-action="dec-sets" aria-label="Restar serie">−</button>
-                <span class="sets-value mono" data-role="sets-value">${ex.sets}</span>
+                <span class="sets-value mono" data-role="sets-value">${ex.sets}</span><span class="sets-unit">series</span>
                 <button type="button" class="stepper-btn" data-action="inc-sets" aria-label="Sumar serie">+</button>
               </div>
-
-              <div class="exercise-fields">
-                <label class="inline-field">
-                  <span>kg</span>
-                  <input type="number" step="0.5" min="0" inputmode="decimal" data-field="weight" value="${escapeHtml(ex.weight)}" placeholder="—">
-                </label>
-                <label class="inline-field">
-                  <span>reps</span>
-                  <input type="text" data-field="reps" value="${escapeHtml(ex.reps)}" placeholder="8-12">
-                </label>
-                <label class="inline-field">
-                  <span>RIR</span>
-                  <select data-field="rir">${rirOptionsHtml}</select>
-                </label>
-              </div>
+              <select class="rir-select" data-field="rir" aria-label="RIR">${rirOptionsHtml}</select>
             </div>
 
             ${ex.notes ? `<p class="exercise-notes">${escapeHtml(ex.notes)}</p>` : ''}
+            </div>
           </article>
         `;
       })
       .join('');
+
+    if (openExerciseId !== null && !currentExercises.some((ex) => ex.id === openExerciseId)) {
+      openExerciseId = findNextPending()?.id;
+    }
+    renderSetsProgress();
   }
 
   function copyPreviousLoadsAll() {
@@ -2804,6 +2938,7 @@
       showToast('Ejercicio actualizado');
     } else {
       currentExercises.push(payload);
+      openExerciseId = payload.id;
       showToast('Ejercicio añadido');
     }
 
@@ -2842,7 +2977,9 @@
       els.timerBar.classList.toggle('is-done', isDone);
     }
     if (els.timerToggle) {
-      els.timerToggle.textContent = timerRunning ? 'Pausar' : 'Iniciar';
+      els.timerToggle.textContent = timerRunning
+        ? 'Pausar'
+        : timerRemaining > 0 && timerRemaining < timerDuration ? 'Seguir' : 'Descansar';
     }
     for (const btn of els.timerPresets) {
       const val = parseInt(btn.dataset.timer, 10);
@@ -2853,6 +2990,8 @@
   function stopTimer(keepQueue = false) {
     timerRunning = false;
     timerEndAt = null;
+    rememberTimer();
+    updateWakeLock();
     if (!keepQueue) {
       timerQueueNext = null;
       timerPhaseLabel = 'Descanso';
@@ -2870,6 +3009,8 @@
     }
     timerRunning = true;
     timerEndAt = Date.now() + timerRemaining * 1000;
+    rememberTimer();
+    updateWakeLock();
     if (timerIntervalId) clearInterval(timerIntervalId);
 
     timerIntervalId = setInterval(() => {
@@ -2903,6 +3044,56 @@
     }, 200);
 
     renderTimer();
+  }
+
+  // El descanso en marcha sobrevive a una recarga de la app.
+  function rememberTimer() {
+    try {
+      if (timerRunning) {
+        localStorage.setItem(TIMER_KEY, JSON.stringify({
+          endAt: timerEndAt, duration: timerDuration, label: timerPhaseLabel, next: timerQueueNext,
+        }));
+      } else {
+        localStorage.removeItem(TIMER_KEY);
+      }
+    } catch { /* sin almacenamiento, el temporizador sigue en memoria */ }
+  }
+
+  function restoreTimer() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(TIMER_KEY)); } catch { /* ignorar */ }
+    const left = saved ? Math.ceil((saved.endAt - Date.now()) / 1000) : 0;
+    if (!(left > 0 && left <= 3600)) {
+      rememberTimer();
+      return;
+    }
+    timerDuration = clampInt(saved.duration, 5, 600, 90);
+    timerRemaining = left;
+    timerPhaseLabel = String(saved.label || 'Descanso');
+    timerQueueNext = saved.next || null;
+    startTimer();
+  }
+
+  // Mantiene la pantalla encendida mientras corre el descanso.
+  async function updateWakeLock() {
+    if (!timerRunning) {
+      wakeLock?.release().catch(() => {});
+      wakeLock = null;
+      return;
+    }
+    if (!navigator.wakeLock || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!timerRunning || (wakeLock && !wakeLock.released)) lock.release().catch(() => {});
+      else wakeLock = lock;
+    } catch { /* batería baja o navegador sin permiso */ }
+  }
+
+  function addRest(seconds) {
+    const wasDone = timerRemaining === 0;
+    timerRemaining = Math.min(3600, timerRemaining + seconds);
+    if (timerRunning || wasDone) startTimer();
+    else renderTimer();
   }
 
   function toggleTimer() {
@@ -4680,7 +4871,6 @@
   // Event Binding
   // ---------------------------------------------------------------------------
   function bindEvents() {
-    els.themeToggle?.addEventListener('click', toggleTheme);
     for (const btn of els.paletteBtns) {
       btn.addEventListener('click', () => {
         const nextPalette = btn.dataset.palette;
@@ -4693,7 +4883,6 @@
 
     els.btnNextLegend?.addEventListener('click', nextLegend);
 
-    els.headerSoundBtn?.addEventListener('click', toggleSound);
     els.soundToggle?.addEventListener('change', (e) => {
       state.soundEnabled = Boolean(e.target.checked);
       renderSoundControls();
@@ -4936,11 +5125,17 @@
         renderExercises();
         updateQuickCleanButton();
         showToast(`Copiada referencia de ${formatShortDate(prev.date)}`);
-      } else if (action === 'quick-timer') {
-        const sec = clampInt(btn.dataset.sec, 10, 600, 120);
-        setTimerPreset(sec, true, sec >= 180 ? 'Descanso básico' : 'Descanso aislado');
-        playMetallicClick(true);
-        showToast(`Temporizador ${formatTime(sec)} iniciado`);
+      } else if (action === 'toggle') {
+        openExercise(openExerciseId === ex.id ? null : ex.id);
+      } else if (action === 'set-done') {
+        markSetDone(card, ex, exIdx);
+      } else if (action === 'step-weight' || action === 'step-reps') {
+        const isWeight = action === 'step-weight';
+        const dir = Number(btn.dataset.dir);
+        const input = card.querySelector(`[data-field="${isWeight ? 'weight' : 'reps'}"]`);
+        input.value = isWeight ? stepWeight(ex, dir) : stepReps(ex.reps, dir);
+        playMetallicClick(dir > 0);
+        applyInlineFieldChange(input, false);
       } else if (action === 'edit') {
         openExerciseDialog(ex);
       } else if (action === 'delete') {
@@ -5165,8 +5360,20 @@
 
     // Timer
     for (const btn of els.timerPresets) {
-      btn.addEventListener('click', () => setTimerPreset(btn.dataset.timer, false, 'Descanso', null));
+      btn.addEventListener('click', () => {
+        timerChosenSec = clampInt(btn.dataset.timer, 5, 600, 90);
+        setTimerPreset(timerChosenSec, timerRunning);
+        setTimerExpanded(false);
+      });
     }
+    const setTimerExpanded = (open) => {
+      els.timerBar?.classList.toggle('is-expanded', open);
+      els.timerExpand?.setAttribute('aria-expanded', String(open));
+    };
+    els.timerExpand?.addEventListener('click', () => {
+      setTimerExpanded(!els.timerBar.classList.contains('is-expanded'));
+    });
+    els.timerAdd?.addEventListener('click', () => addRest(30));
     els.timerToggle?.addEventListener('click', toggleTimer);
     els.timerReset?.addEventListener('click', resetTimer);
 
@@ -5356,6 +5563,7 @@
     renderLegend(false);
     renderHeader();
     renderTimer();
+    restoreTimer();
     setLogMode(logMode, false);
     loadSessionForContext(currentDate, currentSplit);
     renderWeekView();
@@ -5373,7 +5581,10 @@
 
     document.addEventListener('visibilitychange', () => {
       flushPendingEdits();
-      if (document.visibilityState === 'visible') rolloverDay();
+      if (document.visibilityState === 'visible') {
+        rolloverDay();
+        updateWakeLock();
+      }
     });
     window.addEventListener('pagehide', flushPendingEdits);
 
