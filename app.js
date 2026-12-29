@@ -1,12 +1,17 @@
 (() => {
   'use strict';
 
+  const {
+    MAX_SERIES, toNumber, toReps, lowReps, normalizeSeries, fromSummary, getSeries, countDone, updateSummary, estimate1RM, bestSet, suggestSet,
+  } = window.FORJA_SERIES;
+
   const STORAGE_KEY = 'libreta_meseta_v1';
   const BACKUPS_KEY = 'forja_backups_v1';
   const MAX_BACKUPS = 5;
   const CORRUPT_KEY = 'forja_corrupt_v1';
   // Ayudas de este dispositivo: no forman parte de la libreta ni se sincronizan.
-  const SETS_DONE_KEY = 'forja_series_v1';
+  const SETS_DONE_KEY = 'forja_series_v1'; // marcas de la v21; solo se leen para convertir borradores
+  const SERIES_BACKUP_KEY = 'forja_copia_series';
   const TIMER_KEY = 'forja_timer_v1';
   const SYNC_META_KEY = 'forja_sync_meta';
   const ACTIVE_SESSION_MS = 3 * 60 * 60 * 1000;
@@ -487,45 +492,14 @@
       .trim();
   }
 
-  function parseWeightNumber(raw) {
-    if (raw === '' || raw === null || raw === undefined) return 0;
-    const cleaned = String(raw).trim().replace(',', '.');
-    const n = parseFloat(cleaned);
-    return Number.isFinite(n) && n > 0 ? n : 0;
-  }
-
   function parseRepBounds(repsStr) {
     const str = String(repsStr || '').trim();
     if (!str) return null;
     const matches = str.match(/\d+(?:[.,]\d+)?/g);
     if (!matches || matches.length === 0) return null;
-    const nums = matches.slice(0, 2).map((s) => parseFloat(s.replace(',', '.'))).filter((n) => Number.isFinite(n) && n > 0);
+    const nums = matches.map((s) => parseFloat(s.replace(',', '.'))).filter((n) => Number.isFinite(n) && n > 0);
     if (nums.length === 0) return null;
-    if (nums.length === 1) return { min: nums[0], max: nums[0] };
-    return { min: Math.min(nums[0], nums[1]), max: Math.max(nums[0], nums[1]) };
-  }
-
-  function parseMidReps(repsStr) {
-    const bounds = parseRepBounds(repsStr);
-    if (!bounds) return 0;
-    return (bounds.min + bounds.max) / 2;
-  }
-
-  function estimateTonnage(ex) {
-    if (!ex || ex.quickLog) return 0;
-    const sets = clampInt(ex.sets, 0, 20, 0);
-    const w = parseWeightNumber(ex.weight);
-    const reps = parseMidReps(ex.reps);
-    if (sets <= 0 || w <= 0 || reps <= 0) return 0;
-    return sets * w * reps;
-  }
-
-  function estimate1RM(weight, reps) {
-    const w = Number(weight);
-    const r = Number(reps);
-    if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(r) || r < 1) return 0;
-    const clampedR = Math.min(30, Math.max(1, r));
-    return clampedR === 1 ? w : w * (1 + clampedR / 30);
+    return { min: Math.min(...nums), max: Math.max(...nums) };
   }
 
   function isCompoundExercise(ex) {
@@ -572,13 +546,14 @@
       name: typeof ex?.name === 'string' && ex.name.trim() ? ex.name.trim().slice(0, 80) : 'Ejercicio',
       muscle: validMuscle,
       sets: clampInt(ex?.sets, 0, 20, 3),
-      weight: ex?.weight === '' || ex?.weight === null || ex?.weight === undefined ? '' : String(ex.weight).trim().slice(0, 16),
-      reps: typeof ex?.reps === 'string' ? ex.reps.trim().slice(0, 16) : '8-12',
+      weight: ex?.weight === '' || ex?.weight === null || ex?.weight === undefined ? '' : String(ex.weight).trim().slice(0, 160),
+      reps: typeof ex?.reps === 'string' ? ex.reps.trim().slice(0, 160) : '8-12',
       rir: validRir,
       superset: Boolean(ex?.superset),
       notes: typeof ex?.notes === 'string' ? ex.notes.trim().slice(0, 200) : '',
     };
     if (ex?.quickLog) normalized.quickLog = true;
+    else if (Array.isArray(ex?.series)) normalized.series = normalizeSeries(ex.series);
     return normalized;
   }
 
@@ -648,7 +623,7 @@
     const label = typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, 32) : id;
     const subtitle = typeof raw.subtitle === 'string' ? raw.subtitle.trim().slice(0, 64) : '';
     const exercises = Array.isArray(raw.exercises)
-      ? raw.exercises.slice(0, 25).map((ex) => normalizeExercise({ ...ex, weight: '' }))
+      ? raw.exercises.slice(0, 25).map((ex) => normalizeExercise({ ...ex, weight: '', series: undefined }))
       : [];
     return { id, label, subtitle, exercises };
   }
@@ -683,7 +658,7 @@
   }
 
   function countSessionSets(exercises) {
-    return (exercises || []).reduce((acc, ex) => acc + clampInt(ex.sets, 0, 20, 0), 0);
+    return (exercises || []).reduce((acc, ex) => acc + countDone(ex), 0);
   }
 
   function sessionKey(date, split) {
@@ -949,6 +924,15 @@
     }
   }
 
+  // Una sola vez por dispositivo: la libreta tal como estaba antes de guardar series.
+  function backupBeforeSeries() {
+    if (state.sessions.length === 0 || localStorage.getItem(SERIES_BACKUP_KEY)) return;
+    if (!saveBackup('Antes del registro por serie')) return;
+    try {
+      localStorage.setItem(SERIES_BACKUP_KEY, new Date().toISOString());
+    } catch { /* se repetirá la copia */ }
+  }
+
   // ---------------------------------------------------------------------------
   // Split Helpers (Editable Splits)
   // ---------------------------------------------------------------------------
@@ -1042,7 +1026,6 @@
   let timerPhaseLabel = 'Descanso';
   let timerChosenSec = 0; // tiempo elegido a mano; 0 = el sugerido por ejercicio
   let wakeLock = null;
-  let setsDone = loadSetsDone();
   let openExerciseId; // undefined = el primero sin terminar; null = todos plegados
 
   let toastTimeoutId = null;
@@ -1674,13 +1657,13 @@
     let fallbackMatch = null;
     for (const s of candidates) {
       for (const ex of s.exercises) {
-        if (ex.quickLog) continue;
+        if (ex.quickLog || countDone(ex) === 0) continue;
         if (normalizeExerciseName(ex.name) !== targetName) continue;
         if (muscle && ex.muscle !== muscle && !fallbackMatch) {
           fallbackMatch = { ex, date: s.date, split: s.split };
           continue;
         }
-        if (parseWeightNumber(ex.weight) > 0) {
+        if (getSeries(ex).some((set) => set.done && set.kg)) {
           return { ex, date: s.date, split: s.split };
         }
         if (!fallbackMatch) {
@@ -1693,10 +1676,11 @@
 
   function computeTrendMeta(ex, prevMatch) {
     if (!prevMatch || ex.quickLog) return null;
-    const currT = estimateTonnage(ex);
-    const prevT = estimateTonnage(prevMatch.ex);
-    if (currT <= 0 || prevT <= 0) return null;
-    const pct = Math.round(((currT - prevT) / prevT) * 100);
+    // Compara la mejor serie, no el total: más peso con menos series no es ir a peor.
+    const curr = bestSet(ex)?.e1rm;
+    const before = bestSet(prevMatch.ex)?.e1rm;
+    if (!curr || !before) return null;
+    const pct = Math.round(((curr - before) / before) * 100);
     if (pct > 1) return { cls: 'is-up', label: `↑ +${pct}%`, dir: 'up' };
     if (pct < -1) return { cls: 'is-down', label: `↓ ${pct}%`, dir: 'down' };
     return { cls: 'is-eq', label: '=', dir: 'eq' };
@@ -1717,11 +1701,9 @@
     for (const s of state.sessions) {
       for (const ex of s.exercises) {
         if (ex.quickLog) continue;
-        const w = parseWeightNumber(ex.weight);
-        const r = parseMidReps(ex.reps);
-        if (w <= 0 || r < 1) continue;
-        const e1rm = roundHalf(estimate1RM(w, r));
-        if (e1rm <= 0) continue;
+        const best = bestSet(ex);
+        if (!best) continue;
+        const e1rm = roundHalf(best.e1rm);
         const key = normalizeExerciseName(ex.name);
         if (!key) continue;
         const existing = map.get(key);
@@ -1731,8 +1713,8 @@
             name: ex.name,
             muscle: ex.muscle,
             e1rm,
-            weight: w,
-            reps: ex.reps || fmtKg(r),
+            weight: best.kg,
+            reps: best.reps,
             date: s.date,
           });
         }
@@ -1873,25 +1855,26 @@
 
     const existing = state.sessions.find((s) => s.date === date && s.split === split);
     const draft = state.drafts[sessionKey(date, split)];
+    const setsDone = loadSetsDone();
 
     if (existing) {
       currentSessionId = existing.id;
       currentSessionNotes = existing.notes || '';
       currentSessionRecovery = normalizeRecovery(existing.recovery);
       currentSessionJointPain = Boolean(existing.jointPain);
-      currentExercises = existing.exercises.map((ex) => normalizeExercise({ ...ex }));
+      currentExercises = existing.exercises.map((ex) => withSeries(ex, Infinity));
     } else if (draft) {
       currentSessionId = null;
       currentSessionNotes = draft.notes || '';
       currentSessionRecovery = normalizeRecovery(draft.recovery);
       currentSessionJointPain = Boolean(draft.jointPain);
-      currentExercises = draft.exercises.map((ex) => normalizeExercise({ ...ex }));
+      currentExercises = draft.exercises.map((ex) => withSeries(ex, setsDone[ex.id] || 0));
     } else {
       currentSessionId = null;
       currentSessionNotes = '';
       currentSessionRecovery = '';
       currentSessionJointPain = false;
-      currentExercises = cloneTemplate(split);
+      currentExercises = cloneTemplate(split).map((ex) => withSeries(ex, 0));
     }
 
     if (els.sessionNotes) {
@@ -1921,7 +1904,7 @@
       currentSessionNotes = s.notes || '';
       currentSessionRecovery = normalizeRecovery(s.recovery);
       currentSessionJointPain = Boolean(s.jointPain);
-      currentExercises = s.exercises.map((ex) => normalizeExercise({ ...ex }));
+      currentExercises = s.exercises.map((ex) => withSeries(ex, Infinity));
       if (els.sessionNotes) els.sessionNotes.value = currentSessionNotes;
       renderFatigueControls();
       renderSessionStatusBadge();
@@ -2186,25 +2169,27 @@
       inlineInputDebounceTimer = null;
     }
 
-    const activeExercises = currentExercises.map((ex) => normalizeExercise({ ...ex }));
-    const total = countSessionSets(activeExercises);
-
-    if (activeExercises.length === 0) {
+    if (currentExercises.length === 0) {
       showToast('Añade al menos un ejercicio antes de guardar');
       return;
     }
 
-    const quickCount = activeExercises.filter((ex) => ex.quickLog).length;
-    const emptyTemplateCount = activeExercises.filter(
-      (ex) => !ex.quickLog && (!ex.weight || String(ex.weight).trim() === '')
-    ).length;
-
-    if (quickCount > 0 && emptyTemplateCount > 0) {
-      const ok = confirm(
-        `Aviso: esta sesión mezcla ${quickCount} entrada(s) rápidas con ${emptyTemplateCount} ejercicio(s) de plantilla sin peso cargado.\n\n¿Guardar todo junto?\n(Pulsa Cancelar para revisarlo o usar "Empezar rápido desde 0" en Modo rápido.)`
-      );
-      if (!ok) return;
+    const planned = currentExercises.reduce((sum, ex) => sum + getSeries(ex).length, 0);
+    if (countSessionSets(currentExercises) === 0 && planned > 0) {
+      if (!confirm(`No has marcado ninguna serie como hecha.\n\n¿Dar por hechas las ${planned}?\n(Pulsa Cancelar para volver y marcarlas con ✓.)`)) return;
+      for (const ex of currentExercises) {
+        getSeries(ex).forEach((set, i) => {
+          fillSet(ex, i);
+          set.done = true;
+        });
+      }
     }
+    for (const ex of currentExercises) {
+      if (!ex.quickLog) updateSummary(ex, true);
+    }
+    const activeExercises = currentExercises.map((ex) => normalizeExercise({ ...ex }));
+    const total = countSessionSets(activeExercises);
+    const unmarked = activeExercises.reduce((sum, ex) => sum + getSeries(ex).filter((set) => !set.done).length, 0);
 
     const existingIdx = currentSessionId
       ? state.sessions.findIndex((s) => s.id === currentSessionId)
@@ -2232,6 +2217,8 @@
     delete state.drafts[sessionKey(currentDate, currentSplit)];
     const saved = saveState();
 
+    renderExercises();
+    updateSessionTotalSets();
     renderHeader();
     renderSessionStatusBadge();
     renderDraftsBar();
@@ -2247,10 +2234,9 @@
       saveRect ? saveRect.top + saveRect.height / 2 : null,
       44
     );
-    const marked = activeExercises.reduce((sum, ex) => sum + getSetsDone(ex), 0);
     showToast(
-      marked > 0 && marked < total
-        ? `Sesión guardada con ${total} series (has marcado ${marked})`
+      unmarked > 0
+        ? `Sesión guardada con ${total} series (${unmarked} sin marcar no cuentan)`
         : `Sesión guardada · ${total} series directas`,
       { duration: 4000 }
     );
@@ -2330,18 +2316,18 @@
   // ---------------------------------------------------------------------------
   // Log Mode (Por ejercicios / Modo rápido)
   // ---------------------------------------------------------------------------
+  function isEmptyTemplate(ex) {
+    return !ex.quickLog && !String(ex.weight || '').trim() && countDone(ex) === 0;
+  }
+
   function updateQuickCleanButton() {
     if (!els.btnStartQuickClean) return;
-    const hasEmptyTemplate = currentExercises.some(
-      (ex) => !ex.quickLog && (!ex.weight || String(ex.weight).trim() === '')
-    );
+    const hasEmptyTemplate = currentExercises.some(isEmptyTemplate);
     els.btnStartQuickClean.hidden = !(logMode === 'quick' && hasEmptyTemplate);
   }
 
   function startQuickClean() {
-    const emptyTemplate = currentExercises.filter(
-      (ex) => !ex.quickLog && (!ex.weight || String(ex.weight).trim() === '')
-    );
+    const emptyTemplate = currentExercises.filter(isEmptyTemplate);
     if (emptyTemplate.length === 0) {
       updateQuickCleanButton();
       return;
@@ -2349,9 +2335,7 @@
     if (!confirm(`¿Quitar ${emptyTemplate.length} ejercicio(s) de plantilla sin peso para empezar el Modo rápido desde 0?`)) {
       return;
     }
-    currentExercises = currentExercises.filter(
-      (ex) => ex.quickLog || (ex.weight && String(ex.weight).trim() !== '')
-    );
+    currentExercises = currentExercises.filter((ex) => !isEmptyTemplate(ex));
     persistCurrentEdits();
     renderExercises();
     renderQuickSetsList();
@@ -2400,7 +2384,7 @@
         let quickSets = 0;
         for (const ex of currentExercises) {
           if (ex.muscle !== m.id) continue;
-          const s = clampInt(ex.sets, 0, 20, 0);
+          const s = countDone(ex);
           if (ex.quickLog) quickSets += s;
           else baseSets += s;
         }
@@ -2585,7 +2569,6 @@
     }
   }
 
-  // Series marcadas como hechas: solo guían en pantalla, no cambian lo que se guarda.
   function loadSetsDone() {
     try {
       const saved = JSON.parse(localStorage.getItem(SETS_DONE_KEY));
@@ -2594,51 +2577,44 @@
     return {};
   }
 
-  function getSetsDone(ex) {
-    return ex.quickLog ? 0 : Math.min(ex.sets, setsDone[ex.id] || 0);
+  function withSeries(ex, doneCount) {
+    const next = normalizeExercise({ ...ex });
+    if (!next.quickLog && !next.series) next.series = fromSummary(next, doneCount);
+    return next;
   }
 
-  function setSetsDone(ex, count) {
-    setsDone[ex.id] = Math.max(0, count);
-    try {
-      localStorage.setItem(SETS_DONE_KEY, JSON.stringify({ at: Date.now(), done: setsDone }));
-    } catch { /* la marca es solo una ayuda visual */ }
+  function getPrevious(ex) {
+    return findPreviousExercise(ex.name, ex.muscle, currentDate)?.ex;
   }
 
-  function isTrackingSets() {
-    return currentExercises.some((ex) => getSetsDone(ex) > 0)
-      || (!currentSessionId && currentDate === getTodayLocalISO());
+  // Lo que no has escrito vale lo que se ve en gris.
+  function fillSet(ex, i, suggestion = suggestSet(ex, i, getPrevious(ex))) {
+    const set = ex.series[i];
+    set.kg ??= suggestion.kg;
+    set.reps ??= suggestion.reps;
   }
 
   function findNextPending(fromIdx = -1) {
-    const pending = (ex) => !ex.quickLog && getSetsDone(ex) < ex.sets;
+    const pending = (ex) => getSeries(ex).some((set) => !set.done);
     return currentExercises.slice(fromIdx + 1).find(pending) || currentExercises.find(pending) || null;
   }
 
   function renderSetsProgress() {
     if (!els.exerciseList) return;
-    const tracking = isTrackingSets();
     for (const card of els.exerciseList.querySelectorAll('[data-ex-id]')) {
       const ex = currentExercises.find((item) => item.id === card.dataset.exId);
       if (!ex) continue;
-      const done = getSetsDone(ex);
-      const complete = tracking && !ex.quickLog && ex.sets > 0 && done >= ex.sets;
+      const done = countDone(ex);
+      const planned = getSeries(ex).length;
+      const complete = planned > 0 && done === planned;
       const open = ex.id === openExerciseId;
       card.classList.toggle('is-open', open);
       card.classList.toggle('is-complete', complete);
       card.querySelector('[data-action="toggle"]').setAttribute('aria-expanded', String(open));
       card.querySelector('.exercise-body').hidden = !open;
-      card.querySelector('[data-role="sets-count"]').textContent = tracking && !ex.quickLog
-        ? `${done}/${ex.sets}`
-        : `${ex.sets} ${ex.sets === 1 ? 'serie' : 'series'}`;
-      const doneBtn = card.querySelector('[data-action="set-done"]');
-      if (!doneBtn) continue;
-      doneBtn.hidden = !tracking || ex.sets === 0;
-      doneBtn.classList.toggle('btn-primary', !complete);
-      doneBtn.textContent = !complete
-        ? `Serie ${done + 1} hecha`
-        : findNextPending() ? 'Siguiente ejercicio'
-          : currentSessionId ? 'Entreno guardado' : 'Terminar entreno';
+      card.querySelector('[data-role="sets-count"]').textContent = ex.quickLog
+        ? `${ex.sets} ${ex.sets === 1 ? 'serie' : 'series'}`
+        : `${done}/${planned}`;
     }
   }
 
@@ -2648,67 +2624,139 @@
     if (!scroll || !id) return;
     const card = els.exerciseList.querySelector(`[data-ex-id="${CSS.escape(id)}"]`);
     card?.scrollIntoView({ block: 'nearest' });
-    card?.querySelector('[data-action="set-done"]')?.focus({ preventScroll: true });
+    card?.querySelector('.set-check[aria-pressed="false"]')?.focus({ preventScroll: true });
   }
 
-  function markSetDone(card, ex, exIdx) {
-    const done = getSetsDone(ex);
-    if (done >= ex.sets) {
-      const next = findNextPending(exIdx);
-      if (next) openExercise(next.id, true);
-      else if (!currentSessionId) saveCurrentSession();
+  function kgText(value) {
+    return value === null ? '' : String(value).replace('.', ',');
+  }
+
+  function buildSetRowsHtml(ex) {
+    const prev = getPrevious(ex);
+    const name = escapeHtml(ex.name);
+    return ex.series
+      .map((set, i) => {
+        const suggestion = suggestSet(ex, i, prev);
+        const n = i + 1;
+        return `
+          <div class="set-row" role="group" aria-label="Serie ${n}" data-set-idx="${i}">
+            <span class="set-num mono" aria-hidden="true">${n}</span>
+            <div class="big-stepper">
+              <button type="button" data-action="step-kg" data-dir="-1" aria-label="Bajar 2,5 kg en la serie ${n}">−</button>
+              <input type="text" inputmode="decimal" autocomplete="off" maxlength="7" data-field="kg" aria-label="Kilos, serie ${n} de ${name}" value="${escapeHtml(kgText(set.kg))}" placeholder="${escapeHtml(kgText(suggestion.kg) || '—')}">
+              <button type="button" data-action="step-kg" data-dir="1" aria-label="Subir 2,5 kg en la serie ${n}">+</button>
+            </div>
+            <div class="big-stepper">
+              <button type="button" data-action="step-reps" data-dir="-1" aria-label="Bajar repeticiones en la serie ${n}">−</button>
+              <input type="text" inputmode="numeric" autocomplete="off" maxlength="7" data-field="reps" aria-label="Repeticiones, serie ${n} de ${name}" value="${escapeHtml(set.reps ?? '')}" placeholder="${escapeHtml(suggestion.reps ?? '—')}">
+              <button type="button" data-action="step-reps" data-dir="1" aria-label="Subir repeticiones en la serie ${n}">+</button>
+            </div>
+            <button type="button" class="set-check" data-action="check" aria-label="Serie ${n} hecha" aria-pressed="${set.done}">✓</button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  // Actualiza las filas sin rehacerlas, para no perder el foco ni cerrar el teclado.
+  function refreshSetRows(card, ex) {
+    const prev = getPrevious(ex);
+    for (const row of card.querySelectorAll('[data-set-idx]')) {
+      const i = Number(row.dataset.setIdx);
+      const set = ex.series[i];
+      const suggestion = suggestSet(ex, i, prev);
+      const kg = row.querySelector('[data-field="kg"]');
+      const reps = row.querySelector('[data-field="reps"]');
+      if (kg !== document.activeElement) kg.value = kgText(set.kg);
+      if (reps !== document.activeElement) reps.value = set.reps ?? '';
+      kg.placeholder = kgText(suggestion.kg) || '—';
+      reps.placeholder = String(suggestion.reps ?? '—');
+      row.querySelector('.set-check').setAttribute('aria-pressed', String(set.done));
+    }
+  }
+
+  function syncSets(card, ex) {
+    if (!ex.quickLog) {
+      updateSummary(ex, Boolean(currentSessionId));
+      refreshSetRows(card, ex);
+    }
+    updateCardProgressionUI(card, ex);
+    updateQuickCleanButton();
+    updateSessionTotalSets();
+  }
+
+  function commitSets(card, ex) {
+    syncSets(card, ex);
+    persistCurrentEdits();
+    renderHeader();
+  }
+
+  function toggleSet(card, ex, exIdx, i) {
+    const set = ex.series[i];
+    if (set.done) {
+      set.done = false;
+      playMetallicClick(false);
+      commitSets(card, ex);
       return;
     }
-    // Si no has escrito el peso, vale el que se ve en gris: el de la última vez.
-    if (!String(ex.weight).trim()) {
-      const prevWeight = findPreviousExercise(ex.name, ex.muscle, currentDate)?.ex.weight;
-      if (prevWeight) {
-        ex.weight = String(prevWeight).trim();
-        card.querySelector('[data-field="weight"]').value = ex.weight.replace(',', '.');
-        updateCardProgressionUI(card, ex);
-        updateQuickCleanButton();
-      }
+    fillSet(ex, i);
+    if (set.reps === null) {
+      refreshSetRows(card, ex);
+      card.querySelector(`[data-set-idx="${i}"] [data-field="reps"]`).focus();
+      showToast('Escribe las repeticiones de esta serie');
+      return;
     }
-    setSetsDone(ex, done + 1);
+    const win = getStatsWindowForDate(currentDate);
+    const muscleTotal = () => computeRangeStats(win.startDate, win.endDate).byMuscle[ex.muscle] || 0;
+    const totalBefore = muscleTotal();
+    set.done = true;
     playMetallicClick(true);
-    persistCurrentEdits();
+    commitSets(card, ex);
 
+    const target = getMuscleTarget(ex.muscle);
+    const totalNow = muscleTotal();
+    if (totalBefore < target.min && totalNow >= target.min && totalNow <= target.max) {
+      const rect = card.getBoundingClientRect();
+      spawnSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, 28);
+      showToast(`${getMuscleById(ex.muscle).name} en rango óptimo`);
+    }
+    if (currentDate !== getTodayLocalISO()) return; // corregir otro día no arranca el descanso
+
+    const isPending = (item) => getSeries(item).some((x) => !x.done);
     const pair = getAdjacentSupersetPairs().find((p) => p.idxA === exIdx || p.idxB === exIdx);
     const partner = pair && (pair.idxA === exIdx ? pair.b : pair.a);
-    const partnerPending = Boolean(partner) && getSetsDone(partner) < partner.sets;
+    const partnerPending = Boolean(partner) && isPending(partner);
     if (pair && pair.idxA === exIdx && partnerPending) {
       setTimerPreset(25, true, 'Transición biserie');
     } else {
       setTimerPreset(timerChosenSec || (isCompoundExercise(ex) ? 180 : 120), true);
     }
-    if (partnerPending) openExercise(partner.id, true);
-
-    showToast(`${ex.name}: serie ${done + 1} de ${ex.sets}`, {
-      actionLabel: 'Deshacer',
-      duration: 4000,
-      onAction: () => {
-        setSetsDone(ex, done);
-        resetTimer();
-        openExercise(ex.id, true);
-      },
-    });
+    if (partnerPending) {
+      openExercise(partner.id, true);
+      return;
+    }
+    if (isPending(ex)) return;
+    const next = findNextPending(exIdx);
+    if (next) {
+      showToast(`${ex.name}: terminado`, {
+        actionLabel: 'Siguiente',
+        duration: 6000,
+        onAction: () => openExercise(next.id, true),
+      });
+    } else if (!currentSessionId) {
+      showToast('Todas las series hechas', { actionLabel: 'Terminar', duration: 6000, onAction: saveCurrentSession });
+    }
   }
 
-  function stepWeight(ex, dir) {
-    const base = String(ex.weight).trim()
-      ? ex.weight
-      : findPreviousExercise(ex.name, ex.muscle, currentDate)?.ex.weight;
-    const next = parseWeightNumber(base) + dir * 2.5;
-    return String(Math.round(Math.min(500, Math.max(0, next)) * 100) / 100);
-  }
-
-  // "8-10": + pone 10 y − pone 8. "10,10,8": cambia la última serie.
-  function stepReps(raw, dir) {
-    const text = String(raw || '').trim();
-    const range = text.match(/^(\d+)\s*[-–]\s*(\d+)$/);
-    if (range) return dir > 0 ? range[2] : range[1];
-    if (!/\d/.test(text)) return dir > 0 ? '1' : '';
-    return text.replace(/\d+(?=\D*$)/, (n) => String(Math.min(100, Math.max(1, Number(n) + dir))));
+  function stepSet(ex, i, field, dir) {
+    const set = ex.series[i];
+    const suggestion = suggestSet(ex, i, getPrevious(ex));
+    if (field === 'kg') {
+      const next = (set.kg ?? suggestion.kg ?? 0) + dir * 2.5;
+      set.kg = Math.round(Math.max(0, next) * 100) / 100 || null;
+    } else {
+      set.reps = Math.max(1, (lowReps(set.reps) ?? suggestion.reps ?? 0) + dir);
+    }
   }
 
   function renderExercises() {
@@ -2750,7 +2798,6 @@
         const prevText = prev && prev.weight
           ? `Última vez: ${escapeHtml(prev.sets)} × ${escapeHtml(prev.reps || '—')} con ${escapeHtml(prev.weight)} kg`
           : '';
-        const numericWeight = String(ex.weight).replace(',', '.');
 
         return `
           <article class="${classes.join(' ')}" data-ex-id="${escapeHtml(ex.id)}">
@@ -2763,26 +2810,10 @@
             </button>
 
             <div class="exercise-body" hidden>
-            <div class="exercise-steppers">
-              <div class="big-field">
-                <label for="kg-${escapeHtml(ex.id)}">Kg</label>
-                <div class="big-stepper">
-                  <button type="button" data-action="step-weight" data-dir="-1" aria-label="Bajar 2,5 kg">−</button>
-                  <input id="kg-${escapeHtml(ex.id)}" type="number" step="any" min="0" inputmode="decimal" data-field="weight" value="${escapeHtml(numericWeight)}" placeholder="${escapeHtml(prev?.weight || '—')}">
-                  <button type="button" data-action="step-weight" data-dir="1" aria-label="Subir 2,5 kg">+</button>
-                </div>
-              </div>
-              <div class="big-field">
-                <label for="reps-${escapeHtml(ex.id)}">Reps</label>
-                <div class="big-stepper">
-                  <button type="button" data-action="step-reps" data-dir="-1" aria-label="Bajar repeticiones">−</button>
-                  <input id="reps-${escapeHtml(ex.id)}" type="text" data-field="reps" value="${escapeHtml(ex.reps)}" placeholder="8-12">
-                  <button type="button" data-action="step-reps" data-dir="1" aria-label="Subir repeticiones">+</button>
-                </div>
-              </div>
-            </div>
-
-            ${ex.quickLog ? '' : '<button type="button" class="btn btn-primary btn-block btn-set-done" data-action="set-done"></button>'}
+            ${ex.quickLog ? '' : `
+              <div class="set-head" aria-hidden="true"><span></span><span>Kg</span><span>Reps</span><span></span></div>
+              <div class="set-rows" data-role="set-rows">${buildSetRowsHtml(ex)}</div>
+            `}
 
             <div class="exercise-extra">
               ${buildExerciseProgressionHtml(ex, prevMatch)}
@@ -2795,7 +2826,7 @@
             <div class="exercise-card-controls">
               <div class="sets-stepper" role="group" aria-label="Series directas">
                 <button type="button" class="stepper-btn" data-action="dec-sets" aria-label="Restar serie">−</button>
-                <span class="sets-value mono" data-role="sets-value">${ex.sets}</span><span class="sets-unit">series</span>
+                <span class="sets-value mono" data-role="sets-value">${ex.quickLog ? ex.sets : ex.series.length}</span><span class="sets-unit">series</span>
                 <button type="button" class="stepper-btn" data-action="inc-sets" aria-label="Sumar serie">+</button>
               </div>
               <select class="rir-select" data-field="rir" aria-label="RIR">${rirOptionsHtml}</select>
@@ -2820,15 +2851,12 @@
       if (ex.quickLog) continue;
       const prev = findPreviousExercise(ex.name, ex.muscle, currentDate);
       if (!prev) continue;
-      let changed = false;
-      if (!String(ex.weight || '').trim() && String(prev.ex.weight || '').trim()) {
-        ex.weight = String(prev.ex.weight).trim();
-        changed = true;
-      }
-      if (!String(ex.reps || '').trim() && String(prev.ex.reps || '').trim()) {
-        ex.reps = String(prev.ex.reps).trim();
-        changed = true;
-      }
+      const before = JSON.stringify(ex.series);
+      ex.series.forEach((set, i) => {
+        if (!set.done) fillSet(ex, i, suggestSet(ex, i, prev.ex));
+      });
+      const changed = JSON.stringify(ex.series) !== before;
+      if (changed) updateSummary(ex, Boolean(currentSessionId));
       if (changed) filled++;
     }
     if (filled === 0) {
@@ -2870,6 +2898,11 @@
     populateMuscleSelect();
     populateExercisePresetSelect();
     if (els.exPresetSelect) els.exPresetSelect.value = '';
+    // Al editar, las series, los kilos y las repeticiones se cambian en la propia tarjeta.
+    for (const input of [els.exSets, els.exWeight, els.exReps]) {
+      const field = input?.closest('.form-field');
+      if (field) field.hidden = Boolean(exercise) && !(exercise.quickLog && input === els.exSets);
+    }
 
     if (exercise) {
       editingExerciseId = exercise.id;
@@ -2877,8 +2910,6 @@
       if (els.exName) els.exName.value = exercise.name;
       if (els.exMuscle) els.exMuscle.value = exercise.muscle;
       if (els.exSets) els.exSets.value = String(exercise.sets);
-      if (els.exWeight) els.exWeight.value = exercise.weight;
-      if (els.exReps) els.exReps.value = exercise.reps;
       if (els.exRir) els.exRir.value = exercise.rir;
       if (els.exSuperset) els.exSuperset.checked = Boolean(exercise.superset);
       if (els.exNotes) els.exNotes.value = exercise.notes || '';
@@ -2889,7 +2920,7 @@
       if (els.exMuscle) els.exMuscle.value = currentSplit === 'B' ? 'biceps' : 'espalda';
       if (els.exSets) els.exSets.value = '3';
       if (els.exWeight) els.exWeight.value = '';
-      if (els.exReps) els.exReps.value = '8-12';
+      if (els.exReps) els.exReps.value = '10';
       if (els.exRir) els.exRir.value = '1';
       if (els.exSuperset) els.exSuperset.checked = false;
       if (els.exNotes) els.exNotes.value = '';
@@ -2917,18 +2948,29 @@
       ? currentExercises.find((item) => item.id === editingExerciseId)
       : null;
 
+    const kg = toNumber(els.exWeight?.value);
+    const reps = toNumber(els.exReps?.value);
+    if (!prev && ((els.exWeight?.value.trim() && kg === null) || (els.exReps?.value.trim() && reps === null))) {
+      showToast('Kilos y repeticiones deben ser un número');
+      (kg === null && els.exWeight?.value.trim() ? els.exWeight : els.exReps)?.focus();
+      return;
+    }
+
     const payload = normalizeExercise({
+      ...prev,
       id: editingExerciseId || uid('ex'),
       name,
       muscle: els.exMuscle ? els.exMuscle.value : 'espalda',
-      sets: els.exSets ? els.exSets.value : 3,
-      weight: els.exWeight ? els.exWeight.value.trim() : '',
-      reps: els.exReps ? els.exReps.value.trim() : '8-12',
+      sets: prev && !prev.quickLog ? prev.sets : els.exSets ? els.exSets.value : 3,
       rir: els.exRir ? els.exRir.value : '1',
       superset: els.exSuperset ? els.exSuperset.checked : false,
       notes: els.exNotes ? els.exNotes.value.trim() : '',
       quickLog: Boolean(prev?.quickLog),
     });
+    if (!prev) {
+      payload.series = Array.from({ length: payload.sets }, () => ({ kg, reps: toReps(reps), done: false }));
+      updateSummary(payload, Boolean(currentSessionId));
+    }
 
     if (editingExerciseId) {
       const idx = currentExercises.findIndex((item) => item.id === editingExerciseId);
@@ -3301,7 +3343,7 @@
       const t = getMuscleTarget(m.id);
       if (actual > Math.max(t.max, 0) || actual > 20) {
         const hasZeroOrFail = stats.sessions.some((s) =>
-          s.exercises.some((ex) => ex.muscle === m.id && (ex.rir === '0' || ex.rir === 'F'))
+          s.exercises.some((ex) => ex.sets > 0 && ex.muscle === m.id && (ex.rir === '0' || ex.rir === 'F'))
         );
         if (hasZeroOrFail) rirFailHighMuscles.push(m.name);
       }
@@ -3783,7 +3825,7 @@
                   <span class="muted"> (${escapeHtml(m.name)}${ex.superset ? ' · Biserie' : ''})</span>
                   ${ex.notes ? `<div class="muted history-ex-note">${escapeHtml(ex.notes)}</div>` : ''}
                 </div>
-                <span class="mono">${ex.sets}s · ${loadStr}</span>
+                <span class="mono">${ex.sets === 0 ? 'Sin hacer' : `${ex.sets}s · ${loadStr}`}</span>
               </li>
             `;
           })
@@ -4488,7 +4530,7 @@
           Ejercicio: ex.name,
           Musculo: getMuscleById(ex.muscle).name,
           Series: ex.sets,
-          Peso_kg: ex.weight === '' ? '' : parseWeightNumber(ex.weight) || ex.weight,
+          Peso_kg: toNumber(ex.weight) ?? ex.weight,
           Reps: ex.reps,
           RIR: ex.rir,
           Biserie: ex.superset ? 'Sí' : 'No',
@@ -5083,42 +5125,44 @@
       const ex = currentExercises[exIdx];
 
       const action = btn.dataset.action;
-      if (action === 'inc-sets') {
-        const win = getStatsWindowForDate(currentDate);
-        const prevStats = computeRangeStats(win.startDate, win.endDate);
-        const prevMuscleTotal = prevStats.byMuscle[ex.muscle] || 0;
-        const target = getMuscleTarget(ex.muscle);
-
-        ex.sets = Math.min(20, ex.sets + 1);
-        const valEl = card.querySelector('[data-role="sets-value"]');
-        if (valEl) valEl.textContent = String(ex.sets);
-        playMetallicClick(true);
-        updateSessionTotalSets();
-        updateCardProgressionUI(card, ex);
-        persistCurrentEdits();
-        renderHeader();
-
-        const nextStats = computeRangeStats(win.startDate, win.endDate);
-        const nextMuscleTotal = nextStats.byMuscle[ex.muscle] || 0;
-        if (prevMuscleTotal < target.min && nextMuscleTotal >= target.min && nextMuscleTotal <= target.max) {
-          const rect = btn.getBoundingClientRect();
-          spawnSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, 28);
-          showToast(`${getMuscleById(ex.muscle).name} en rango óptimo`);
+      const setRow = btn.closest('[data-set-idx]');
+      const setIdx = setRow ? Number(setRow.dataset.setIdx) : -1;
+      if (action === 'inc-sets' || action === 'dec-sets') {
+        const up = action === 'inc-sets';
+        const count = ex.quickLog ? ex.sets : ex.series.length;
+        if (up ? count >= MAX_SERIES : count === 0) return;
+        const redraw = () => {
+          card.querySelector('[data-role="sets-value"]').textContent = String(ex.quickLog ? ex.sets : ex.series.length);
+          if (!ex.quickLog) card.querySelector('[data-role="set-rows"]').innerHTML = buildSetRowsHtml(ex);
+          commitSets(card, ex);
+        };
+        let removed = null;
+        if (ex.quickLog) ex.sets += up ? 1 : -1;
+        else if (up) ex.series.push({ kg: null, reps: null, done: false });
+        else removed = ex.series.pop();
+        playMetallicClick(up);
+        redraw();
+        if (removed?.done || removed?.kg || removed?.reps) {
+          showToast(`Serie ${count} quitada`, {
+            actionLabel: 'Deshacer',
+            duration: 5000,
+            onAction: () => {
+              if (!currentExercises.includes(ex) || !card.isConnected) return;
+              ex.series.push(removed);
+              redraw();
+            },
+          });
         }
-      } else if (action === 'dec-sets') {
-        ex.sets = Math.max(0, ex.sets - 1);
-        const valEl = card.querySelector('[data-role="sets-value"]');
-        if (valEl) valEl.textContent = String(ex.sets);
-        playMetallicClick(false);
-        updateSessionTotalSets();
-        updateCardProgressionUI(card, ex);
-        persistCurrentEdits();
-        renderHeader();
       } else if (action === 'copy-prev') {
         const prev = findPreviousExercise(ex.name, ex.muscle, currentDate);
         if (!prev) return;
-        ex.weight = prev.ex.weight || '';
-        ex.reps = prev.ex.reps || ex.reps;
+        const before = getSeries(prev.ex).filter((set) => set.done);
+        ex.series = Array.from({ length: Math.max(before.length, ex.series.length) }, (_, i) => {
+          if (ex.series[i]?.done) return ex.series[i];
+          const set = before[Math.min(i, before.length - 1)];
+          return { kg: set.kg, reps: lowReps(set.reps), done: false };
+        });
+        updateSummary(ex, Boolean(currentSessionId));
         ex.rir = RIR_OPTIONS.includes(prev.ex.rir) ? prev.ex.rir : ex.rir;
         playMetallicClick(true);
         persistCurrentEdits();
@@ -5127,15 +5171,14 @@
         showToast(`Copiada referencia de ${formatShortDate(prev.date)}`);
       } else if (action === 'toggle') {
         openExercise(openExerciseId === ex.id ? null : ex.id);
-      } else if (action === 'set-done') {
-        markSetDone(card, ex, exIdx);
-      } else if (action === 'step-weight' || action === 'step-reps') {
-        const isWeight = action === 'step-weight';
+      } else if (action === 'check') {
+        toggleSet(card, ex, exIdx, setIdx);
+      } else if (action === 'step-kg' || action === 'step-reps') {
         const dir = Number(btn.dataset.dir);
-        const input = card.querySelector(`[data-field="${isWeight ? 'weight' : 'reps'}"]`);
-        input.value = isWeight ? stepWeight(ex, dir) : stepReps(ex.reps, dir);
+        stepSet(ex, setIdx, action === 'step-kg' ? 'kg' : 'reps', dir);
         playMetallicClick(dir > 0);
-        applyInlineFieldChange(input, false);
+        syncSets(card, ex);
+        scheduleInlinePersist(false);
       } else if (action === 'edit') {
         openExerciseDialog(ex);
       } else if (action === 'delete') {
@@ -5200,14 +5243,18 @@
       if (!ex) return;
 
       const field = input.dataset.field;
-      if (field === 'weight') ex.weight = input.value.trim();
-      else if (field === 'reps') ex.reps = input.value.trim();
+      const set = ex.series?.[Number(input.closest('[data-set-idx]')?.dataset.setIdx)];
+      if (field === 'kg' && set) set.kg = toNumber(input.value);
+      else if (field === 'reps' && set) set.reps = toReps(toNumber(input.value));
       else if (field === 'rir') ex.rir = RIR_OPTIONS.includes(input.value) ? input.value : '1';
       else if (field === 'notes') ex.notes = input.value.trim();
 
-      updateCardProgressionUI(card, ex);
-      updateQuickCleanButton();
+      if (set) syncSets(card, ex);
+      if (set && immediate) input.value = field === 'kg' ? kgText(set.kg) : set.reps ?? '';
+      scheduleInlinePersist(immediate);
+    };
 
+    const scheduleInlinePersist = (immediate) => {
       if (inlineInputDebounceTimer) {
         clearTimeout(inlineInputDebounceTimer);
         inlineInputDebounceTimer = null;
@@ -5556,6 +5603,7 @@
   function init() {
     ensureValidCurrentSplit();
     maybeRunDailyBackup();
+    backupBeforeSeries();
     applyPalette(state.palette);
     renderSoundControls();
     populateMuscleSelect();
@@ -5600,6 +5648,7 @@
     window.addEventListener('forja:cloud-loaded', () => {
       state = loadState();
       maybeRunDailyBackup();
+      backupBeforeSeries();
       refreshAllViews();
       if (!state.profile?.onboardingDone && !document.body.classList.contains('auth-locked')) {
         openOnboardingDialog();

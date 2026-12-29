@@ -580,7 +580,7 @@
       return false;
     }
 
-    const { mergeStates } = window.FORJA_SYNC;
+    const { mergeStates, lostSeries } = window.FORJA_SYNC;
     const userId = currentUser.id;
     const owner = readSyncMeta().ownerUserId;
     if (!replaceLocal && owner && owner !== userId) {
@@ -626,7 +626,8 @@
         let local = readLocalState();
         const hasLocal = isNonEmptyNotebookState(local);
         const cloudChanged = Boolean(cloudState) && (!hasLocal || !sameInstant(cloudStamp, meta.lastSyncedAt));
-        const needsPush = hasLocal && (meta.dirty || !cloudState || (!meta.lastSyncedAt && hasUserContent(local)));
+        const hasChanges = hasLocal && (meta.dirty || !cloudState || (!meta.lastSyncedAt && hasUserContent(local)));
+        const needsPush = hasChanges || (cloudChanged && hasLocal && lostSeries(cloudState, local));
 
         if (!needsPush) {
           if (cloudChanged && !writeLocalStateAndNotify(cloudState)) return failSync('No se pudo guardar localmente.');
@@ -640,6 +641,7 @@
           const options = () => ({
             preferLocal: meta.dirty,
             localIsNewer: Date.parse(meta.lastLocalEditAt || 0) >= Date.parse(cloudStamp || 0),
+            choice: hasChanges ? null : 'cloud', // solo se recupera detalle: no hay nada que preguntar
           });
           let result = mergeStates(local, cloudState, options());
           if (result.conflicts.length > 0) {

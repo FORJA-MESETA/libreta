@@ -26,10 +26,10 @@
   const DOOR_AUTH_DELAY_MS = 100;
   const INTRO_DECODE_RACE_MS = 180;
   const INTRO_PRELOAD_URLS = [
-    './assets/door-surround.webp?v=23',
-    './assets/iron-gate.webp?v=23',
-    './assets/iron-chain.webp?v=23',
-    './assets/temple-hall.jpg?v=23',
+    './assets/door-surround.webp?v=24',
+    './assets/iron-gate.webp?v=24',
+    './assets/iron-chain.webp?v=24',
+    './assets/temple-hall.jpg?v=24',
   ];
 
   const NOISE_BUFFER_SEC = 0.8;
