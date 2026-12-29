@@ -1,0 +1,1622 @@
+/* ==========================================================================
+   FORJA MESETA v12 — «Cámaras del Templo» (sanctuary.css)
+   Capas atmosféricas por sala · Vidrio ahumado mecanizado · Brillo especular
+   5 paletas WCAG AA · Zero overflow · Fallback móvil 60fps · Reduced motion
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Tokens de Vidrio Ahumado y Contraste por Paleta
+   -------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"],
+[data-palette="hierro"] {
+  --sanctuary-glass: rgba(16, 16, 22, 0.74);
+  --sanctuary-glass-strong: rgba(14, 14, 20, 0.82);
+  --sanctuary-glass-top: rgba(26, 26, 36, 0.76);
+  --sanctuary-glass-inner: rgba(10, 10, 15, 0.56);
+  --sanctuary-border: rgba(255, 255, 255, 0.11);
+  --sanctuary-border-hi: rgba(255, 255, 255, 0.18);
+  --sanctuary-card-border: color-mix(in srgb, var(--border-strong) 76%, var(--sanctuary-border));
+  --sanctuary-bevel: rgba(255, 255, 255, 0.09);
+  --sanctuary-bevel-strong: rgba(255, 255, 255, 0.12);
+  --sanctuary-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.44),
+    0 18px 42px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 var(--sanctuary-bevel),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.52);
+  --sanctuary-shadow-hover:
+    0 10px 26px rgba(0, 0, 0, 0.54),
+    0 24px 52px rgba(0, 0, 0, 0.44),
+    0 0 22px color-mix(in srgb, var(--accent) 18%, transparent),
+    inset 0 1px 0 var(--sanctuary-bevel-strong);
+}
+
+[data-palette="bronce"] {
+  --sanctuary-glass: rgba(22, 16, 12, 0.75);
+  --sanctuary-glass-strong: rgba(18, 13, 9, 0.83);
+  --sanctuary-glass-top: rgba(34, 24, 17, 0.78);
+  --sanctuary-glass-inner: rgba(14, 10, 7, 0.58);
+  --sanctuary-border: rgba(235, 191, 88, 0.18);
+  --sanctuary-border-hi: rgba(235, 191, 88, 0.28);
+  --sanctuary-bevel: rgba(255, 232, 198, 0.10);
+  --sanctuary-bevel-strong: rgba(255, 232, 198, 0.15);
+}
+
+[data-palette="titanio"] {
+  --sanctuary-glass: rgba(12, 20, 31, 0.75);
+  --sanctuary-glass-strong: rgba(10, 16, 26, 0.83);
+  --sanctuary-glass-top: rgba(20, 32, 48, 0.78);
+  --sanctuary-glass-inner: rgba(7, 13, 21, 0.58);
+  --sanctuary-border: rgba(138, 232, 248, 0.17);
+  --sanctuary-border-hi: rgba(138, 232, 248, 0.28);
+  --sanctuary-bevel: rgba(210, 246, 255, 0.10);
+  --sanctuary-bevel-strong: rgba(210, 246, 255, 0.15);
+}
+
+[data-palette="oro"] {
+  --sanctuary-glass: rgba(20, 15, 9, 0.75);
+  --sanctuary-glass-strong: rgba(16, 12, 7, 0.83);
+  --sanctuary-glass-top: rgba(32, 24, 13, 0.78);
+  --sanctuary-glass-inner: rgba(13, 10, 5, 0.58);
+  --sanctuary-border: rgba(244, 200, 78, 0.19);
+  --sanctuary-border-hi: rgba(244, 200, 78, 0.30);
+  --sanctuary-bevel: rgba(255, 240, 196, 0.11);
+  --sanctuary-bevel-strong: rgba(255, 240, 196, 0.16);
+}
+
+[data-theme="light"],
+[data-palette="tiza"] {
+  --ink: #161513;
+  --ink-secondary: #3E3A34;
+  --ink-muted: #45403A;
+  --sanctuary-glass: rgba(250, 247, 242, 0.88);
+  --sanctuary-glass-strong: rgba(252, 249, 244, 0.92);
+  --sanctuary-glass-top: rgba(255, 253, 249, 0.92);
+  --sanctuary-glass-inner: rgba(238, 232, 222, 0.76);
+  --sanctuary-border: rgba(132, 104, 70, 0.34);
+  --sanctuary-border-hi: rgba(169, 40, 25, 0.38);
+  --sanctuary-card-border: rgba(132, 104, 70, 0.36);
+  --sanctuary-bevel: rgba(255, 255, 255, 0.92);
+  --sanctuary-bevel-strong: rgba(255, 255, 255, 0.98);
+  --sanctuary-shadow:
+    0 3px 12px rgba(32, 26, 18, 0.08),
+    0 14px 32px rgba(32, 26, 18, 0.10),
+    inset 0 1px 0 var(--sanctuary-bevel),
+    inset 0 -1px 0 rgba(94, 76, 52, 0.14);
+  --sanctuary-shadow-hover:
+    0 8px 22px rgba(32, 26, 18, 0.12),
+    0 20px 44px rgba(32, 26, 18, 0.14),
+    0 0 18px rgba(169, 40, 25, 0.12),
+    inset 0 1px 0 var(--sanctuary-bevel-strong);
+}
+
+/* --------------------------------------------------------------------------
+   2. Capas Base & Orden z-index (#room-backdrop 0 < glow 1 < dust 2 < shell 3)
+   -------------------------------------------------------------------------- */
+html {
+  background-color: var(--bg);
+}
+
+body:not(.is-temple-open) {
+  background-color: transparent;
+  background-image: none;
+}
+
+body:not(.is-temple-open)::after {
+  z-index: 1;
+}
+
+#cursor-glow,
+.cursor-glow {
+  z-index: 1;
+}
+
+#ambient-canvas,
+.ambient-canvas {
+  z-index: 2;
+}
+
+.app-shell {
+  position: relative;
+  z-index: 3;
+}
+
+/* --------------------------------------------------------------------------
+   3. Full-Page Chamber Backdrop (#room-backdrop)
+   -------------------------------------------------------------------------- */
+#room-backdrop,
+.room-backdrop {
+  --rx: 0;
+  --ry: 0;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background-color: var(--bg);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.34s var(--ease), visibility 0.34s var(--ease);
+}
+
+body.is-temple-open #room-backdrop {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.room-layer {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.6s cubic-bezier(0.22, 0.85, 0.3, 1);
+  will-change: opacity, transform;
+  pointer-events: none;
+}
+
+.room-layer-hoy {
+  background-image: url('./assets/room-hoy.jpg');
+}
+
+.room-layer-semana {
+  background-image: url('./assets/room-semana.jpg');
+}
+
+.room-layer-historial {
+  background-image: url('./assets/room-historial.jpg');
+}
+
+.room-layer-ajustes {
+  background-image: url('./assets/room-ajustes.jpg');
+}
+
+.room-layer.is-active {
+  opacity: 1;
+}
+
+.room-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(10, 10, 14, 0.62) 0%, rgba(8, 8, 12, 0.84) 100%),
+    linear-gradient(180deg, rgba(10, 10, 14, 0.70) 0%, rgba(10, 10, 14, 0.62) 42%, rgba(8, 8, 12, 0.84) 100%);
+  transition: background 0.32s var(--ease);
+}
+
+[data-palette="bronce"] .room-scrim {
+  background:
+    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(16, 11, 8, 0.62) 0%, rgba(10, 7, 5, 0.84) 100%),
+    linear-gradient(180deg, rgba(16, 11, 8, 0.70) 0%, rgba(14, 10, 7, 0.62) 42%, rgba(10, 7, 5, 0.84) 100%);
+}
+
+[data-palette="titanio"] .room-scrim {
+  background:
+    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(7, 12, 20, 0.62) 0%, rgba(5, 8, 14, 0.85) 100%),
+    linear-gradient(180deg, rgba(7, 12, 20, 0.70) 0%, rgba(6, 10, 17, 0.62) 42%, rgba(5, 8, 14, 0.85) 100%);
+}
+
+[data-palette="oro"] .room-scrim {
+  background:
+    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(14, 11, 5, 0.62) 0%, rgba(9, 7, 3, 0.85) 100%),
+    linear-gradient(180deg, rgba(14, 11, 5, 0.70) 0%, rgba(12, 9, 4, 0.62) 42%, rgba(9, 7, 3, 0.85) 100%);
+}
+
+/* Paleta Tiza: velo arquitectónico cálido de piedra caliza y galería luminosa */
+[data-theme="light"] .room-scrim,
+[data-palette="tiza"] .room-scrim {
+  background:
+    radial-gradient(ellipse 86% 74% at 50% 20%, rgba(244, 239, 230, 0.84) 0%, rgba(237, 231, 220, 0.90) 100%),
+    linear-gradient(180deg, rgba(244, 239, 230, 0.86) 0%, rgba(241, 236, 226, 0.84) 44%, rgba(237, 231, 220, 0.90) 100%);
+}
+
+/* Haces diagonales cálidos del tragaluz sobre la cámara */
+.room-light-rays {
+  position: absolute;
+  inset: -12% -6%;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.56;
+  background:
+    linear-gradient(
+      118deg,
+      transparent 16%,
+      rgba(245, 188, 92, 0.08) 28%,
+      rgba(255, 226, 162, 0.16) 36%,
+      rgba(235, 130, 52, 0.06) 44%,
+      transparent 56%,
+      rgba(245, 196, 110, 0.07) 66%,
+      rgba(255, 230, 174, 0.12) 72%,
+      transparent 82%
+    ),
+    radial-gradient(ellipse 52% 34% at 50% 0%, rgba(255, 220, 154, 0.16) 0%, transparent 72%);
+  will-change: opacity, transform;
+}
+
+[data-palette="titanio"] .room-light-rays {
+  background:
+    linear-gradient(
+      118deg,
+      transparent 16%,
+      rgba(40, 194, 216, 0.08) 28%,
+      rgba(176, 238, 255, 0.16) 36%,
+      rgba(40, 194, 216, 0.06) 44%,
+      transparent 56%,
+      rgba(138, 232, 248, 0.07) 66%,
+      rgba(194, 242, 255, 0.12) 72%,
+      transparent 82%
+    ),
+    radial-gradient(ellipse 52% 34% at 50% 0%, rgba(162, 232, 252, 0.16) 0%, transparent 72%);
+}
+
+[data-theme="light"] .room-light-rays,
+[data-palette="tiza"] .room-light-rays {
+  mix-blend-mode: soft-light;
+  opacity: 0.42;
+  background:
+    linear-gradient(
+      118deg,
+      transparent 18%,
+      rgba(255, 248, 232, 0.36) 32%,
+      rgba(255, 232, 182, 0.44) 38%,
+      transparent 52%,
+      rgba(255, 245, 220, 0.28) 68%,
+      transparent 80%
+    );
+}
+
+/* --------------------------------------------------------------------------
+   4. Shell Esculpido, Cabecera y Barra de Pestañas en Vidrio Ahumado
+   -------------------------------------------------------------------------- */
+body:not(.is-temple-open) .app-header {
+  background: var(--sanctuary-glass-strong);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border-color: color-mix(in srgb, var(--border-strong) 76%, var(--sanctuary-border-hi));
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.48),
+    0 0 22px color-mix(in srgb, var(--accent) 10%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.48);
+}
+
+[data-theme="light"] body:not(.is-temple-open) .app-header,
+[data-palette="tiza"] body:not(.is-temple-open) .app-header {
+  background: var(--sanctuary-glass-strong);
+  border-color: var(--sanctuary-border);
+  box-shadow:
+    0 6px 22px rgba(32, 26, 18, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1px 0 rgba(94, 76, 52, 0.14);
+}
+
+body:not(.is-temple-open) .tab-nav {
+  background: var(--sanctuary-glass-strong);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border-color: color-mix(in srgb, var(--border-strong) 76%, var(--sanctuary-border-hi));
+  box-shadow:
+    0 -4px 24px rgba(0, 0, 0, 0.50),
+    0 0 18px color-mix(in srgb, var(--accent) 8%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+[data-theme="light"] body:not(.is-temple-open) .tab-nav,
+[data-palette="tiza"] body:not(.is-temple-open) .tab-nav {
+  background: var(--sanctuary-glass-strong);
+  border-color: var(--sanctuary-border);
+  box-shadow:
+    0 -4px 20px rgba(32, 26, 18, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+
+body:not(.is-temple-open) .tab-nav .tab-btn.is-active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 11%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 14px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+[data-theme="light"] body:not(.is-temple-open) .tab-nav .tab-btn.is-active,
+[data-palette="tiza"] body:not(.is-temple-open) .tab-nav .tab-btn.is-active {
+  background: linear-gradient(180deg, rgba(169, 40, 25, 0.14), rgba(169, 40, 25, 0.07));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* --------------------------------------------------------------------------
+   5. Banners Cinematográficos de Sala (.room-banner en las 4 pestañas)
+   -------------------------------------------------------------------------- */
+.room-banner,
+.hero-banner.room-banner-hoy {
+  position: relative;
+  min-height: 134px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 0.78rem;
+  border: 1px solid color-mix(in srgb, var(--border-strong) 72%, rgba(255, 255, 255, 0.16));
+  background: #0A0A0E;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.56),
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: flex-end;
+  color: #F7F4EE;
+}
+
+.room-banner::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: 0;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  transition: transform 0.65s cubic-bezier(0.22, 0.85, 0.3, 1);
+}
+
+.room-banner-hoy::before,
+[data-theme="light"] .room-banner-hoy::before,
+[data-palette="tiza"] .room-banner-hoy::before {
+  background:
+    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(230, 59, 46, 0.22) 100%),
+    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
+    url('./assets/room-hoy.jpg') center / cover no-repeat;
+}
+
+.room-banner-semana::before,
+[data-theme="light"] .room-banner-semana::before,
+[data-palette="tiza"] .room-banner-semana::before {
+  background:
+    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(84, 164, 234, 0.22) 100%),
+    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
+    url('./assets/room-semana.jpg') center / cover no-repeat;
+}
+
+.room-banner-historial::before,
+[data-theme="light"] .room-banner-historial::before,
+[data-palette="tiza"] .room-banner-historial::before {
+  background:
+    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(229, 175, 62, 0.24) 100%),
+    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
+    url('./assets/room-historial.jpg') center / cover no-repeat;
+}
+
+.room-banner-ajustes::before,
+[data-theme="light"] .room-banner-ajustes::before,
+[data-palette="tiza"] .room-banner-ajustes::before {
+  background:
+    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(232, 118, 53, 0.22) 100%),
+    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
+    url('./assets/room-ajustes.jpg') center / cover no-repeat;
+}
+
+.room-banner-content,
+.hero-banner.room-banner-hoy .hero-banner-content {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 16px 18px;
+}
+
+.room-banner-content > *,
+.hero-banner.room-banner-hoy .hero-banner-content > * {
+  position: relative;
+  z-index: 3;
+}
+
+/* Filamentos metálicos superior e inferior con destello (sanctuaryGlintSweep en desktop) */
+.room-banner-content::before,
+.hero-banner.room-banner-hoy .hero-banner-content::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44%;
+  height: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 82%, #FFF2D6) 34%,
+    #FFF6DC 50%,
+    color-mix(in srgb, var(--gold) 86%, #FFF2D6) 66%,
+    transparent 100%
+  );
+  opacity: 0.72;
+  transform: translate3d(62%, 0, 0);
+}
+
+.room-banner-content::after,
+.hero-banner.room-banner-hoy .hero-banner-content::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  height: 1.5px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--gold) 76%, #FFFFFF) 50%,
+    transparent 100%
+  );
+  opacity: 0.42;
+  transform: translate3d(80%, 0, 0);
+}
+
+.room-eyebrow,
+.hero-banner.room-banner-hoy .hero-eyebrow,
+[data-theme="light"] .room-eyebrow,
+[data-palette="tiza"] .room-eyebrow,
+[data-theme="light"] .hero-banner.room-banner-hoy .hero-eyebrow,
+[data-palette="tiza"] .hero-banner.room-banner-hoy .hero-eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #F2C96B;
+  background: rgba(8, 8, 12, 0.84);
+  padding: 3px 9px;
+  border-radius: var(--radius-xs);
+  border-left: 2.5px solid #EF4B3E;
+  margin-bottom: 6px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.room-title,
+.hero-banner.room-banner-hoy .hero-title,
+[data-theme="light"] .room-title,
+[data-palette="tiza"] .room-title,
+[data-theme="light"] .hero-banner.room-banner-hoy .hero-title,
+[data-palette="tiza"] .hero-banner.room-banner-hoy .hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.42rem, 4.8vw, 1.88rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #F7F4EE;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.90);
+}
+
+.room-sub,
+.hero-banner.room-banner-hoy .hero-sub,
+[data-theme="light"] .room-sub,
+[data-palette="tiza"] .room-sub,
+[data-theme="light"] .hero-banner.room-banner-hoy .hero-sub,
+[data-palette="tiza"] .hero-banner.room-banner-hoy .hero-sub {
+  margin: 5px 0 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: rgba(244, 241, 235, 0.90);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.90);
+}
+
+[data-theme="light"] .room-banner,
+[data-palette="tiza"] .room-banner {
+  border-color: rgba(24, 20, 16, 0.42);
+  box-shadow:
+    0 10px 28px rgba(32, 26, 18, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   6. Vidrio Ahumado y Hierro Mecanizado en TODAS las Tarjetas Interiores
+   -------------------------------------------------------------------------- */
+.exercise-card,
+.timer-bar,
+.legend-card,
+.hint-card,
+.coach-banner,
+.kpi-card,
+.month-cal-card,
+.chart-card,
+.muscle-card,
+.cycle-summary-bar,
+.regional-coverage,
+.pelland-ref-card,
+.history-card,
+.settings-block,
+.session-footer,
+.quick-sets-panel,
+.rest-day-card,
+.doctrine-card,
+.days-strip,
+.week-nav,
+.history-pr-strip,
+.editing-banner,
+.superset-bar,
+.drafts-bar {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow: clip;
+  background-color: var(--sanctuary-glass);
+  background-image: linear-gradient(180deg, var(--sanctuary-glass-top) 0%, var(--sanctuary-glass) 52%);
+  backdrop-filter: blur(14px) saturate(1.16);
+  -webkit-backdrop-filter: blur(14px) saturate(1.16);
+  border: 1px solid var(--sanctuary-card-border);
+  box-shadow: var(--sanctuary-shadow);
+  transition:
+    transform 0.24s var(--ease),
+    border-color 0.22s var(--ease),
+    box-shadow 0.26s var(--ease),
+    background-color 0.24s var(--ease);
+}
+
+/* Contenedores que originalmente eran planos ganan marco ahumado estructurado */
+.settings-block {
+  padding: 0.92rem 1rem;
+  border-radius: var(--radius-md);
+}
+
+.settings-block > .section-head:first-child {
+  margin-top: 0;
+}
+
+.quick-sets-panel {
+  padding: 0.78rem;
+  border-radius: var(--radius-md);
+}
+
+.cycle-summary-bar {
+  padding: 0.68rem 0.74rem;
+  border-radius: var(--radius-md);
+}
+
+.cycle-summary-bar:empty {
+  display: none;
+  padding: 0;
+  border: 0;
+}
+
+.regional-coverage {
+  padding: 0.7rem 0.78rem;
+  border-radius: var(--radius-md);
+}
+
+.regional-coverage:empty {
+  display: none;
+  padding: 0;
+  border: 0;
+}
+
+/* Preservar acentos cromáticos característicos en tarjetas semánticas */
+.exercise-card {
+  border-left: 4px solid color-mix(in srgb, var(--border-strong) 84%, var(--sanctuary-border-hi));
+}
+
+.exercise-card.is-priority {
+  border-left-color: var(--gold);
+}
+
+.exercise-card.is-superset {
+  border-left-color: var(--slate);
+}
+
+.exercise-card.superset-pair {
+  border-left: 4px solid var(--slate);
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--slate-soft) 52%, transparent) 0%, transparent 46%),
+    linear-gradient(180deg, var(--sanctuary-glass-top) 0%, var(--sanctuary-glass) 52%);
+}
+
+.legend-card {
+  border-left: 4px solid var(--accent);
+  background-image:
+    radial-gradient(circle at 0% 50%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 58%),
+    linear-gradient(180deg, var(--sanctuary-glass-top) 0%, var(--sanctuary-glass) 58%);
+}
+
+.coach-banner {
+  border-left: 4px solid var(--accent);
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--sanctuary-glass-top) 0%, var(--sanctuary-glass) 100%);
+}
+
+.coach-banner.is-warn {
+  border-left-color: var(--gold);
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--gold) 20%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--sanctuary-glass-top) 0%, var(--sanctuary-glass) 100%);
+}
+
+.hint-card {
+  border-left: 3.5px solid var(--gold);
+}
+
+.editing-banner {
+  border-left: 4px solid var(--gold);
+}
+
+.superset-bar {
+  border-left: 4px solid var(--slate);
+}
+
+.chart-card {
+  border-top: 2.5px solid var(--accent);
+  background-image:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 58%),
+    linear-gradient(180deg, var(--sanctuary-glass-top) 0%, var(--sanctuary-glass) 58%);
+}
+
+.muscle-card.is-priority {
+  border-left: 4px solid var(--gold);
+}
+
+.pelland-ref-card {
+  border-left: 3.5px solid var(--slate);
+}
+
+.doctrine-card {
+  border-top: 3px solid var(--accent);
+}
+
+.rest-day-card {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: var(--gold);
+  background-image:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--gold) 18%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--sanctuary-glass-top) 0%, var(--sanctuary-glass) 100%);
+}
+
+/* Sub-paneles internos translúcidos para jerarquía nítida */
+.split-edit-row,
+.backup-row,
+.target-row,
+.cov-row,
+.cycle-pill,
+.quick-muscle-row,
+.pelland-row,
+.compliance-stat {
+  background: var(--sanctuary-glass-inner);
+  border-color: color-mix(in srgb, var(--border-strong) 72%, var(--sanctuary-border));
+}
+
+.quick-muscle-row {
+  border-left: 3.5px solid var(--border-strong);
+}
+
+.quick-muscle-row.is-priority {
+  border-left-color: var(--gold);
+}
+
+.quick-muscle-row.has-sets {
+  border-left-color: var(--accent);
+}
+
+/* Tarjetas fotográficas oscuras (#rank-card y .iron-tools-card): SIEMPRE oscuras y AA en 5/5 paletas */
+#rank-card,
+.rank-card {
+  position: relative;
+  overflow: clip;
+  border: 1px solid color-mix(in srgb, var(--gold) 36%, rgba(255, 255, 255, 0.16));
+  border-top: 3px solid var(--gold);
+  background:
+    linear-gradient(125deg, rgba(10, 10, 15, 0.90) 12%, rgba(12, 12, 18, 0.78) 100%),
+    url('./assets/plates-closeup.jpg') center / cover no-repeat;
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.50),
+    0 0 20px color-mix(in srgb, var(--gold) 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #F4F1EB;
+}
+
+.iron-tools-card {
+  position: relative;
+  overflow: clip;
+  border: 1px solid color-mix(in srgb, var(--gold) 34%, rgba(255, 255, 255, 0.16));
+  border-top: 3px solid var(--gold);
+  background:
+    linear-gradient(145deg, rgba(10, 10, 15, 0.92) 14%, rgba(12, 12, 18, 0.82) 100%),
+    url('./assets/dumbbells-row.jpg') center / cover no-repeat;
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.50),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #F4F1EB;
+}
+
+/* Refuerzo explícito de contraste en Paleta Tiza (vidrio alabastro + fotográficas oscuras AA) */
+[data-theme="light"] .exercise-card,
+[data-palette="tiza"] .exercise-card,
+[data-theme="light"] .timer-bar,
+[data-palette="tiza"] .timer-bar,
+[data-theme="light"] .legend-card,
+[data-palette="tiza"] .legend-card,
+[data-theme="light"] .hint-card,
+[data-palette="tiza"] .hint-card,
+[data-theme="light"] .coach-banner,
+[data-palette="tiza"] .coach-banner,
+[data-theme="light"] .kpi-card,
+[data-palette="tiza"] .kpi-card,
+[data-theme="light"] .month-cal-card,
+[data-palette="tiza"] .month-cal-card,
+[data-theme="light"] .chart-card,
+[data-palette="tiza"] .chart-card,
+[data-theme="light"] .muscle-card,
+[data-palette="tiza"] .muscle-card,
+[data-theme="light"] .cycle-summary-bar,
+[data-palette="tiza"] .cycle-summary-bar,
+[data-theme="light"] .regional-coverage,
+[data-palette="tiza"] .regional-coverage,
+[data-theme="light"] .pelland-ref-card,
+[data-palette="tiza"] .pelland-ref-card,
+[data-theme="light"] .history-card,
+[data-palette="tiza"] .history-card,
+[data-theme="light"] .settings-block,
+[data-palette="tiza"] .settings-block,
+[data-theme="light"] .session-footer,
+[data-palette="tiza"] .session-footer,
+[data-theme="light"] .quick-sets-panel,
+[data-palette="tiza"] .quick-sets-panel,
+[data-theme="light"] .rest-day-card,
+[data-palette="tiza"] .rest-day-card,
+[data-theme="light"] .doctrine-card,
+[data-palette="tiza"] .doctrine-card,
+[data-theme="light"] .days-strip,
+[data-palette="tiza"] .days-strip,
+[data-theme="light"] .week-nav,
+[data-palette="tiza"] .week-nav,
+[data-theme="light"] .history-pr-strip,
+[data-palette="tiza"] .history-pr-strip,
+[data-theme="light"] .editing-banner,
+[data-palette="tiza"] .editing-banner,
+[data-theme="light"] .superset-bar,
+[data-palette="tiza"] .superset-bar,
+[data-theme="light"] .drafts-bar,
+[data-palette="tiza"] .drafts-bar {
+  color: #161513;
+}
+
+[data-theme="light"] .section-meta,
+[data-palette="tiza"] .section-meta,
+[data-theme="light"] .kpi-label,
+[data-palette="tiza"] .kpi-label,
+[data-theme="light"] .timer-label,
+[data-palette="tiza"] .timer-label,
+[data-theme="light"] .counting-note,
+[data-palette="tiza"] .counting-note,
+[data-theme="light"] .week-strip-hint,
+[data-palette="tiza"] .week-strip-hint,
+[data-theme="light"] .muscle-meta,
+[data-palette="tiza"] .muscle-meta,
+[data-theme="light"] .muted,
+[data-palette="tiza"] .muted {
+  color: #45403A;
+}
+
+[data-theme="light"] #rank-card,
+[data-palette="tiza"] #rank-card {
+  background:
+    linear-gradient(125deg, rgba(10, 10, 15, 0.92) 12%, rgba(12, 12, 18, 0.80) 100%),
+    url('./assets/plates-closeup.jpg') center / cover no-repeat;
+  border-color: rgba(24, 20, 16, 0.45);
+  border-top: 3px solid #D4A024;
+  color: #F4F1EB;
+}
+
+[data-theme="light"] .iron-tools-card,
+[data-palette="tiza"] .iron-tools-card {
+  background:
+    linear-gradient(145deg, rgba(10, 10, 15, 0.94) 14%, rgba(12, 12, 18, 0.84) 100%),
+    url('./assets/dumbbells-row.jpg') center / cover no-repeat;
+  border-color: rgba(24, 20, 16, 0.45);
+  border-top: 3px solid #D4A024;
+  color: #F4F1EB;
+}
+
+[data-theme="light"] #rank-card .section-meta,
+[data-palette="tiza"] #rank-card .section-meta,
+[data-theme="light"] #rank-card .muted,
+[data-palette="tiza"] #rank-card .muted,
+[data-theme="light"] .iron-tools-card .section-meta,
+[data-palette="tiza"] .iron-tools-card .section-meta,
+[data-theme="light"] .iron-tools-card .muted,
+[data-palette="tiza"] .iron-tools-card .muted {
+  color: rgba(244, 241, 235, 0.88);
+}
+
+/* --------------------------------------------------------------------------
+   7. Ritmo Espacial: KPIs, Gráficos, Temporizador, Barras & Timeline
+   -------------------------------------------------------------------------- */
+/* KPI Grid con barra superior de forja luminosa */
+.kpi-card {
+  padding: 0.84rem 0.62rem;
+}
+
+.kpi-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 2.5px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, transparent 0%, var(--accent) 30%, var(--gold) 70%, transparent 100%);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.kpi-card-priority {
+  border-top: 1px solid color-mix(in srgb, var(--gold) 52%, var(--border-strong));
+}
+
+.kpi-card-priority::before {
+  left: 8%;
+  right: 8%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 22%, #FFF0C2 50%, var(--gold) 78%, transparent 100%);
+  box-shadow: 0 0 12px var(--gold-glow);
+  opacity: 1;
+}
+
+.kpi-value {
+  letter-spacing: -0.02em;
+}
+
+/* Cabina mecanizada para #timer-display + latido vivo en .timer-bar.is-running */
+#timer-display,
+.timer-display {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.24rem 0.66rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 80%, rgba(255, 255, 255, 0.08));
+  background: rgba(6, 6, 10, 0.56);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.58),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  letter-spacing: 0.06em;
+}
+
+[data-theme="light"] #timer-display,
+[data-palette="tiza"] #timer-display,
+[data-theme="light"] .timer-display,
+[data-palette="tiza"] .timer-display {
+  background: rgba(232, 225, 212, 0.78);
+  border-color: rgba(126, 85, 9, 0.30);
+  box-shadow:
+    inset 0 2px 6px rgba(32, 26, 18, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.timer-bar.is-running {
+  border-color: color-mix(in srgb, var(--accent) 78%, var(--gold));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent),
+    0 0 24px var(--accent-glow),
+    var(--sanctuary-shadow);
+}
+
+/* Barras de progreso con punta incandescente (::before) + destello forjado (::after) */
+.progress-fill::before,
+.rank-progress-fill::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 250, 232, 0.90) 100%);
+  box-shadow: 0 0 10px rgba(255, 238, 186, 0.72);
+  pointer-events: none;
+}
+
+/* Timeline de hierro forjado a la izquierda de .history-card */
+.history-card {
+  border-left: 0;
+  padding-left: 1.15rem;
+}
+
+.history-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: linear-gradient(
+    180deg,
+    var(--accent) 0%,
+    color-mix(in srgb, var(--gold) 74%, var(--accent)) 52%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 100%
+  );
+  box-shadow: 0 0 12px var(--accent-glow);
+  pointer-events: none;
+}
+
+.history-card[data-split-type="B"]::before {
+  background: linear-gradient(
+    180deg,
+    var(--sage) 0%,
+    color-mix(in srgb, var(--sage) 75%, #FFFFFF) 52%,
+    color-mix(in srgb, var(--sage) 45%, transparent) 100%
+  );
+  box-shadow: 0 0 12px var(--sage-glow);
+}
+
+.history-card[data-split-type="C"]::before {
+  background: linear-gradient(
+    180deg,
+    var(--slate) 0%,
+    color-mix(in srgb, var(--slate) 75%, #FFFFFF) 52%,
+    color-mix(in srgb, var(--slate) 45%, transparent) 100%
+  );
+  box-shadow: 0 0 12px var(--slate-glow);
+}
+
+/* Relieve grabado de trofeo en .pr-chip, .rank-badge, .legend-monogram */
+.pr-chip,
+.rank-badge,
+.legend-monogram {
+  position: relative;
+  overflow: clip;
+}
+
+.pr-chip {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 196, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
+    0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+.rank-badge,
+.legend-monogram {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--gold) 36%, transparent),
+    0 6px 18px color-mix(in srgb, var(--gold) 34%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.32);
+}
+
+/* Controles táctiles con pulsación elástica (scale 0.97) */
+.btn-primary,
+.split-btn,
+.palette-btn,
+.log-mode-btn,
+.window-mode-btn,
+.filter-btn,
+.fatigue-chip,
+.day-dot {
+  position: relative;
+  overflow: clip;
+}
+
+.btn-primary:active:not(:disabled),
+.split-btn:active:not(:disabled),
+.palette-btn:active:not(:disabled),
+.log-mode-btn:active:not(:disabled),
+.window-mode-btn:active:not(:disabled),
+.filter-btn:active:not(:disabled),
+.fatigue-chip:active:not(:disabled),
+.day-dot:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* --------------------------------------------------------------------------
+   8. Movimiento Vivo, Entrada de Vistas y Revelado Cinético (Cero Ocultos)
+   -------------------------------------------------------------------------- */
+.view.is-active {
+  animation: sanctuaryViewIn 0.36s cubic-bezier(0.22, 0.85, 0.3, 1);
+}
+
+/* Animación transitoria auto-concluyente (siempre termina en opacity: 1) */
+.fx-enter,
+.fx-animate-in {
+  animation: sanctuaryKineticReveal 0.42s cubic-bezier(0.22, 0.85, 0.3, 1) var(--fx-delay, 0ms) backwards;
+}
+
+/* Contrato opt-in .fx-reveal-ready con red de seguridad: nunca queda invisible */
+html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
+  animation: sanctuaryKineticReveal 0.44s cubic-bezier(0.22, 0.85, 0.3, 1) 0.26s both;
+}
+
+.fx-reveal-ready.is-revealed {
+  opacity: 1;
+  transform: none;
+  animation: sanctuaryKineticReveal 0.4s cubic-bezier(0.22, 0.85, 0.3, 1) var(--fx-delay, 0ms) backwards;
+}
+
+@keyframes sanctuaryViewIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sanctuaryKineticReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.986);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sanctuaryRoomBreathe {
+  0%, 100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+  50% {
+    scale: 1.045;
+    rotate: 0.3deg;
+  }
+}
+
+@keyframes sanctuaryRaysDrift {
+  0%, 100% {
+    opacity: 0.44;
+    transform: translate3d(-1.2%, -0.8%, 0) scale(1);
+  }
+  50% {
+    opacity: 0.76;
+    transform: translate3d(1.6%, 0.8%, 0) scale(1.03);
+  }
+}
+
+@keyframes sanctuaryGlintSweep {
+  0%, 12% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0);
+  }
+  24% {
+    opacity: 0.86;
+  }
+  54% {
+    opacity: 0.82;
+  }
+  68%, 100% {
+    opacity: 0;
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+@keyframes sanctuaryProgressShimmer {
+  0%, 14% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  56%, 100% {
+    transform: translate3d(150%, 0, 0);
+  }
+}
+
+@keyframes sanctuaryForgeHeartbeat {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent),
+      0 0 18px var(--accent-soft),
+      var(--sanctuary-shadow);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--gold) 58%, var(--accent)),
+      0 0 32px var(--accent-glow),
+      var(--sanctuary-shadow);
+  }
+}
+
+@keyframes sanctuaryTrophySheen {
+  0%, 72% {
+    opacity: 0;
+    transform: translate3d(-150%, 0, 0) skewX(-24deg);
+  }
+  82% {
+    opacity: 0.65;
+  }
+  94%, 100% {
+    opacity: 0;
+    transform: translate3d(240%, 0, 0) skewX(-24deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Breakpoints de Escritorio (Shell 900px -> 1020px y Ritmo Espacial)
+   -------------------------------------------------------------------------- */
+@media (min-width: 720px) {
+  body:not(.is-temple-open) .tab-nav {
+    box-shadow:
+      0 8px 28px rgba(0, 0, 0, 0.46),
+      0 0 18px color-mix(in srgb, var(--accent) 8%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  }
+
+  [data-theme="light"] body:not(.is-temple-open) .tab-nav,
+  [data-palette="tiza"] body:not(.is-temple-open) .tab-nav {
+    box-shadow:
+      0 6px 22px rgba(32, 26, 18, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  }
+
+  .room-banner,
+  .hero-banner.room-banner-hoy {
+    min-height: 152px;
+  }
+
+  .room-banner-content,
+  .hero-banner.room-banner-hoy .hero-banner-content {
+    padding: 20px 22px;
+  }
+
+  .kpi-grid {
+    gap: 0.68rem;
+  }
+
+  .kpi-card {
+    padding: 0.96rem 0.78rem;
+  }
+
+  .charts-grid {
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 0.86fr);
+    gap: 0.78rem;
+  }
+
+  .history-list {
+    position: relative;
+    padding-left: 1.15rem;
+    gap: 0.72rem;
+  }
+
+  .history-list::before {
+    content: "";
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    left: 0.34rem;
+    width: 2px;
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      var(--accent) 0%,
+      color-mix(in srgb, var(--gold) 55%, var(--border-strong)) 50%,
+      color-mix(in srgb, var(--border-strong) 40%, transparent) 100%
+    );
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 920px) {
+  body:not(.is-temple-open) .app-shell {
+    max-width: min(100%, 900px);
+  }
+}
+
+@media (min-width: 1060px) {
+  body:not(.is-temple-open) .app-shell {
+    max-width: min(100%, 1020px);
+  }
+
+  .charts-grid {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 0.88rem;
+  }
+
+  .kpi-grid {
+    gap: 0.78rem;
+  }
+
+  .weekly-muscles,
+  #weekly-muscles {
+    gap: 0.72rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Escritorio Puntero Fino: Parallax 2.5D, Ken Burns, Brillo Especular & FX
+   -------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  /* Ken Burns orgánico (scale/rotate) + Parallax 2.5D fluido (transform) sin conflicto */
+  .room-layer {
+    transform: translate3d(calc(var(--rx, 0) * -14px), calc(var(--ry, 0) * -9px), 0);
+    animation: sanctuaryRoomBreathe 24s ease-in-out infinite;
+    animation-play-state: paused;
+  }
+
+  .room-layer.is-active {
+    animation-play-state: running;
+  }
+
+  .room-light-rays {
+    animation: sanctuaryRaysDrift 14s ease-in-out infinite;
+  }
+
+  /* Barrido metálico en los filamentos de los 4 banners de sala + zoom al hover */
+  .room-banner-content::before,
+  .hero-banner.room-banner-hoy .hero-banner-content::before {
+    animation: sanctuaryGlintSweep 7.6s cubic-bezier(0.22, 0.85, 0.3, 1) infinite;
+  }
+
+  .room-banner-content::after,
+  .hero-banner.room-banner-hoy .hero-banner-content::after {
+    animation: sanctuaryGlintSweep 9.2s cubic-bezier(0.22, 0.85, 0.3, 1) 3.4s infinite reverse;
+  }
+
+  .room-banner:hover::before {
+    transform: scale(1.045);
+  }
+
+  /* Shimmer continuo en barras de progreso y latido de forja en temporizador activo */
+  .progress-fill::after,
+  .rank-progress-fill::after,
+  #rank-progress-fill::after {
+    animation: sanctuaryProgressShimmer 2.6s ease-in-out infinite;
+  }
+
+  .timer-bar.is-running {
+    animation: sanctuaryForgeHeartbeat 1.8s ease-in-out infinite;
+  }
+
+  /* Brillo de trofeo grabado en medallas y PRs */
+  .pr-chip::before,
+  .rank-badge::before,
+  .legend-monogram::before {
+    content: "";
+    position: absolute;
+    top: -12%;
+    bottom: -12%;
+    left: 0;
+    width: 44%;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 246, 214, 0.52) 50%, transparent 100%);
+    pointer-events: none;
+    animation: sanctuaryTrophySheen 6.4s ease-in-out infinite;
+  }
+
+  .rank-badge::before {
+    animation-delay: 1.2s;
+  }
+
+  .legend-monogram::before {
+    animation-delay: 2.6s;
+  }
+
+  /* Destello metálico deslizante al hover en controles primarios */
+  .btn-primary::before,
+  .split-btn::before,
+  .palette-btn::before,
+  .log-mode-btn::before,
+  .window-mode-btn::before,
+  .filter-btn::before,
+  .fatigue-chip::before,
+  .day-dot::before {
+    content: "";
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 48%;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.24) 50%, transparent 100%);
+    opacity: 0;
+    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+    transition: transform 0.52s cubic-bezier(0.22, 0.85, 0.3, 1), opacity 0.26s ease;
+    pointer-events: none;
+  }
+
+  .btn-primary:hover:not(:disabled)::before,
+  .split-btn:hover:not(:disabled)::before,
+  .palette-btn:hover:not(:disabled)::before,
+  .log-mode-btn:hover:not(:disabled)::before,
+  .window-mode-btn:hover:not(:disabled)::before,
+  .filter-btn:hover:not(:disabled)::before,
+  .fatigue-chip:hover:not(:disabled)::before,
+  .day-dot:hover:not(:disabled)::before {
+    opacity: 1;
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+  }
+
+  /* Brillo especular reactivo al cursor (--card-mx / --card-my / .has-card-sheen) */
+  .exercise-card::after,
+  .timer-bar::after,
+  .legend-card::after,
+  .hint-card::after,
+  .coach-banner::after,
+  .kpi-card::after,
+  .month-cal-card::after,
+  .rank-card::after,
+  .chart-card::after,
+  .muscle-card::after,
+  .cycle-summary-bar::after,
+  .regional-coverage::after,
+  .pelland-ref-card::after,
+  .history-card::after,
+  .settings-block::after,
+  .session-footer::after,
+  .quick-sets-panel::after,
+  .rest-day-card::after,
+  .iron-tools-card::after,
+  .room-banner::after,
+  .hero-banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+    background: radial-gradient(
+      280px circle at var(--card-mx, var(--gx, 50%)) var(--card-my, var(--gy, 50%)),
+      color-mix(in srgb, var(--gold) 18%, rgba(255, 224, 178, 0.12)) 0%,
+      color-mix(in srgb, var(--accent) 11%, transparent) 38%,
+      transparent 70%
+    );
+    mix-blend-mode: screen;
+    transition: opacity 0.24s var(--ease);
+  }
+
+  [data-theme="light"] .exercise-card::after,
+  [data-palette="tiza"] .exercise-card::after,
+  [data-theme="light"] .timer-bar::after,
+  [data-palette="tiza"] .timer-bar::after,
+  [data-theme="light"] .legend-card::after,
+  [data-palette="tiza"] .legend-card::after,
+  [data-theme="light"] .hint-card::after,
+  [data-palette="tiza"] .hint-card::after,
+  [data-theme="light"] .coach-banner::after,
+  [data-palette="tiza"] .coach-banner::after,
+  [data-theme="light"] .kpi-card::after,
+  [data-palette="tiza"] .kpi-card::after,
+  [data-theme="light"] .month-cal-card::after,
+  [data-palette="tiza"] .month-cal-card::after,
+  [data-theme="light"] .chart-card::after,
+  [data-palette="tiza"] .chart-card::after,
+  [data-theme="light"] .muscle-card::after,
+  [data-palette="tiza"] .muscle-card::after,
+  [data-theme="light"] .cycle-summary-bar::after,
+  [data-palette="tiza"] .cycle-summary-bar::after,
+  [data-theme="light"] .regional-coverage::after,
+  [data-palette="tiza"] .regional-coverage::after,
+  [data-theme="light"] .pelland-ref-card::after,
+  [data-palette="tiza"] .pelland-ref-card::after,
+  [data-theme="light"] .history-card::after,
+  [data-palette="tiza"] .history-card::after,
+  [data-theme="light"] .settings-block::after,
+  [data-palette="tiza"] .settings-block::after,
+  [data-theme="light"] .session-footer::after,
+  [data-palette="tiza"] .session-footer::after,
+  [data-theme="light"] .quick-sets-panel::after,
+  [data-palette="tiza"] .quick-sets-panel::after,
+  [data-theme="light"] .rest-day-card::after,
+  [data-palette="tiza"] .rest-day-card::after {
+    background: radial-gradient(
+      280px circle at var(--card-mx, var(--gx, 50%)) var(--card-my, var(--gy, 50%)),
+      rgba(169, 40, 25, 0.085) 0%,
+      rgba(126, 85, 9, 0.05) 38%,
+      transparent 70%
+    );
+    mix-blend-mode: normal;
+  }
+
+  /* Tarjetas fotográficas oscuras en Tiza mantienen brillo especular dorado cálido */
+  [data-theme="light"] .room-banner::after,
+  [data-palette="tiza"] .room-banner::after,
+  [data-theme="light"] .hero-banner::after,
+  [data-palette="tiza"] .hero-banner::after,
+  [data-theme="light"] #rank-card::after,
+  [data-palette="tiza"] #rank-card::after,
+  [data-theme="light"] .iron-tools-card::after,
+  [data-palette="tiza"] .iron-tools-card::after {
+    background: radial-gradient(
+      280px circle at var(--card-mx, var(--gx, 50%)) var(--card-my, var(--gy, 50%)),
+      rgba(255, 224, 168, 0.20) 0%,
+      rgba(239, 75, 62, 0.10) 40%,
+      transparent 70%
+    );
+    mix-blend-mode: screen;
+  }
+
+  .has-card-sheen::after,
+  .is-fx-glint::after {
+    opacity: 1;
+  }
+
+  .has-card-sheen:not(:focus-within) {
+    transform: translate3d(0, -2px, 0);
+    border-color: color-mix(in srgb, var(--accent) 56%, var(--gold) 26%);
+    box-shadow: var(--sanctuary-shadow-hover);
+  }
+
+  .has-card-sheen:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 52%, var(--gold) 22%);
+  }
+
+  /* Tilt 3D expandido a .room-banner y .kpi-card sin conflicto con .has-card-sheen */
+  .room-banner.is-fx-glint:not(:focus-within),
+  .hero-banner.is-fx-glint:not(:focus-within),
+  #rank-card.is-fx-glint:not(:focus-within),
+  .legend-card.is-fx-glint:not(:focus-within),
+  .chart-card.is-fx-glint:not(:focus-within),
+  .iron-tools-card.is-fx-glint:not(:focus-within),
+  .kpi-card.is-fx-glint:not(:focus-within) {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, -2px, 0);
+    will-change: transform;
+  }
+
+  .room-banner.is-fx-glint:focus-within,
+  .kpi-card.is-fx-glint:focus-within {
+    transform: none;
+    will-change: auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. Fallback Móvil / Táctil (0 Ken Burns, 0 parallax, 0 rayos/polvo, 60fps)
+   -------------------------------------------------------------------------- */
+@media (hover: none), (pointer: coarse) {
+  #room-light-rays,
+  .room-light-rays,
+  #ambient-canvas,
+  #cursor-glow {
+    display: none !important;
+  }
+
+  .room-layer,
+  .room-layer.is-active {
+    animation: none !important;
+    transform: none !important;
+    scale: 1 !important;
+    rotate: 0deg !important;
+    will-change: auto !important;
+  }
+
+  .room-banner-content::before,
+  .room-banner-content::after,
+  .hero-banner.room-banner-hoy .hero-banner-content::before,
+  .hero-banner.room-banner-hoy .hero-banner-content::after,
+  .pr-chip::before,
+  .rank-badge::before,
+  .legend-monogram::before,
+  .progress-fill::after,
+  .rank-progress-fill::after,
+  #rank-progress-fill::after,
+  .timer-bar.is-running {
+    animation: none !important;
+  }
+
+  .btn-primary::before,
+  .split-btn::before,
+  .palette-btn::before,
+  .log-mode-btn::before,
+  .window-mode-btn::before,
+  .filter-btn::before,
+  .fatigue-chip::before,
+  .day-dot::before {
+    display: none !important;
+  }
+
+  .has-card-sheen,
+  .is-fx-glint,
+  .room-banner:hover::before {
+    transform: none !important;
+  }
+
+  .has-card-sheen::after,
+  .is-fx-glint::after {
+    display: none !important;
+  }
+
+  /* Aligera backdrop-filter en tarjetas interiores para scroll táctil a 60fps */
+  .exercise-card,
+  .timer-bar,
+  .legend-card,
+  .hint-card,
+  .coach-banner,
+  .kpi-card,
+  .month-cal-card,
+  .chart-card,
+  .muscle-card,
+  .cycle-summary-bar,
+  .regional-coverage,
+  .pelland-ref-card,
+  .history-card,
+  .settings-block,
+  .session-footer,
+  .quick-sets-panel,
+  .rest-day-card,
+  .doctrine-card,
+  .days-strip,
+  .week-nav,
+  .history-pr-strip,
+  .editing-banner,
+  .superset-bar,
+  .drafts-bar {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--sanctuary-glass-strong);
+  }
+
+  body:not(.is-temple-open) .app-header,
+  body:not(.is-temple-open) .tab-nav {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   12. Accesibilidad: prefers-reduced-motion (0 animaciones, 0 ocultos)
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  #room-light-rays,
+  .room-light-rays,
+  #ambient-canvas,
+  #cursor-glow {
+    display: none !important;
+    animation: none !important;
+  }
+
+  .room-layer,
+  .room-layer.is-active,
+  .room-banner::before,
+  .room-banner-content::before,
+  .room-banner-content::after,
+  .hero-banner.room-banner-hoy .hero-banner-content::before,
+  .hero-banner.room-banner-hoy .hero-banner-content::after,
+  .view.is-active,
+  .progress-fill::after,
+  .rank-progress-fill::after,
+  #rank-progress-fill::after,
+  .timer-bar.is-running,
+  .pr-chip::before,
+  .rank-badge::before,
+  .legend-monogram::before,
+  .has-card-sheen,
+  .is-fx-glint {
+    animation: none !important;
+    transform: none !important;
+    scale: 1 !important;
+    rotate: 0deg !important;
+    will-change: auto !important;
+  }
+
+  .fx-enter,
+  .fx-animate-in,
+  .fx-reveal-ready,
+  .fx-reveal-ready.is-revealed,
+  html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .btn-primary::before,
+  .split-btn::before,
+  .palette-btn::before,
+  .log-mode-btn::before,
+  .window-mode-btn::before,
+  .filter-btn::before,
+  .fatigue-chip::before,
+  .day-dot::before,
+  .has-card-sheen::after,
+  .is-fx-glint::after {
+    display: none !important;
+  }
+}
