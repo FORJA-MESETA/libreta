@@ -36,11 +36,21 @@
   <!-- Brow ridge -->
   <path d="M41 51 L64 60 L87 51" fill="none" stroke="#9EA2AC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M64 14 L64 60" fill="none" stroke="#B6BAC4" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Molten Neon Visor Eyes -->
-  <polygon points="47,57 60,62 57,66 49,63" fill="#FFB830" filter="url(#glow)"/>
-  <polygon points="81,57 68,62 71,66 79,63" fill="#FFB830" filter="url(#glow)"/>
-  <polygon points="48,58 59,62 57,65 50,62" fill="#FFF2C2"/>
-  <polygon points="80,58 69,62 71,65 78,62" fill="#FFF2C2"/>
+  <!-- Molten Neon Visor Eyes (gradual breathing ignition) -->
+  <g>
+    <polygon points="47,57 60,62 57,66 49,63" fill="#FFB830" filter="url(#glow)">
+      <animate attributeName="opacity" values="0.42;1;0.42" dur="5s" repeatCount="indefinite"/>
+    </polygon>
+    <polygon points="81,57 68,62 71,66 79,63" fill="#FFB830" filter="url(#glow)">
+      <animate attributeName="opacity" values="0.42;1;0.42" dur="5s" repeatCount="indefinite"/>
+    </polygon>
+    <polygon points="48,58 59,62 57,65 50,62" fill="#FFF2C2">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="5s" repeatCount="indefinite"/>
+    </polygon>
+    <polygon points="80,58 69,62 71,65 78,62" fill="#FFF2C2">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="5s" repeatCount="indefinite"/>
+    </polygon>
+  </g>
   <!-- FORJA Stamp -->
   <text x="64" y="116" text-anchor="middle" fill="#F2EFE9" stroke="#FF3B24" stroke-width="0.6" font-family="Oswald, Arial Narrow, sans-serif" font-size="16" font-weight="700" letter-spacing="2.4">FORJA</text>
 </svg>
