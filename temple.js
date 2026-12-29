@@ -2,8 +2,8 @@
   'use strict';
 
   /* ==========================================================================
-     FORJA MESETA v10 — temple.js (Aislado, cero mutaciones de datos)
-     - Controlador de Vista Templo (#temple-hub) 2.5D y sincronización dual.
+     FORJA MESETA v11 — temple.js (Aislado, cero mutaciones de datos)
+     - Controlador de Vista Templo (#temple-hub) 2.5D full-viewport, 0 flash.
      - Solo lectura; sin escrituras de almacenamiento, sin llamadas de red,
        sin inserción HTML cruda ni ejecución dinámica.
      ========================================================================== */
@@ -11,7 +11,7 @@
   const DATA_STORAGE_KEY = 'libreta_meseta_v1';
   const STATION_ZOOM_MS = 260;
   const STATION_ZOOM_WATCHDOG_MS = 520;
-  const DUST_COUNT = 22;
+  const DUST_COUNT = 40;
   const MAX_DPR = 1.5;
 
   const VALID_STATIONS = new Set(['hoy', 'quick', 'semana', 'historial', 'ajustes']);
@@ -119,9 +119,11 @@
   let templeDustCtx = null;
 
   let templeOpen = false;
+  let userChoseTab = false;
   let isZooming = false;
   let zoomTimer = 0;
   let zoomWatchdogTimer = 0;
+  let activeHoverStation = null;
 
   // Parallax & spotlight rAF throttle
   let parallaxBound = false;
@@ -146,18 +148,18 @@
   function createDustParticle(randomPos) {
     const w = dustW || 1280;
     const h = dustH || 720;
-    const isEmber = Math.random() < 0.3;
+    const isEmber = Math.random() < 0.45;
     return {
       isEmber,
       x: Math.random() * w,
-      y: randomPos ? Math.random() * h : h + Math.random() * 24,
-      vx: (Math.random() - 0.5) * (isEmber ? 14 : 8),
-      vy: isEmber ? -(10 + Math.random() * 18) : -(4 + Math.random() * 9),
-      radius: isEmber ? 0.9 + Math.random() * 1.4 : 0.7 + Math.random() * 1.2,
-      alpha: isEmber ? 0.14 + Math.random() * 0.24 : 0.08 + Math.random() * 0.15,
+      y: randomPos ? Math.random() * h : isEmber ? h + Math.random() * 24 : Math.random() * h * 0.72,
+      vx: isEmber ? (Math.random() - 0.5) * 14 : 6 + Math.random() * 10,
+      vy: isEmber ? -(11 + Math.random() * 18) : -(1.5 + Math.random() * 5.5),
+      radius: isEmber ? 0.9 + Math.random() * 1.5 : 0.8 + Math.random() * 1.5,
+      alpha: isEmber ? 0.16 + Math.random() * 0.28 : 0.1 + Math.random() * 0.19,
       phase: Math.random() * Math.PI * 2,
-      sway: 6 + Math.random() * 10,
-      speed: 0.4 + Math.random() * 0.6,
+      sway: 6 + Math.random() * 12,
+      speed: 0.4 + Math.random() * 0.65,
     };
   }
 
@@ -179,6 +181,7 @@
   function shouldRunDustLoop() {
     return Boolean(
       templeOpen &&
+        !isIntroVisible() &&
         !document.hidden &&
         isDesktopStageFXAllowed() &&
         templeDustCanvas &&
@@ -317,6 +320,17 @@
     templeStageEl.style.setProperty('--ty', pendingTy.toFixed(3));
   }
 
+  function clearStationHoverState() {
+    activeHoverStation = null;
+    if (templeStageEl) {
+      templeStageEl.classList.remove('has-spotlight', 'has-station-focus');
+      const hovered = templeStageEl.querySelectorAll('.temple-station.is-hovered');
+      for (let i = 0; i < hovered.length; i++) {
+        hovered[i].classList.remove('is-hovered');
+      }
+    }
+  }
+
   function resetParallaxAndSpotlight() {
     if (parallaxRafId) {
       window.cancelAnimationFrame(parallaxRafId);
@@ -327,21 +341,32 @@
     if (templeStageEl) {
       templeStageEl.style.setProperty('--tx', '0');
       templeStageEl.style.setProperty('--ty', '0');
-      templeStageEl.classList.remove('has-spotlight');
     }
+    clearStationHoverState();
   }
 
   function setSpotlightFromStation(stationEl) {
-    if (!templeStageEl || !isDesktopStageFXAllowed() || !templeOpen) return;
+    if (!templeStageEl || !isDesktopStageFXAllowed() || !templeOpen || !stationEl) return;
+    const isNewStation = activeHoverStation !== stationEl;
+    if (isNewStation) {
+      const prev = templeStageEl.querySelectorAll('.temple-station.is-hovered');
+      for (let i = 0; i < prev.length; i++) {
+        prev[i].classList.remove('is-hovered');
+      }
+      stationEl.classList.add('is-hovered');
+      activeHoverStation = stationEl;
+      if (window.ForjaFX && typeof window.ForjaFX.playStationHover === 'function') {
+        window.ForjaFX.playStationHover();
+      }
+    }
     const coords = getStationCoordsPercent(stationEl);
     templeStageEl.style.setProperty('--spot-x', `${coords.x.toFixed(1)}%`);
     templeStageEl.style.setProperty('--spot-y', `${coords.y.toFixed(1)}%`);
-    templeStageEl.classList.add('has-spotlight');
+    templeStageEl.classList.add('has-spotlight', 'has-station-focus');
   }
 
   function clearSpotlight() {
-    if (!templeStageEl) return;
-    templeStageEl.classList.remove('has-spotlight');
+    clearStationHoverState();
   }
 
   function onStagePointerMove(e) {
@@ -588,13 +613,18 @@
 
     if (isDesktopStageFXAllowed()) {
       bindStageParallax();
-      startTempleDustIfAllowed();
+      if (!isIntroVisible()) {
+        startTempleDustIfAllowed();
+      } else {
+        stopTempleDust(false);
+      }
     } else {
       unbindStageParallax();
       stopTempleDust(true);
     }
 
-    if (options && options.focusFirst) {
+    const skipFocus = Boolean(options && options.skipFocus);
+    if (!skipFocus && options && options.focusFirst) {
       const firstStation = templeHubEl.querySelector('[data-station="hoy"]');
       if (firstStation && typeof firstStation.focus === 'function') {
         try {
@@ -641,6 +671,7 @@
   // ---------------------------------------------------------------------------
   function activateStationTarget(station) {
     if (!VALID_STATIONS.has(station)) return;
+    userChoseTab = true;
 
     if (station === 'hoy') {
       const hoyTab = document.querySelector('.tab-btn[data-tab="hoy"]');
@@ -715,13 +746,23 @@
     const target = e.target;
     if (!target || typeof target.closest !== 'function') return;
 
+    // Nuevo botón fijo en .tab-nav para volver en 1 clic desde cualquier pestaña
+    if (target.closest('#tab-btn-temple')) {
+      if (isBlockedByAuthOrDialog()) return;
+      if (window.ForjaFX && typeof window.ForjaFX.playStationClick === 'function') {
+        window.ForjaFX.playStationClick();
+      }
+      openTemple({ focusFirst: true });
+      return;
+    }
+
     // Toggle principal del Templo en cabecera
     if (target.closest('#btn-temple-toggle')) {
       if (isBlockedByAuthOrDialog()) return;
       if (templeOpen) {
         closeTemple({ restoreFocus: true });
       } else {
-        openTemple({ focusFirst: false });
+        openTemple({ focusFirst: true });
       }
       return;
     }
@@ -736,9 +777,11 @@
       return;
     }
 
-    // Repetir intro de la puerta desde el dock del Templo
+    // Repetir intro de la puerta manteniendo Templo detrás (0 flash)
     if (target.closest('#btn-temple-replay-door')) {
-      closeTemple();
+      if (!isBlockedByAuthOrDialog()) {
+        openTemple({ silent: true, skipFocus: true });
+      }
       if (window.ForjaFX && typeof window.ForjaFX.replayIntro === 'function') {
         window.ForjaFX.replayIntro();
       }
@@ -753,9 +796,12 @@
       return;
     }
 
-    // Sincronización dual: cualquier pestaña .tab-btn cierra el Templo de inmediato
-    if (templeOpen && target.closest('.tab-btn[data-tab]')) {
-      closeTemple();
+    // Sincronización dual: cualquier pestaña .tab-btn[data-tab] marca elección y cierra Templo
+    if (target.closest('.tab-btn[data-tab]')) {
+      userChoseTab = true;
+      if (templeOpen) {
+        closeTemple();
+      }
     }
   }
 
@@ -796,13 +842,23 @@
     syncToggleButton();
     refreshTempleBadges();
 
-    // Regla de aterrizaje desde intro de la puerta
+    // Si no está bloqueado y aún no se eligió pestaña, montar Templo al instante (0 flash)
+    if (!isBlockedByAuthOrDialog() && !userChoseTab) {
+      openTemple({ silent: true, skipFocus: true });
+    }
+
+    // Regla de aterrizaje v11: Templo ya pintado detrás de #forge-intro desde el primer instante
+    window.addEventListener('forja:intro-preparing', () => {
+      if (isBlockedByAuthOrDialog()) return;
+      openTemple({ silent: true, skipFocus: true });
+    });
     window.addEventListener('forja:intro-entered', () => {
       if (isBlockedByAuthOrDialog()) return;
       openTemple({ focusFirst: true });
     });
     window.addEventListener('forja:intro-skipped', () => {
-      closeTemple();
+      if (isBlockedByAuthOrDialog()) return;
+      openTemple({ focusFirst: true });
     });
 
     // Telemetría reactiva (solo lectura; difiere 1 frame tras cambios de nube/auth)
@@ -811,7 +867,12 @@
     };
     window.addEventListener('forja:state-saved', refreshTempleBadges);
     window.addEventListener('forja:cloud-loaded', scheduleBadgeRefresh);
-    window.addEventListener('forja:auth-unlocked', scheduleBadgeRefresh);
+    window.addEventListener('forja:auth-unlocked', () => {
+      if (!isBlockedByAuthOrDialog() && !userChoseTab) {
+        openTemple({ silent: true, skipFocus: true });
+      }
+      scheduleBadgeRefresh();
+    });
 
     // Interacción global
     document.addEventListener('click', onDocumentClick);
