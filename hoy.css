@@ -611,7 +611,7 @@ body.is-temple-open .app-shell {
     max-width: min(100%, 1240px);
   }
 
-  .view:not(#view-hoy) {
+  .view:not(#view-hoy, #view-semana, #view-historial) {
     max-width: 1020px;
     margin-inline: auto;
   }
@@ -712,5 +712,243 @@ body.is-temple-open .app-shell {
 
   .btn-finish {
     flex: 1;
+  }
+}
+
+/* ---------- PC, fase 4: un protagonista por pantalla y los datos a la vista ---------- */
+@media (min-width: 1060px) {
+  /* Nada por debajo de 12 px */
+  :is(#view-hoy, #view-semana, #view-historial) :is(
+    .split-sub, .btn-sm, .session-status-badge, .preset-btn, .field-label, .fatigue-label,
+    .total-sets-label, .legend-era, .legend-style, .kpi-label, .day-letter, .day-num,
+    .month-weekdays span, .cal-num, .cal-badge, .counting-note, .section-meta, .section-meta strong,
+    .rank-kicker, .rank-xp-label, .rank-next-hint, .pie-center-sub, .pie-legend-val, .stat-label,
+    .cycle-pill, .cycle-pill *, .cov-pill, .status-pill, .pelland-ref-card > summary,
+    .pelland-name, .pelland-val, .pelland-val strong, .pr-chip-meta, .history-split, .quick-badge, .session-footer .btn, .session-quick-actions .btn, .session-controls .btn
+  ) {
+    font-size: 12px;
+  }
+
+  /* Hoy: manda el ejercicio abierto */
+  #view-hoy .split-btn.is-active {
+    background: var(--surface-alt);
+    color: var(--ink);
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  /* La paleta clara fuerza texto blanco sobre el botón rojo, que aquí ya no es rojo */
+  #view-hoy .split-btn.is-active,
+  #view-hoy .split-btn.is-active * {
+    color: var(--ink) !important;
+  }
+
+  #view-hoy .exercise-card.is-open .exercise-name {
+    font-size: 1.45rem;
+  }
+
+  #view-hoy .exercise-card.is-open .exercise-sub {
+    font-size: 0.95rem;
+  }
+
+  #view-hoy .hoy-side .timer-display {
+    font-size: 3.6rem;
+  }
+
+  #view-hoy .big-stepper {
+    border-color: color-mix(in srgb, var(--ink-muted) 75%, transparent);
+  }
+
+  /* Semana: calendario junto a los números */
+  :is(#view-semana, #view-historial) .room-banner {
+    height: 84px;
+    min-height: 0;
+    margin-bottom: 0.9rem;
+  }
+
+  :is(#view-semana, #view-historial) :is(.room-eyebrow, .room-sub) {
+    display: none;
+  }
+
+  :is(#view-semana, #view-historial) .room-banner-content {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-block: 0;
+  }
+
+  #view-semana.is-active {
+    display: grid;
+    grid-template-columns: minmax(380px, 440px) minmax(0, 1fr);
+    gap: 0.75rem 1.25rem;
+    align-items: start;
+  }
+
+  #view-semana > * {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  #view-semana > .window-mode-tabs { grid-area: 2 / 1; }
+  #view-semana > .month-cal-card { grid-area: 3 / 1 / span 3; }
+  #view-semana > .week-nav { grid-area: 2 / 2; height: 46px; padding-block: 2px; }
+  #view-semana > .kpi-grid { grid-area: 3 / 2; }
+  #view-semana > .days-strip { grid-area: 4 / 2; }
+  #view-semana > .charts-grid { grid-area: 5 / 2; }
+
+  /* Los músculos, justo bajo su título; el rango y los resúmenes, después */
+  #view-semana > :is(.rank-card, .cycle-summary-bar, .regional-coverage, .pelland-ref-card) {
+    order: 1;
+  }
+
+  #view-semana > .week-strip-hint {
+    display: none;
+  }
+
+  #view-semana .kpi-value {
+    font-size: 1.9rem;
+  }
+
+  #view-semana .cal-day {
+    aspect-ratio: auto;
+    height: 52px;
+    min-height: 0;
+  }
+
+  #view-semana .weekly-muscles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Historial: lista y detalle */
+  #view-historial > .section-head {
+    display: none;
+  }
+
+  .history-list.is-split {
+    display: grid;
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    padding-left: 0;
+  }
+
+  .history-list.is-split::before {
+    display: none;
+  }
+
+  .history-picks {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .history-pick {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .history-pick .history-date,
+  .history-pick .history-split {
+    display: block;
+  }
+
+  .history-pick[aria-current="true"] {
+    background: var(--surface-alt);
+    outline: 2px solid var(--accent);
+  }
+
+  .history-pick:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .history-pane {
+    position: sticky;
+    top: calc(68px + 1rem);
+    max-height: calc(100dvh - 68px - 2rem);
+    overflow-y: auto;
+  }
+
+  .history-pane .history-card {
+    margin: 0;
+    padding: 1.4rem 1.5rem;
+  }
+
+  .history-pane .history-date {
+    font-size: 1.8rem;
+  }
+
+  .history-pane :is(.history-exercises, summary) {
+    display: none;
+  }
+
+  .history-pane .history-details {
+    border: 0;
+    background: none;
+  }
+
+  .history-pane .history-detail-row,
+  .history-pane .history-detail-row .mono {
+    font-size: 1.05rem;
+  }
+
+  .history-pane .history-detail-row {
+    padding-block: 0.8rem;
+  }
+}
+
+/* Con sitio de sobra, las series y el RIR van al lado de las filas y no debajo */
+@media (min-width: 1240px) {
+  #view-hoy .is-open :is(.set-head, .set-row) {
+    grid-template-columns: 28px 195px 195px 56px;
+    justify-content: start;
+    gap: 0.75rem;
+  }
+
+  #view-hoy .is-open .exercise-body:not([hidden]):has(> .set-rows) {
+    display: grid;
+    grid-template-columns: 510px minmax(0, 1fr);
+    column-gap: 1.5rem;
+    align-items: start;
+  }
+
+  #view-hoy .is-open .exercise-body > * {
+    grid-column: 1 / -1;
+  }
+
+  #view-hoy .is-open .exercise-body > .set-head { grid-area: 1 / 1; }
+  #view-hoy .is-open .exercise-body > .set-rows { grid-area: 2 / 1 / span 2; }
+  #view-hoy .is-open .set-rows ~ .exercise-extra { grid-area: 2 / 2; }
+  #view-hoy .is-open .set-rows ~ .exercise-card-controls { grid-area: 3 / 2; }
+
+  #view-hoy .is-open .set-rows ~ :is(.exercise-extra, .exercise-card-controls) {
+    flex-wrap: wrap;
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 1060px) and (max-width: 1239.98px) {
+  #view-semana.is-active {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+
+  #view-semana .charts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #view-semana .pie-svg-wrap {
+    width: 110px;
+  }
+
+  #view-semana .pie-legend {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -1005,6 +1005,8 @@
   let weekAnchorDate = parseLocalISO(currentDate);
   let calendarMonthDate = new Date(weekAnchorDate.getFullYear(), weekAnchorDate.getMonth(), 1);
   let historyFilter = 'all';
+  let historySelectedId = null; // en PC, el entreno abierto junto a la lista
+  const historySplitView = window.matchMedia('(min-width: 1060px)');
   let currentLegendIdx = Math.floor(Math.random() * LEGENDS.length);
   let onboardingDraftPriorities = [];
   let onboardingDraftCycleDays = 4;
@@ -3777,6 +3779,9 @@
         return (b.updatedAt || '').localeCompare(a.updatedAt || '');
       });
 
+    const split = historySplitView.matches && filtered.length > 0;
+    els.historyList.classList.toggle('is-split', split);
+
     if (filtered.length === 0) {
       els.historyList.innerHTML = `
         <div class="empty-state">
@@ -3787,7 +3792,10 @@
       return;
     }
 
-    els.historyList.innerHTML = filtered
+    let detailHtml = '';
+    const selected = split ? filtered.find((s) => s.id === historySelectedId) || filtered[0] : null;
+
+    const cards = filtered
       .map((s) => {
         const total = countSessionSets(s.exercises);
         const meta = getSplitById(s.split);
@@ -3796,6 +3804,8 @@
         const modeBadge = quickCount > 0
           ? `<span class="quick-badge">${normalCount > 0 ? 'Mixta · Rápido' : 'Rápido'}</span>`
           : '';
+        if (split && s !== selected) return historyPickHtml(s, meta, modeBadge, total, false);
+
         const recLabel = s.recovery
           ? `Recuperación: ${s.recovery.charAt(0).toUpperCase() + s.recovery.slice(1)}${s.jointPain ? ' · Molestia articular' : ''}`
           : s.jointPain
@@ -3831,7 +3841,7 @@
           })
           .join('');
 
-        return `
+        const card = `
           <article class="history-card" data-session-id="${escapeHtml(s.id)}" data-split-type="${escapeHtml(s.split)}">
             <div class="history-card-head">
               <div>
@@ -3843,7 +3853,7 @@
             ${preview ? `<p class="history-exercises">${preview}${extraCount > 0 ? ` +${extraCount}` : ''}</p>` : ''}
             ${recLabel ? `<p class="muted history-recovery-note">${escapeHtml(recLabel)}</p>` : ''}
             ${s.notes ? `<p class="history-notes">«${escapeHtml(s.notes)}»</p>` : ''}
-            <details class="history-details">
+            <details class="history-details"${split ? ' open' : ''}>
               <summary>Ver detalle completo (${s.exercises.length})</summary>
               <ul class="history-detail-list">${detailsRows}</ul>
             </details>
@@ -3853,8 +3863,27 @@
             </div>
           </article>
         `;
+        if (!split) return card;
+        detailHtml = card;
+        return historyPickHtml(s, meta, modeBadge, total, true);
       })
       .join('');
+
+    els.historyList.innerHTML = split
+      ? `<div class="history-picks">${cards}</div><div class="history-pane" role="region" aria-label="Entreno elegido">${detailHtml}</div>`
+      : cards;
+  }
+
+  function historyPickHtml(s, meta, modeBadge, total, active) {
+    return `
+      <button type="button" class="history-card history-pick" data-session-id="${escapeHtml(s.id)}" data-split-type="${escapeHtml(s.split)}" data-history-action="select" aria-current="${active}">
+        <span>
+          <span class="history-date">${escapeHtml(formatLongDate(s.date))}</span>
+          <span class="history-split">${escapeHtml(meta.label)} · ${escapeHtml(meta.subtitle || 'Libre')} ${modeBadge}</span>
+        </span>
+        <span class="history-total mono">${total} series</span>
+      </button>
+    `;
   }
 
   // ---------------------------------------------------------------------------
@@ -5480,6 +5509,8 @@
     });
 
     // History card actions
+    historySplitView.addEventListener('change', renderHistoryView);
+
     els.historyList?.addEventListener('click', (e) => {
       if (e.target.closest('details summary') || e.target.closest('summary')) {
         return; // let native <details> toggle smoothly without loading session
@@ -5493,7 +5524,11 @@
       const btn = e.target.closest('[data-history-action]');
       if (!btn) return;
       const action = btn.dataset.historyAction;
-      if (action === 'load') {
+      if (action === 'select') {
+        historySelectedId = sid;
+        renderHistoryView();
+        els.historyList.querySelector('.history-pick[aria-current="true"]')?.focus({ preventScroll: true });
+      } else if (action === 'load') {
         loadSessionById(session.id);
         switchTab('hoy');
         showToast(`Sesión del ${formatShortDate(session.date)} cargada`);
