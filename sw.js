@@ -1,25 +1,25 @@
-/* Forja Meseta v13 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v14 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v13';
-const RUNTIME_CACHE = 'forja-runtime-v13';
+const CACHE_VERSION = 'forja-shell-v14';
+const RUNTIME_CACHE = 'forja-runtime-v14';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=13',
-  './temple.css?v=13',
-  './sanctuary.css?v=13',
-  './app.js?v=13',
-  './cloud.js?v=13',
-  './fx.js?v=13',
-  './temple.js?v=13',
-  './manifest.json?v=13',
-  './icon.svg?v=13',
-  './assets/forja-crest.png?v=13',
-  './assets/icon-192.png?v=13',
-  './assets/icon-512.png?v=13',
-  './assets/apple-touch-icon.png?v=13',
+  './styles.css?v=14',
+  './temple.css?v=14',
+  './sanctuary.css?v=14',
+  './app.js?v=14',
+  './cloud.js?v=14',
+  './fx.js?v=14',
+  './temple.js?v=14',
+  './manifest.json?v=14',
+  './icon.svg?v=14',
+  './assets/forja-crest.png?v=14',
+  './assets/icon-192.png?v=14',
+  './assets/icon-512.png?v=14',
+  './assets/apple-touch-icon.png?v=14',
   './assets/gym-door.jpg',
   './assets/temple-hall.jpg',
 ];
@@ -260,10 +260,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=13 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=14 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '13' &&
+    url.searchParams.get('v') === '14' &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));
