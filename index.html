@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=11">
+  <link rel="manifest" href="./manifest.json?v=12">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon.svg">
 
@@ -18,17 +18,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=11">
-  <link rel="stylesheet" href="./temple.css?v=11">
+  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./temple.css?v=12">
+  <link rel="stylesheet" href="./sanctuary.css?v=12">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./app.js?v=11" defer></script>
-  <script src="./cloud.js?v=11" defer></script>
-  <script src="./fx.js?v=11" defer></script>
-  <script src="./temple.js?v=11" defer></script>
+  <script src="./app.js?v=12" defer></script>
+  <script src="./cloud.js?v=12" defer></script>
+  <script src="./fx.js?v=12" defer></script>
+  <script src="./temple.js?v=12" defer></script>
 </head>
 <body>
-  <div id="cursor-glow" class="cursor-glow" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0"></div>
-  <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></canvas>
+  <div id="room-backdrop" class="room-backdrop" data-room="hoy" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
+    <div class="room-layer room-layer-hoy is-active"></div>
+    <div class="room-layer room-layer-semana"></div>
+    <div class="room-layer room-layer-historial"></div>
+    <div class="room-layer room-layer-ajustes"></div>
+    <div class="room-scrim"></div>
+    <div id="room-light-rays" class="room-light-rays"></div>
+  </div>
+  <div id="cursor-glow" class="cursor-glow" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></div>
+  <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2"></canvas>
   <div class="app-shell">
     <header class="app-header">
       <div class="brand-group">
@@ -221,7 +230,7 @@
     <main class="app-main">
       <!-- ==================== HOY ==================== -->
       <section class="view is-active" id="view-hoy" aria-label="Sesión de hoy">
-        <div class="hero-banner" aria-label="Templo del Hierro">
+        <div class="hero-banner room-banner room-banner-hoy" aria-label="Templo del Hierro">
           <div class="hero-banner-content">
             <span class="hero-eyebrow">SANGRE · ACERO · HIPERTROFIA</span>
             <h2 class="hero-title">TEMPLO DEL HIERRO</h2>
@@ -441,6 +450,13 @@
 
       <!-- ==================== SEMANA ==================== -->
       <section class="view" id="view-semana" aria-label="Resumen semanal">
+        <div class="room-banner room-banner-semana" aria-label="Sala de Guerra 7D">
+          <div class="room-banner-content">
+            <span class="room-eyebrow">ESTACIÓN 02 · PIZARRA DE ACERO</span>
+            <h2 class="room-title">SALA DE GUERRA 7D</h2>
+            <p class="room-sub">Volumen directo, calendario vivo y balance por grupo muscular</p>
+          </div>
+        </div>
         <div id="window-mode-tabs" class="window-mode-tabs" role="tablist" aria-label="Modo de ventana de 7 días">
           <button type="button" class="window-mode-btn is-active" data-window-mode="rolling" role="tab" aria-selected="true">Últimos 7 días</button>
           <button type="button" class="window-mode-btn" data-window-mode="calendar" role="tab" aria-selected="false">Semana L–D</button>
@@ -556,6 +572,13 @@
 
       <!-- ==================== HISTORIAL ==================== -->
       <section class="view" id="view-historial" aria-label="Historial de sesiones">
+        <div class="room-banner room-banner-historial" aria-label="Archivo del Hierro">
+          <div class="room-banner-content">
+            <span class="room-eyebrow">ESTACIÓN 03 · MURO DE RÉCORDS</span>
+            <h2 class="room-title">ARCHIVO DEL HIERRO</h2>
+            <p class="room-sub">Diario de sesiones, cargas históricas y tus mejores 1RM</p>
+          </div>
+        </div>
         <div class="section-head">
           <h2 class="section-title">Historial</h2>
           <span class="section-meta">Entradas guardadas</span>
@@ -575,6 +598,13 @@
 
       <!-- ==================== AJUSTES ==================== -->
       <section class="view" id="view-ajustes" aria-label="Ajustes y respaldo">
+        <div class="room-banner room-banner-ajustes" aria-label="Banco de Forja">
+          <div class="room-banner-content">
+            <span class="room-eyebrow">ESTACIÓN 04 · ARMERÍA</span>
+            <h2 class="room-title">BANCO DE FORJA</h2>
+            <p class="room-sub">Paletas férricas, splits editables, calculadoras y respaldos</p>
+          </div>
+        </div>
         <section class="settings-block">
           <div class="section-head">
             <h2 class="section-title">Paleta Férrica</h2>
