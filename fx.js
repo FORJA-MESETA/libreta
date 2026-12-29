@@ -16,8 +16,8 @@
 
   const DATA_STORAGE_KEY = 'libreta_meseta_v1';
 
-  const DOOR_ENTER_MS = 1350;
-  const DOOR_ENTER_WATCHDOG_MS = 1750;
+  const DOOR_ENTER_MS = 1600;
+  const DOOR_ENTER_WATCHDOG_MS = 2050;
   const DOOR_ENTER_REDUCED_MS = 160;
   const DOOR_SKIP_MS = 190;
   const DOOR_SKIP_WATCHDOG_MS = 360;
@@ -580,32 +580,45 @@
     try {
       const t = ctx.currentTime;
 
-      // Etapa 1: Choque metálico nítido del cerrojo (0.00s - 0.16s)
+      // Etapa 1: Choque metálico nítido del cerrojo (deadbolt clank, t = 0.00s - 0.16s)
       const latchSrc = ctx.createBufferSource();
       latchSrc.buffer = getNoiseBuffer(ctx);
       const latchBp = ctx.createBiquadFilter();
       latchBp.type = 'bandpass';
-      latchBp.Q.setValueAtTime(2.6, t);
-      latchBp.frequency.setValueAtTime(2400, t);
-      latchBp.frequency.exponentialRampToValueAtTime(980, t + 0.055);
+      latchBp.Q.setValueAtTime(2.9, t);
+      latchBp.frequency.setValueAtTime(2650, t);
+      latchBp.frequency.exponentialRampToValueAtTime(1040, t + 0.055);
       const latchNoiseGain = ctx.createGain();
       latchNoiseGain.gain.setValueAtTime(0.0001, t);
-      latchNoiseGain.gain.linearRampToValueAtTime(0.072, t + 0.003);
-      latchNoiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+      latchNoiseGain.gain.linearRampToValueAtTime(0.076, t + 0.002);
+      latchNoiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
       latchSrc.connect(latchBp);
       latchBp.connect(latchNoiseGain);
       latchNoiseGain.connect(ctx.destination);
       latchSrc.start(t);
       latchSrc.stop(t + 0.09);
 
+      const boltBody = ctx.createOscillator();
+      const boltGain = ctx.createGain();
+      boltBody.type = 'triangle';
+      boltBody.frequency.setValueAtTime(192, t);
+      boltBody.frequency.exponentialRampToValueAtTime(74, t + 0.072);
+      boltGain.gain.setValueAtTime(0.0001, t);
+      boltGain.gain.linearRampToValueAtTime(0.064, t + 0.003);
+      boltGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      boltBody.connect(boltGain);
+      boltGain.connect(ctx.destination);
+      boltBody.start(t);
+      boltBody.stop(t + 0.09);
+
       const latchHp = ctx.createBiquadFilter();
       latchHp.type = 'highpass';
-      latchHp.frequency.setValueAtTime(680, t);
+      latchHp.frequency.setValueAtTime(720, t);
       latchHp.connect(ctx.destination);
       const latchPartials = [
-        { freq: 920, amp: 0.044, dur: 0.18 },
-        { freq: 1560, amp: 0.03, dur: 0.14 },
-        { freq: 2380, amp: 0.018, dur: 0.095 },
+        { freq: 980, amp: 0.044, dur: 0.16 },
+        { freq: 1640, amp: 0.03, dur: 0.13 },
+        { freq: 2480, amp: 0.018, dur: 0.095 },
       ];
       for (const p of latchPartials) {
         const osc = ctx.createOscillator();
@@ -614,77 +627,81 @@
         osc.frequency.setValueAtTime(p.freq, t);
         osc.frequency.exponentialRampToValueAtTime(p.freq * 0.94, t + p.dur);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(p.amp, t + 0.004);
+        g.gain.linearRampToValueAtTime(p.amp, t + 0.003);
         g.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
         osc.connect(g);
         g.connect(latchHp);
         osc.start(t);
-        osc.stop(t + p.dur + 0.02);
+        osc.stop(t + p.dur + 0.015);
       }
 
-      // Etapa 2: Arrastre y desplazamiento pesado de hojas de hierro (0.07s - 1.08s)
-      const swingStart = t + 0.07;
+      // Etapa 2: Giro pesado de bisagras de hierro (iron hinge swing rumble, t = 0.14s - 0.95s)
+      const swingStart = t + 0.14;
+      const swingDur = 0.81;
+
       const rumbleSrc = ctx.createBufferSource();
       rumbleSrc.buffer = getNoiseBuffer(ctx);
       const rumbleFilter = ctx.createBiquadFilter();
       rumbleFilter.type = 'bandpass';
-      rumbleFilter.Q.setValueAtTime(1.15, swingStart);
-      rumbleFilter.frequency.setValueAtTime(92, swingStart);
-      rumbleFilter.frequency.exponentialRampToValueAtTime(220, swingStart + 0.4);
-      rumbleFilter.frequency.exponentialRampToValueAtTime(76, swingStart + 0.96);
+      rumbleFilter.Q.setValueAtTime(1.2, swingStart);
+      rumbleFilter.frequency.setValueAtTime(84, swingStart);
+      rumbleFilter.frequency.exponentialRampToValueAtTime(195, swingStart + 0.36);
+      rumbleFilter.frequency.exponentialRampToValueAtTime(68, swingStart + swingDur);
       const rumbleGain = ctx.createGain();
       rumbleGain.gain.setValueAtTime(0.0001, swingStart);
-      rumbleGain.gain.linearRampToValueAtTime(0.09, swingStart + 0.1);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.036, swingStart + 0.58);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 1.0);
+      rumbleGain.gain.linearRampToValueAtTime(0.092, swingStart + 0.1);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.038, swingStart + 0.52);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + swingDur);
       rumbleSrc.connect(rumbleFilter);
       rumbleFilter.connect(rumbleGain);
       rumbleGain.connect(ctx.destination);
       rumbleSrc.start(swingStart);
-      rumbleSrc.stop(swingStart + 1.04);
+      rumbleSrc.stop(swingStart + swingDur + 0.02);
 
       const scrapeSrc = ctx.createBufferSource();
       scrapeSrc.buffer = getNoiseBuffer(ctx);
       const scrapeFilter = ctx.createBiquadFilter();
       scrapeFilter.type = 'bandpass';
-      scrapeFilter.Q.setValueAtTime(3.2, swingStart);
-      scrapeFilter.frequency.setValueAtTime(420, swingStart);
-      scrapeFilter.frequency.exponentialRampToValueAtTime(680, swingStart + 0.34);
-      scrapeFilter.frequency.exponentialRampToValueAtTime(260, swingStart + 0.82);
+      scrapeFilter.Q.setValueAtTime(3.6, swingStart);
+      scrapeFilter.frequency.setValueAtTime(360, swingStart);
+      scrapeFilter.frequency.exponentialRampToValueAtTime(590, swingStart + 0.3);
+      scrapeFilter.frequency.exponentialRampToValueAtTime(240, swingStart + 0.74);
       const scrapeGain = ctx.createGain();
       scrapeGain.gain.setValueAtTime(0.0001, swingStart);
-      scrapeGain.gain.linearRampToValueAtTime(0.022, swingStart + 0.12);
-      scrapeGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.85);
+      scrapeGain.gain.linearRampToValueAtTime(0.022, swingStart + 0.11);
+      scrapeGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.76);
       scrapeSrc.connect(scrapeFilter);
       scrapeFilter.connect(scrapeGain);
       scrapeGain.connect(ctx.destination);
       scrapeSrc.start(swingStart);
-      scrapeSrc.stop(swingStart + 0.88);
+      scrapeSrc.stop(swingStart + 0.78);
 
       const subOsc = ctx.createOscillator();
       const subGain = ctx.createGain();
       subOsc.type = 'triangle';
-      subOsc.frequency.setValueAtTime(72, swingStart);
-      subOsc.frequency.exponentialRampToValueAtTime(38, swingStart + 0.9);
+      subOsc.frequency.setValueAtTime(68, swingStart);
+      subOsc.frequency.exponentialRampToValueAtTime(36, swingStart + swingDur);
       subGain.gain.setValueAtTime(0.0001, swingStart);
       subGain.gain.linearRampToValueAtTime(0.095, swingStart + 0.065);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.96);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + swingDur);
       subOsc.connect(subGain);
       subGain.connect(ctx.destination);
       subOsc.start(swingStart);
-      subOsc.stop(swingStart + 1.0);
+      subOsc.stop(swingStart + swingDur + 0.02);
 
-      // Etapa 3: Acorde de resonancia profunda del templo (0.28s - 1.65s)
-      const chordStart = t + 0.28;
+      // Etapa 3: Resonancia cálida del templo con lava (t = 0.65s - 1.55s)
+      const swellStart = t + 0.65;
+      const swellDur = 0.9;
+
       const bloomLp = ctx.createBiquadFilter();
       bloomLp.type = 'lowpass';
-      bloomLp.frequency.setValueAtTime(380, chordStart);
-      bloomLp.frequency.exponentialRampToValueAtTime(1650, chordStart + 0.44);
-      bloomLp.frequency.exponentialRampToValueAtTime(720, chordStart + 1.32);
+      bloomLp.frequency.setValueAtTime(320, swellStart);
+      bloomLp.frequency.exponentialRampToValueAtTime(1480, swellStart + 0.38);
+      bloomLp.frequency.exponentialRampToValueAtTime(640, swellStart + swellDur);
       const bloomGain = ctx.createGain();
-      bloomGain.gain.setValueAtTime(0.0001, chordStart);
-      bloomGain.gain.linearRampToValueAtTime(0.058, chordStart + 0.22);
-      bloomGain.gain.exponentialRampToValueAtTime(0.0001, chordStart + 1.36);
+      bloomGain.gain.setValueAtTime(0.0001, swellStart);
+      bloomGain.gain.linearRampToValueAtTime(0.062, swellStart + 0.26);
+      bloomGain.gain.exponentialRampToValueAtTime(0.0001, swellStart + swellDur);
       bloomLp.connect(bloomGain);
       bloomGain.connect(ctx.destination);
 
@@ -699,13 +716,31 @@
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = c.type;
-        osc.frequency.setValueAtTime(c.freq, chordStart);
-        g.gain.setValueAtTime(c.amp, chordStart);
+        osc.frequency.setValueAtTime(c.freq, swellStart);
+        g.gain.setValueAtTime(c.amp, swellStart);
         osc.connect(g);
         g.connect(bloomLp);
-        osc.start(chordStart);
-        osc.stop(chordStart + 1.4);
+        osc.start(swellStart);
+        osc.stop(swellStart + swellDur + 0.03);
       }
+
+      // Aliento cálido de la fragua al cruzar el umbral
+      const hearthSrc = ctx.createBufferSource();
+      hearthSrc.buffer = getNoiseBuffer(ctx);
+      const hearthLp = ctx.createBiquadFilter();
+      hearthLp.type = 'lowpass';
+      hearthLp.frequency.setValueAtTime(280, swellStart);
+      hearthLp.frequency.exponentialRampToValueAtTime(420, swellStart + 0.36);
+      hearthLp.frequency.exponentialRampToValueAtTime(180, swellStart + 0.86);
+      const hearthGain = ctx.createGain();
+      hearthGain.gain.setValueAtTime(0.0001, swellStart);
+      hearthGain.gain.linearRampToValueAtTime(0.018, swellStart + 0.28);
+      hearthGain.gain.exponentialRampToValueAtTime(0.0001, swellStart + 0.88);
+      hearthSrc.connect(hearthLp);
+      hearthLp.connect(hearthGain);
+      hearthGain.connect(ctx.destination);
+      hearthSrc.start(swellStart);
+      hearthSrc.stop(swellStart + 0.9);
     } catch {
       // Audio error ignored
     }
