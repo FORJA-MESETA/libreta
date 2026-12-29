@@ -218,24 +218,36 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: #09080A url('./assets/temple-hall.jpg?v=15') 50% 50% / 100% 100% no-repeat;
+  background: #09080A url('./assets/temple-hall.jpg?v=17') 50% 50% / 100% 100% no-repeat;
   opacity: 1;
   filter: brightness(0.84) saturate(1.06);
   pointer-events: none;
 }
 
-#forge-intro .door-opening-viewport {
+/* Efectos interiores del vano (detrás del marco de acero, jamás se mueven con las hojas) */
+#forge-intro .door-interior-fx {
   position: absolute;
-  left: 29.84%;
-  top: 13.76%;
-  width: 40.32%;
+  left: 29.836%;
+  top: 13.757%;
+  width: 40.327%;
   height: 67.46%;
   z-index: 2;
-  perspective: 1100px;
-  perspective-origin: 50% 50%;
-  transform-style: preserve-3d;
-  overflow: visible;
+  overflow: hidden;
   pointer-events: none;
+}
+
+/* Sombra estacionaria del dintel superior (cubre la holgura superior en reposo sin crear picos al abrir) */
+#forge-intro .door-lintel-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7.4%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 1;
+  background:
+    linear-gradient(180deg, rgba(6, 5, 7, 0.98) 0%, rgba(7, 6, 8, 0.88) 46%, rgba(8, 7, 9, 0.36) 76%, transparent 100%);
 }
 
 #forge-intro .door-light-beam {
@@ -260,106 +272,6 @@ body.is-temple-open #temple-hub {
   );
   filter: blur(18px);
   mix-blend-mode: screen;
-}
-
-#forge-intro .door-wing {
-  position: absolute;
-  top: 0;
-  width: 43.0%;
-  height: 100%;
-  min-width: 0;
-  z-index: 3;
-  overflow: hidden;
-  border: 0;
-  box-shadow: none;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  pointer-events: none;
-}
-
-#forge-intro .door-wing-left {
-  left: 0;
-  right: auto;
-  transform-origin: 0% 50%;
-  background: #141213 url('./assets/door-leaf-left.webp?v=15') center / 100% 100% no-repeat;
-  transform: rotateY(0deg);
-}
-
-#forge-intro .door-wing-right {
-  right: 0;
-  left: auto;
-  transform-origin: 100% 50%;
-  background: #141213 url('./assets/door-leaf-right.webp?v=15') center / 100% 100% no-repeat;
-  transform: rotateY(0deg);
-}
-
-/* Filo metálico bañado por luz cálida de lava en el canto interior de cada hoja */
-#forge-intro .door-wing-left::after,
-#forge-intro .door-wing-right::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 10px;
-  z-index: 4;
-  opacity: 0.48;
-  pointer-events: none;
-  transition: opacity 0.22s ease-out;
-}
-
-#forge-intro .door-wing-left::after {
-  right: 0;
-  background: linear-gradient(90deg, transparent, rgba(235, 92, 32, 0.42) 64%, rgba(255, 206, 126, 0.78) 100%);
-}
-
-#forge-intro .door-wing-right::after {
-  left: 0;
-  background: linear-gradient(270deg, transparent, rgba(235, 92, 32, 0.42) 64%, rgba(255, 206, 126, 0.78) 100%);
-}
-
-/* Destello metálico diagonal sutil sobre las chapas de hierro remachadas */
-#forge-intro .door-leaf-glint {
-  position: absolute;
-  inset: -12% -65%;
-  z-index: 2;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: 0;
-  background: linear-gradient(
-    114deg,
-    transparent 24%,
-    rgba(255, 212, 152, 0.08) 38%,
-    rgba(255, 240, 212, 0.24) 48%,
-    rgba(248, 146, 62, 0.14) 56%,
-    transparent 70%
-  );
-  transform: translate3d(-44%, 0, 0);
-}
-
-#forge-intro .door-wing-right .door-leaf-glint {
-  background: linear-gradient(
-    66deg,
-    transparent 24%,
-    rgba(255, 212, 152, 0.08) 38%,
-    rgba(255, 240, 212, 0.24) 48%,
-    rgba(248, 146, 62, 0.14) 56%,
-    transparent 70%
-  );
-  transform: translate3d(44%, 0, 0);
-}
-
-/* Oscurecimiento físico al girar cada hoja hacia el interior del arco */
-#forge-intro .door-leaf-shade {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  opacity: 0.14;
-  background: linear-gradient(90deg, rgba(4, 4, 6, 0.88) 0%, rgba(7, 6, 9, 0.62) 68%, rgba(24, 12, 8, 0.28) 100%);
-}
-
-#forge-intro .door-wing-right .door-leaf-shade {
-  background: linear-gradient(270deg, rgba(4, 4, 6, 0.88) 0%, rgba(7, 6, 9, 0.62) 68%, rgba(24, 12, 8, 0.28) 100%);
 }
 
 #forge-intro .door-seam-glow {
@@ -389,26 +301,220 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: url('./assets/door-surround.webp?v=15') center / 100% 100% no-repeat;
+  background: url('./assets/door-surround.webp?v=17') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 
-/* Reflejo cálido de lava temblando sobre el suelo húmedo bajo la rendija */
+/* Reflejo fotorrealista de lava y luz del templo sobre TODO el suelo húmedo, marco y columnas al abrir */
+#forge-intro .door-light-spill {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: url('./assets/door-light-spill.webp?v=17') center / 100% 100% no-repeat;
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.36) 14%, rgba(0, 0, 0, 0.86) 26%, #000 34%, #000 66%, rgba(0, 0, 0, 0.86) 74%, rgba(0, 0, 0, 0.36) 86%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.36) 14%, rgba(0, 0, 0, 0.86) 26%, #000 34%, #000 66%, rgba(0, 0, 0, 0.86) 74%, rgba(0, 0, 0, 0.36) 86%, transparent 100%);
+  -webkit-mask-position: 50% 50%;
+  mask-position: 50% 50%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 16% 100%;
+  mask-size: 16% 100%;
+  pointer-events: none;
+}
+
+/* Reflejo cálido vivo temblando sobre el suelo húmedo (se ensancha a todo el umbral al abrir) */
 #forge-intro .door-floor-shimmer {
   position: absolute;
   left: 34%;
-  top: 80%;
+  top: 80.2%;
   width: 32%;
-  height: 20%;
+  height: 19.8%;
   z-index: 5;
   pointer-events: none;
   mix-blend-mode: screen;
-  opacity: 0.56;
+  opacity: 0.54;
   transform-origin: 50% 0%;
   background:
-    radial-gradient(ellipse 46% 74% at 50% 16%, rgba(255, 168, 72, 0.38) 0%, rgba(235, 88, 28, 0.2) 48%, transparent 82%),
-    linear-gradient(176deg, transparent 28%, rgba(255, 212, 138, 0.2) 48%, rgba(255, 120, 40, 0.24) 55%, transparent 76%);
+    radial-gradient(ellipse 48% 76% at 50% 16%, rgba(255, 168, 72, 0.38) 0%, rgba(235, 88, 28, 0.22) 48%, transparent 82%),
+    linear-gradient(176deg, transparent 26%, rgba(255, 212, 138, 0.22) 48%, rgba(255, 118, 36, 0.26) 56%, transparent 78%);
   filter: blur(5px);
+}
+
+/* Viewport 3D de las dos hojas metálicas (DELANTE de .door-surround para abrir hacia afuera hacia la cámara) */
+#forge-intro .door-opening-viewport {
+  position: absolute;
+  left: 29.836%;
+  top: 13.228%;
+  width: 40.327%;
+  height: 69.312%;
+  z-index: 6;
+  perspective: 1180px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#forge-intro .door-wing {
+  position: absolute;
+  top: 0;
+  width: 43.173%;
+  height: 100%;
+  min-width: 0;
+  z-index: 3;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform-style: preserve-3d;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  pointer-events: none;
+}
+
+#forge-intro .door-wing-left {
+  left: 0;
+  right: auto;
+  transform-origin: 0% 50%;
+  transform: rotateY(0deg);
+}
+
+#forge-intro .door-wing-right {
+  right: 0;
+  left: auto;
+  transform-origin: 100% 50%;
+  transform: rotateY(0deg);
+}
+
+/* Caras frontal (exterior) y trasera (interior iluminada por lava) recortadas al polígono exacto del hierro */
+#forge-intro .door-leaf-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: transparent;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+}
+
+/* Silueta exacta de hoja izquierda (incluye barras verticales, cero picos negros de sombra) */
+#forge-intro .door-wing-left .door-leaf-front,
+#forge-intro .door-wing-right .door-leaf-back {
+  background: transparent url('./assets/door-leaf-left.webp?v=17') center / 100% 100% no-repeat;
+  clip-path: polygon(
+    0% 5.05%, 50.6% 2.95%, 51.1% 1.6%, 54.5% 1.6%, 55% 2.75%,
+    73.1% 2%, 73.5% 0.65%, 77.1% 0.65%, 77.6% 1.8%, 96.6% 0.85%,
+    99.6% 1.9%, 99.6% 98%, 96.6% 98.9%, 77.1% 98.4%, 76.7% 99.15%,
+    72.4% 99.15%, 72% 98.2%, 53.6% 97.8%, 53.2% 98.5%, 49.4% 98.5%,
+    48.9% 97.6%, 0% 96.55%
+  );
+}
+
+/* Silueta exacta de hoja derecha (al rotar 180deg en .door-leaf-back encaja 1:1 con la hoja izquierda) */
+#forge-intro .door-wing-right .door-leaf-front,
+#forge-intro .door-wing-left .door-leaf-back {
+  background: transparent url('./assets/door-leaf-right.webp?v=17') center / 100% 100% no-repeat;
+  clip-path: polygon(
+    0% 1.9%, 2.6% 0.85%, 21.4% 1.6%, 21.8% 0.45%, 25.4% 0.45%,
+    25.9% 1.8%, 44% 2.55%, 44.4% 1.5%, 48.1% 1.5%, 48.5% 2.75%,
+    100% 5.05%, 100% 96.45%, 49.8% 97.5%, 49.4% 98.4%, 45.3% 98.4%,
+    44.9% 97.6%, 26.7% 98.1%, 26.3% 99.05%, 22.2% 99.05%, 21.8% 98.2%,
+    2.6% 98.9%, 0% 98%
+  );
+}
+
+#forge-intro .door-leaf-back {
+  transform: rotateY(180deg) translateZ(1px);
+  filter: brightness(0.94) contrast(1.06) sepia(0.22) saturate(1.42);
+}
+
+/* Baño de luz volcánica en la cara interior cuando la puerta se abre de par en par hacia afuera */
+#forge-intro .door-leaf-back-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.72;
+  background:
+    radial-gradient(ellipse 90% 68% at 24% 88%, rgba(255, 132, 38, 0.56) 0%, rgba(235, 76, 20, 0.24) 55%, transparent 86%),
+    linear-gradient(90deg, rgba(255, 178, 86, 0.36) 0%, rgba(235, 92, 28, 0.16) 44%, transparent 82%);
+}
+
+#forge-intro .door-wing-right .door-leaf-back-glow {
+  background:
+    radial-gradient(ellipse 90% 68% at 76% 88%, rgba(255, 132, 38, 0.56) 0%, rgba(235, 76, 20, 0.24) 55%, transparent 86%),
+    linear-gradient(270deg, rgba(255, 178, 86, 0.36) 0%, rgba(235, 92, 28, 0.16) 44%, transparent 82%);
+}
+
+/* Filo metálico bañado por luz cálida de lava en el canto interior de cada hoja */
+#forge-intro .door-wing-left .door-leaf-front::after,
+#forge-intro .door-wing-right .door-leaf-front::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  z-index: 4;
+  opacity: 0.54;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out;
+}
+
+#forge-intro .door-wing-left .door-leaf-front::after {
+  right: 0;
+  background: linear-gradient(90deg, transparent, rgba(235, 92, 32, 0.44) 60%, rgba(255, 212, 136, 0.84) 100%);
+}
+
+#forge-intro .door-wing-right .door-leaf-front::after {
+  left: 0;
+  background: linear-gradient(270deg, transparent, rgba(235, 92, 32, 0.44) 60%, rgba(255, 212, 136, 0.84) 100%);
+}
+
+/* Destello metálico diagonal sobre las chapas de hierro remachadas */
+#forge-intro .door-leaf-glint {
+  position: absolute;
+  inset: -12% -65%;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: linear-gradient(
+    114deg,
+    transparent 22%,
+    rgba(255, 212, 152, 0.12) 36%,
+    rgba(255, 242, 214, 0.34) 48%,
+    rgba(248, 146, 56, 0.2) 58%,
+    transparent 72%
+  );
+  transform: translate3d(-44%, 0, 0);
+}
+
+#forge-intro .door-wing-right .door-leaf-glint {
+  background: linear-gradient(
+    66deg,
+    transparent 22%,
+    rgba(255, 212, 152, 0.12) 36%,
+    rgba(255, 242, 214, 0.34) 48%,
+    rgba(248, 146, 56, 0.2) 58%,
+    transparent 72%
+  );
+  transform: translate3d(44%, 0, 0);
+}
+
+/* Sombra direccional sutil en la cara exterior al girar hacia afuera */
+#forge-intro .door-leaf-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.08;
+  background: linear-gradient(90deg, rgba(6, 5, 8, 0.56) 0%, rgba(10, 8, 10, 0.34) 62%, rgba(28, 14, 8, 0.1) 100%);
+}
+
+#forge-intro .door-wing-right .door-leaf-shade {
+  background: linear-gradient(270deg, rgba(6, 5, 8, 0.56) 0%, rgba(10, 8, 10, 0.34) 62%, rgba(28, 14, 8, 0.1) 100%);
 }
 
 #forge-intro .door-video-slot {
@@ -469,29 +575,42 @@ body.is-temple-open #temple-hub {
 
 #forge-intro.is-entering .door-wing-left {
   will-change: transform, opacity;
-  animation: tmplDoorSwingLeftInward 1.6s linear forwards;
+  animation: tmplDoorSwingLeftOutward 1.6s linear forwards;
 }
 
 #forge-intro.is-entering .door-wing-right {
   will-change: transform, opacity;
-  animation: tmplDoorSwingRightInward 1.6s linear forwards;
+  animation: tmplDoorSwingRightOutward 1.6s linear forwards;
 }
 
-#forge-intro.is-entering .door-wing-left::after,
-#forge-intro.is-entering .door-wing-right::after {
-  opacity: 0.96;
+#forge-intro.is-entering .door-wing-left .door-leaf-front::after,
+#forge-intro.is-entering .door-wing-right .door-leaf-front::after {
+  opacity: 0.98;
 }
 
 #forge-intro.is-entering .door-wing-left .door-leaf-glint {
-  animation: tmplDoorRimGlintLeft 1.25s ease-out 0.1s forwards;
+  animation: tmplDoorRimGlintLeft 1.25s ease-out 0.08s forwards;
 }
 
 #forge-intro.is-entering .door-wing-right .door-leaf-glint {
-  animation: tmplDoorRimGlintRight 1.25s ease-out 0.1s forwards;
+  animation: tmplDoorRimGlintRight 1.25s ease-out 0.08s forwards;
 }
 
 #forge-intro.is-entering .door-leaf-shade {
   animation: tmplDoorLeafDarken 1.6s ease-out forwards;
+}
+
+#forge-intro.is-entering .door-leaf-back-glow {
+  animation: tmplDoorBackGlow 1.4s ease-out 0.32s forwards;
+}
+
+#forge-intro.is-entering .door-lintel-shadow {
+  animation: tmplLintelShadowSoften 1.05s ease-out 0.1s forwards;
+}
+
+#forge-intro.is-entering .door-light-spill {
+  will-change: opacity, mask-size;
+  animation: tmplLightSpillOpen 1.32s cubic-bezier(0.22, 0.76, 0.28, 1) 0.06s forwards;
 }
 
 #forge-intro.is-entering .door-light-beam {
@@ -503,7 +622,7 @@ body.is-temple-open #temple-hub {
 }
 
 #forge-intro.is-entering .door-floor-shimmer {
-  animation: tmplFloorShimmerOpen 1.2s ease-out 0.06s forwards;
+  animation: tmplFloorShimmerOpen 1.48s ease-out 0.06s forwards;
 }
 
 @keyframes tmplDoorMetalGlintLeft {
@@ -521,76 +640,87 @@ body.is-temple-open #temple-hub {
 }
 
 @keyframes tmplDoorFloorShimmer {
-  0%, 100% { opacity: 0.46; transform: scaleX(0.96) scaleY(0.98); }
-  50% { opacity: 0.86; transform: scaleX(1.06) scaleY(1.03); }
+  0%, 100% { opacity: 0.44; transform: scaleX(0.96) scaleY(0.98); }
+  50% { opacity: 0.84; transform: scaleX(1.06) scaleY(1.03); }
 }
 
-@keyframes tmplDoorSwingLeftInward {
+/* Apertura realista HACIA AFUERA (coherente con bisagras exteriores y perspectiva entreabierta hacia el espectador) */
+@keyframes tmplDoorSwingLeftOutward {
   0% {
     opacity: 1;
     transform: rotateY(0deg);
     animation-timing-function: ease-out;
   }
-  6% {
+  5% {
     opacity: 1;
-    transform: rotateY(-0.8deg);
+    transform: rotateY(1.1deg);
     animation-timing-function: ease-in;
   }
-  11% {
+  10% {
     opacity: 1;
-    transform: rotateY(1.2deg);
-    animation-timing-function: cubic-bezier(0.24, 0.82, 0.28, 1);
+    transform: rotateY(-2.4deg);
+    animation-timing-function: cubic-bezier(0.26, 0.72, 0.36, 1);
   }
-  72% {
+  44% {
     opacity: 1;
-    transform: rotateY(84deg);
+    transform: rotateY(-72deg);
+    animation-timing-function: cubic-bezier(0.24, 0.78, 0.32, 1);
+  }
+  68% {
+    opacity: 1;
+    transform: rotateY(-116deg);
     animation-timing-function: ease-out;
   }
-  88% {
+  86% {
     opacity: 1;
-    transform: rotateY(85.5deg);
+    transform: rotateY(-126deg);
     animation-timing-function: ease-out;
   }
   100% {
     opacity: 0;
-    transform: rotateY(86deg);
+    transform: rotateY(-130deg);
   }
 }
 
-@keyframes tmplDoorSwingRightInward {
+@keyframes tmplDoorSwingRightOutward {
   0% {
     opacity: 1;
     transform: rotateY(0deg);
     animation-timing-function: ease-out;
   }
-  6% {
+  5% {
     opacity: 1;
-    transform: rotateY(0.8deg);
+    transform: rotateY(-1.1deg);
     animation-timing-function: ease-in;
   }
-  11% {
+  10% {
     opacity: 1;
-    transform: rotateY(-1.2deg);
-    animation-timing-function: cubic-bezier(0.24, 0.82, 0.28, 1);
+    transform: rotateY(2.4deg);
+    animation-timing-function: cubic-bezier(0.26, 0.72, 0.36, 1);
   }
-  72% {
+  44% {
     opacity: 1;
-    transform: rotateY(-84deg);
+    transform: rotateY(72deg);
+    animation-timing-function: cubic-bezier(0.24, 0.78, 0.32, 1);
+  }
+  68% {
+    opacity: 1;
+    transform: rotateY(116deg);
     animation-timing-function: ease-out;
   }
-  88% {
+  86% {
     opacity: 1;
-    transform: rotateY(-85.5deg);
+    transform: rotateY(126deg);
     animation-timing-function: ease-out;
   }
   100% {
     opacity: 0;
-    transform: rotateY(-86deg);
+    transform: rotateY(130deg);
   }
 }
 
 @keyframes tmplArchStageDolly {
-  0%, 42% {
+  0%, 50% {
     transform: translate(-50%, -50%) scale(1);
     animation-timing-function: cubic-bezier(0.32, 0.08, 0.2, 1);
   }
@@ -607,23 +737,59 @@ body.is-temple-open #temple-hub {
 }
 
 @keyframes tmplDoorLeafDarken {
-  0%, 10% { opacity: 0.14; }
-  45% { opacity: 0.48; }
-  72%, 100% { opacity: 0.78; }
+  0%, 10% { opacity: 0.08; }
+  45% { opacity: 0.28; }
+  72%, 100% { opacity: 0.44; }
+}
+
+@keyframes tmplDoorBackGlow {
+  0% { opacity: 0.62; }
+  48% { opacity: 1; }
+  100% { opacity: 0.84; }
+}
+
+@keyframes tmplLintelShadowSoften {
+  0% { opacity: 1; }
+  45% { opacity: 0.42; }
+  100% { opacity: 0.16; }
+}
+
+/* Penumbra difuminada de luz y reflejos reales sobre todo el suelo húmedo, marco y pilares al abrir */
+@keyframes tmplLightSpillOpen {
+  0% {
+    opacity: 0;
+    -webkit-mask-size: 16% 100%;
+    mask-size: 16% 100%;
+  }
+  20% {
+    opacity: 0.74;
+    -webkit-mask-size: 56% 100%;
+    mask-size: 56% 100%;
+  }
+  44% {
+    opacity: 0.96;
+    -webkit-mask-size: 112% 100%;
+    mask-size: 112% 100%;
+  }
+  70%, 100% {
+    opacity: 1;
+    -webkit-mask-size: 185% 100%;
+    mask-size: 185% 100%;
+  }
 }
 
 @keyframes tmplDoorRimGlintLeft {
-  0% { opacity: 0; transform: translate3d(-38%, 0, 0); }
-  28% { opacity: 0.92; }
-  75% { opacity: 0.48; transform: translate3d(26%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(42%, 0, 0); }
+  0% { opacity: 0; transform: translate3d(-40%, 0, 0); }
+  26% { opacity: 0.96; }
+  72% { opacity: 0.56; transform: translate3d(28%, 0, 0); }
+  100% { opacity: 0; transform: translate3d(44%, 0, 0); }
 }
 
 @keyframes tmplDoorRimGlintRight {
-  0% { opacity: 0; transform: translate3d(38%, 0, 0); }
-  28% { opacity: 0.92; }
-  75% { opacity: 0.48; transform: translate3d(-26%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(-42%, 0, 0); }
+  0% { opacity: 0; transform: translate3d(40%, 0, 0); }
+  26% { opacity: 0.96; }
+  72% { opacity: 0.56; transform: translate3d(-28%, 0, 0); }
+  100% { opacity: 0; transform: translate3d(-44%, 0, 0); }
 }
 
 @keyframes tmplBeamBurst {
@@ -640,9 +806,10 @@ body.is-temple-open #temple-hub {
 }
 
 @keyframes tmplFloorShimmerOpen {
-  0% { opacity: 0.56; transform: scaleX(1); }
-  38% { opacity: 0.95; transform: scaleX(1.85); }
-  100% { opacity: 0; transform: scaleX(2.3); }
+  0% { opacity: 0.54; transform: scaleX(1); }
+  38% { opacity: 0.92; transform: scaleX(2.35); }
+  72% { opacity: 0.72; transform: scaleX(3.25); }
+  100% { opacity: 0.18; transform: scaleX(3.5); }
 }
 
 @keyframes tmplIntroFadeOut {
@@ -698,7 +865,7 @@ body.is-temple-open #temple-hub {
   background-color: #0D0B0E;
   background-image:
     linear-gradient(180deg, rgba(8, 8, 12, 0.56) 0%, rgba(8, 8, 12, 0.14) 40%, rgba(8, 8, 12, 0.86) 100%),
-    url('./assets/temple-hall.jpg?v=15');
+    url('./assets/temple-hall.jpg?v=17');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;
@@ -1421,7 +1588,8 @@ body.is-temple-open #temple-hub {
   .temple-spotlight,
   .temple-station-pin::after,
   #forge-intro .door-leaf-glint,
-  #forge-intro .door-floor-shimmer {
+  #forge-intro .door-floor-shimmer,
+  #forge-intro .door-light-spill {
     display: none !important;
     animation: none !important;
   }
@@ -1468,7 +1636,9 @@ body.is-temple-open #temple-hub {
   #forge-intro.is-entering .door-temple-reveal,
   #forge-intro.is-entering .door-wing-left,
   #forge-intro.is-entering .door-wing-right,
-  #forge-intro.is-entering .door-leaf-shade {
+  #forge-intro.is-entering .door-leaf-shade,
+  #forge-intro.is-entering .door-leaf-back-glow,
+  #forge-intro.is-entering .door-lintel-shadow {
     animation: none !important;
     transform: none !important;
   }
