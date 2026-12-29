@@ -137,14 +137,30 @@
         name: String(ex?.name || '').trim(),
         muscle: String(ex?.muscle || '').trim(),
         sets: Number(ex?.sets) || 0,
-        weight: String(ex?.weight ?? '').trim(),
-        reps: String(ex?.reps ?? '').trim(),
+        // Las versiones hasta la v21 recortan estos dos textos a 16 caracteres.
+        weight: String(ex?.weight ?? '').trim().slice(0, 16),
+        reps: String(ex?.reps ?? '').trim().slice(0, 16),
         rir: String(ex?.rir ?? '').trim(),
         superset: Boolean(ex?.superset),
         notes: String(ex?.notes || '').trim(),
         quickLog: Boolean(ex?.quickLog),
       }))
     );
+  }
+
+  /* Un dispositivo con la app antigua (hasta la v21) borra `series` al guardar. Si la otra
+     versión del mismo ejercicio lo conserva y el resto coincide, se recupera. */
+  function keepSeries(winner, loser) {
+    if (!Array.isArray(winner?.exercises) || !Array.isArray(loser?.exercises)) return winner;
+    let recovered = false;
+    const exercises = winner.exercises.map((ex) => {
+      if (!ex || Array.isArray(ex.series)) return ex;
+      const other = loser.exercises.find((o) => o?.id === ex.id && Array.isArray(o?.series));
+      if (!other || exercisesSignature([ex]) !== exercisesSignature([other])) return ex;
+      recovered = true;
+      return { ...ex, weight: other.weight, reps: other.reps, series: other.series };
+    });
+    return recovered ? { ...winner, exercises } : winner;
   }
 
   function sessionKey(session, idx) {
@@ -158,6 +174,14 @@
       if (s && typeof s === 'object') map.set(sessionKey(s, i), s);
     });
     return map;
+  }
+
+  /* ¿Ha borrado una app antigua el detalle por serie que `local` aún conserva? */
+  function lostSeries(cloud, local) {
+    const localMap = sessionMap(local);
+    const localDrafts = asObject(local.drafts);
+    return [...sessionMap(cloud)].some(([id, s]) => keepSeries(s, localMap.get(id)) !== s)
+      || Object.entries(asObject(cloud.drafts)).some(([key, d]) => keepSeries(d, localDrafts[key]) !== d);
   }
 
   /* Fusiona dos libretas sin perder nada.
@@ -187,17 +211,17 @@
 
       const localWins = locMs === cldMs ? preferLocal : locMs > cldMs;
       if (exercisesSignature(loc.exercises) === exercisesSignature(cld.exercises)) {
-        sessions.push(localWins ? loc : cld);
+        sessions.push(localWins ? keepSeries(loc, cld) : keepSeries(cld, loc));
         continue;
       }
       if (locMs > 0 && cldMs > 0 && Math.abs(locMs - cldMs) > CONFLICT_DIFF_MS) {
         discarded[localWins ? 'cloud' : 'local'] = true;
-        sessions.push(localWins ? loc : cld);
+        sessions.push(localWins ? keepSeries(loc, cld) : keepSeries(cld, loc));
         continue;
       }
       conflicts.push({ id, local: loc, cloud: cld });
       const pickLocal = choice ? choice === 'local' : preferLocal;
-      const winner = pickLocal ? loc : cld;
+      const winner = pickLocal ? keepSeries(loc, cld) : keepSeries(cld, loc);
       sessions.push(choice ? { ...winner, updatedAt: stampAfter(nowMs, loc.updatedAt, cld.updatedAt) } : winner);
     }
 
@@ -221,7 +245,8 @@
       const cd = cloudDrafts[key];
       const lMs = ms(ld?.updatedAt);
       const cMs = ms(cd?.updatedAt);
-      const winner = ld && cd ? ((lMs === cMs ? preferLocal : lMs > cMs) ? ld : cd) : ld || cd;
+      const localWins = lMs === cMs ? preferLocal : lMs > cMs;
+      const winner = ld && cd ? (localWins ? keepSeries(ld, cd) : keepSeries(cd, ld)) : ld || cd;
       const deletedMs = ms(log.drafts[key]);
       if (winner && !(deletedMs > 0 && deletedMs >= ms(winner.updatedAt))) drafts[key] = winner;
     }
@@ -250,7 +275,7 @@
     return { merged, conflicts, discarded };
   }
 
-  const api = { ms, sameContent, normalizeLog, stampChanges, mergeStates };
+  const api = { ms, sameContent, normalizeLog, stampChanges, mergeStates, lostSeries };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.FORJA_SYNC = api;
 })();
