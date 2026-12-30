@@ -41,20 +41,20 @@
   const VALID_MUSCLE_IDS = new Set(DEFAULT_MUSCLES.map((m) => m.id));
 
   const MUSCLE_COLORS = {
-    espalda: '#E63B2E',
-    biceps: '#E0A838',
-    pecho: '#FF6B4A',
-    deltoide_lat: '#38BDF8',
-    deltoide_post: '#818CF8',
-    deltoide_ant: '#94A3B8',
-    triceps: '#F59E0B',
-    cuadriceps: '#3FB973',
-    isquios: '#14B8A6',
-    gemelo: '#A78BFA',
-    abdomen: '#FB7185',
-    antebrazos: '#D97706',
-    trapecio: '#60A5FA',
-    aductores: '#34D399',
+    espalda: '#C65A3A',
+    biceps: '#E3BC80',
+    pecho: '#6F93AD',
+    deltoide_lat: '#8FB07A',
+    deltoide_post: '#9A86B8',
+    deltoide_ant: '#8C949C',
+    triceps: '#B98A3E',
+    cuadriceps: '#4F9C86',
+    isquios: '#3E7C8C',
+    gemelo: '#B57C92',
+    abdomen: '#D98C73',
+    antebrazos: '#8A6A48',
+    trapecio: '#5C78B0',
+    aductores: '#A3A858',
   };
 
   const SPLIT_META = {
@@ -250,7 +250,7 @@
   const FORGE_RANKS = [
     { badge: 'I', title: 'Novato de Hierro', min: 0, max: 14, nextMin: 15 },
     { badge: 'II', title: 'Aspirante del Acero', min: 15, max: 34, nextMin: 35 },
-    { badge: 'III', title: 'Guerrero del Templo', min: 35, max: 59, nextMin: 60 },
+    { badge: 'III', title: 'Guerrero del Hierro', min: 35, max: 59, nextMin: 60 },
     { badge: 'IV', title: 'Bestia Olímpica', min: 60, max: 84, nextMin: 85 },
     { badge: 'V', title: 'Leyenda del Hierro', min: 85, max: Infinity, nextMin: null },
   ];
@@ -414,6 +414,11 @@
   function fmtKg(val) {
     if (!Number.isFinite(val)) return '0';
     return String(Math.round(val * 100) / 100).replace('.', ',');
+  }
+
+  // Pesos guardados como texto («62.5/72.5»): coma decimal al enseñarlos
+  function pesoText(value) {
+    return escapeHtml(String(value ?? '').replace(/(\d)\.(\d)/g, '$1,$2'));
   }
 
   function getTodayLocalISO() {
@@ -1306,7 +1311,7 @@
         const selected = onboardingDraftPriorities.includes(m.id);
         return `
           <button type="button" class="onboarding-chip ${selected ? 'is-selected' : ''}" data-onb-muscle="${m.id}" aria-pressed="${selected}">
-            ${selected ? '⭐ ' : ''}${escapeHtml(m.name)}
+            ${escapeHtml(m.name)}
           </button>
         `;
       }).join('');
@@ -1792,8 +1797,8 @@
     if (els.headerWeekBadge) {
       const win = getStatsWindowForDate(getTodayLocalISO());
       const stats = computeRangeStats(win.startDate, win.endDate);
-      const suffix = state.windowMode === 'calendar' ? 'sem' : '7d';
-      els.headerWeekBadge.textContent = `${stats.totalSets} series · ${suffix}`;
+      const suffix = state.windowMode === 'calendar' ? 'esta semana' : 'en 7 días';
+      els.headerWeekBadge.textContent = `${stats.totalSets} series ${suffix}`;
     }
   }
 
@@ -2339,7 +2344,7 @@
       .filter((ex) => ex.sets > 0)
       .slice(0, 3)
       .map((ex) => {
-        const w = ex.weight ? ` ${escapeHtml(ex.weight)}kg` : '';
+        const w = ex.weight ? ` ${pesoText(ex.weight)} kg` : '';
         return `${escapeHtml(ex.name)} (${ex.sets}s${w})`;
       })
       .join(' · ');
@@ -2830,7 +2835,7 @@
         const prevMatch = ex.quickLog ? null : findPreviousExercise(ex.name, ex.muscle, currentDate);
         const prev = prevMatch?.ex;
         const prevText = prev && prev.weight
-          ? `Última vez: ${escapeHtml(prev.sets)} × ${escapeHtml(prev.reps || '—')} con ${escapeHtml(prev.weight)} kg`
+          ? `Última vez: ${escapeHtml(prev.sets)} × ${escapeHtml(prev.reps || '—')} con ${pesoText(prev.weight)} kg`
           : '';
 
         return `
@@ -2910,7 +2915,7 @@
   function populateMuscleSelect() {
     if (!els.exMuscle) return;
     els.exMuscle.innerHTML = DEFAULT_MUSCLES.map(
-      (m) => `<option value="${m.id}">${isPriorityMuscle(m.id) ? '⭐ ' : ''}${escapeHtml(m.name)}</option>`
+      (m) => `<option value="${m.id}">${escapeHtml(m.name)}${isPriorityMuscle(m.id) ? ' (prioridad)' : ''}</option>`
     ).join('');
   }
 
@@ -2922,7 +2927,7 @@
       const opts = items
         .map((name) => `<option value="${escapeHtml(m.id)}::${escapeHtml(name)}">${escapeHtml(name)}</option>`)
         .join('');
-      return `<optgroup label="${isPriorityMuscle(m.id) ? '⭐ ' : ''}${escapeHtml(m.name)}">${opts}</optgroup>`;
+      return `<optgroup label="${escapeHtml(m.name)}${isPriorityMuscle(m.id) ? ' (prioridad)' : ''}">${opts}</optgroup>`;
     }).join('');
     els.exPresetSelect.innerHTML = `<option value="">— Elegir de la biblioteca (o escribe abajo) —</option>${groups}`;
   }
@@ -3296,7 +3301,7 @@
     const pct = Math.min(100, Math.round((actual / scaleMax) * 100));
 
     return `
-      <article class="muscle-card ${isPriority ? 'is-priority' : ''}">
+      <article class="muscle-card ${isPriority ? 'is-priority' : ''} ${actual ? '' : 'is-empty'}">
         <div class="muscle-card-head">
           <div class="muscle-title">
             ${isPriority ? `<span class="priority-star" role="img" aria-label="Prioridad">${ICON_STAR}</span>` : ''}
@@ -3395,7 +3400,8 @@
       <div class="cycle-pills">
         <span class="cycle-pill">Prioridades <strong>${prioInRange}/${prioIds.length}</strong></span>
         <span class="cycle-pill">Progresión <strong class="mono">↑${upCount} / ↓${downCount}</strong></span>
-        <span class="cycle-pill">Descansos <strong>${restCount}</strong> · Solapes A→B <strong>${overlapCount}</strong></span>
+        <span class="cycle-pill">Descansos <strong>${restCount}</strong></span>
+        <span class="cycle-pill">Solapes A→B <strong>${overlapCount}</strong></span>
       </div>
       ${alerts.length > 0 ? `<div class="cycle-alerts">${alerts.map((a) => `<p class="fatigue-alert-line">${escapeHtml(a)}</p>`).join('')}</div>` : ''}
     `;
@@ -3509,7 +3515,7 @@
       const remaining = Math.max(0, rank.nextMin - cappedSets);
       if (els.rankXpLabel) els.rankXpLabel.textContent = `${cappedSets} / ${rank.nextMin} XP`;
       if (els.rankProgressFill) els.rankProgressFill.style.width = `${pct}%`;
-      if (els.rankNextHint) els.rankNextHint.textContent = `Faltan ${remaining} series efectivas (≤ máx) para subir de rango${overflowNote}`;
+      if (els.rankNextHint) els.rankNextHint.textContent = `Faltan ${remaining} series para subir de rango${overflowNote}`;
     } else {
       if (els.rankXpLabel) els.rankXpLabel.textContent = `${cappedSets} XP · MAX`;
       if (els.rankProgressFill) els.rankProgressFill.style.width = '100%';
@@ -3555,7 +3561,7 @@
       els.weeklyOptionalMuscles.innerHTML = `
         <div class="section-head optional-head">
           <h3 class="chart-title">Opcionales</h3>
-          <span class="section-meta">4 añadidos v4 · no penalizan el % principal</span>
+          <span class="section-meta">No cuentan en el % principal</span>
         </div>
         <div class="weekly-muscles">
           ${OPTIONAL_MUSCLES.map((m) => renderMuscleCardHtml(m, stats)).join('')}
@@ -3612,7 +3618,7 @@
             <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="${strokeWidth}" />
             ${segments}
             <text x="${cx}" y="${cy - 2}" text-anchor="middle" class="pie-center-num mono" id="pie-center-num">${total}</text>
-            <text x="${cx}" y="${cy + 15}" text-anchor="middle" class="pie-center-sub">SERIES</text>
+            <text x="${cx}" y="${cy + 15}" text-anchor="middle" class="pie-center-sub">series</text>
           </svg>
         `;
       }
@@ -3848,7 +3854,7 @@
           .filter((ex) => ex.sets > 0)
           .slice(0, 4)
           .map((ex) => {
-            const load = !ex.quickLog && ex.weight ? ` · ${escapeHtml(ex.weight)}×${escapeHtml(ex.reps || '—')}` : '';
+            const load = !ex.quickLog && ex.weight ? ` · ${pesoText(ex.weight)}×${escapeHtml(ex.reps || '—')}` : '';
             return `${escapeHtml(ex.name)} <span class="mono">${ex.sets}s${load}</span>`;
           })
           .join(' · ');
@@ -3859,7 +3865,7 @@
             const m = getMuscleById(ex.muscle);
             const loadStr = ex.quickLog
               ? 'Rápido'
-              : `${ex.weight ? `${escapeHtml(ex.weight)} kg` : '—'} × ${escapeHtml(ex.reps || '—')} · RIR ${escapeHtml(ex.rir)}`;
+              : `${ex.weight ? `${pesoText(ex.weight)} kg` : '—'} × ${escapeHtml(ex.reps || '—')} · RIR ${escapeHtml(ex.rir)}`;
             return `
               <li class="history-detail-row">
                 <div>

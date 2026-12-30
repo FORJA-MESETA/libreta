@@ -74,18 +74,6 @@ body:not(.is-temple-open) .btn-temple-toggle {
     padding: 0;
     width: 40px;
   }
-
-  .temple-toggle-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
 }
 
 /* Barra .tab-nav con 5 botones (Templo + Hoy + Semana + Historial + Ajustes) */
@@ -374,54 +362,6 @@ body.is-temple-open #temple-hub {
   box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.78);
 }
 
-/* Poleas / bloques guía de hierro atornillado bajo el dintel */
-#forge-intro .gate-pulleys {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 34px;
-  z-index: 4;
-  pointer-events: none;
-}
-
-#forge-intro .gate-pulley {
-  position: absolute;
-  top: 0;
-  width: clamp(34px, 8.8%, 50px);
-  height: clamp(18px, 56%, 24px);
-  transform: translateX(-50%);
-  border-radius: 0 0 3px 3px;
-  border: 1px solid rgba(40, 38, 44, 0.34);
-  border-top: 0;
-  background:
-    radial-gradient(circle 2.2px at 18% 50%, #343136 0%, #141316 65%, transparent 100%),
-    radial-gradient(circle 2.2px at 82% 50%, #343136 0%, #141316 65%, transparent 100%),
-    linear-gradient(
-      90deg,
-      transparent 0%,
-      transparent 28%,
-      rgba(5, 4, 7, 0.94) 32%,
-      rgba(11, 10, 13, 0.88) 50%,
-      rgba(5, 4, 7, 0.94) 68%,
-      transparent 72%,
-      transparent 100%
-    ),
-    linear-gradient(180deg, #0b0a0d 0%, #1f1d22 42%, #151418 80%, #09080b 100%);
-  box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.85),
-    inset 0 -1px 0 rgba(186, 188, 196, 0.12);
-  pointer-events: none;
-}
-
-#forge-intro .gate-pulley-left {
-  left: 26%;
-}
-
-#forge-intro .gate-pulley-right {
-  left: 74%;
-}
-
 /* Conjunto móvil 3D (NUNCA opacity en keyframes ni will-change: opacity para preservar preserve-3d en Blink) */
 #forge-intro .gate-assembly {
   position: absolute;
@@ -430,27 +370,6 @@ body.is-temple-open #temple-hub {
   transform-style: preserve-3d;
   transform: translate3d(0, 0, 0);
   pointer-events: none;
-}
-
-/* Dos cadenas pesadas de hierro forjado sincronizadas 100% con los grilletes (26% y 74%) */
-#forge-intro .gate-chain {
-  position: absolute;
-  top: -108%;
-  height: 129.5%;
-  width: clamp(22px, 6.2%, 38px);
-  z-index: 3;
-  background: url('./assets/iron-chain.webp?v=24') center bottom / 100% auto repeat-y;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.72));
-  transform: translate3d(-50%, 0, 8px);
-  pointer-events: none;
-}
-
-#forge-intro .gate-chain-left {
-  left: 26%;
-}
-
-#forge-intro .gate-chain-right {
-  left: 74%;
 }
 
 /* Bloque macizo 3D de la compuerta levadiza (rendija mínima de 0.75% bajo los dientes para el halo de lava) */
@@ -754,17 +673,6 @@ body.is-temple-open #temple-hub {
   transition: transform 0.28s ease-out;
 }
 
-.temple-lava-canvas {
-  display: none;
-  position: absolute;
-  inset: -3%;
-  width: 106%;
-  height: 106%;
-  z-index: 1;
-  pointer-events: none;
-  mix-blend-mode: screen;
-}
-
 .temple-vignette {
   position: absolute;
   inset: 0;
@@ -837,22 +745,6 @@ body.is-temple-open #temple-hub {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.24rem;
-}
-
-.temple-eyebrow {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #F2C96B;
-  background: rgba(10, 10, 14, 0.8);
-  border-left: 2px solid #EF4B3E;
-  padding: 0.2rem 0.56rem;
-  border-radius: var(--radius-xs);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .temple-title {
@@ -972,24 +864,6 @@ body.is-temple-open #temple-hub {
   flex-wrap: wrap;
   gap: 0.16rem 0.42rem;
   min-width: 0;
-}
-
-.temple-station-kicker {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.18;
-  text-transform: uppercase;
-  color: #F0C45C;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
-
-[data-theme="light"] .temple-station-kicker,
-[data-palette="tiza"] .temple-station-kicker {
-  color: var(--gold);
 }
 
 .temple-station-badge {
@@ -1113,20 +987,6 @@ body.is-temple-open #temple-hub {
     aspect-ratio: auto;
     min-height: 0;
     transform: scale(1.025) translate3d(calc(var(--tx, 0) * -6px), calc(var(--ty, 0) * -3.5px), 0);
-  }
-
-  .temple-lava-canvas {
-    display: block;
-    position: absolute;
-    inset: -3%;
-    width: 106%;
-    height: 106%;
-    z-index: 1;
-    pointer-events: none;
-    mix-blend-mode: screen;
-    transform: scale(1.025) translate3d(calc(var(--tx, 0) * -6px), calc(var(--ty, 0) * -3.5px), 0);
-    transform-origin: 50% 50%;
-    transition: transform 0.28s ease-out;
   }
 
   .temple-sunbeam {
@@ -1256,11 +1116,6 @@ body.is-temple-open #temple-hub {
     background: rgba(12, 11, 15, 0.88);
     color: #F4F1EB;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  }
-
-  [data-theme="light"] .temple-station-kicker,
-  [data-palette="tiza"] .temple-station-kicker {
-    color: #F2C96B;
   }
 
   [data-theme="light"] .temple-station-badge,
@@ -1413,11 +1268,6 @@ body.is-temple-open #temple-hub {
     gap: 0.16rem;
   }
 
-  .temple-station-kicker {
-    font-size: 0.57rem;
-    letter-spacing: 0.06em;
-  }
-
   .temple-station-name {
     font-size: 0.84rem;
   }
@@ -1433,7 +1283,6 @@ body.is-temple-open #temple-hub {
 @media (hover: none), (pointer: coarse) {
   #intro-embers-canvas,
   #temple-dust-canvas,
-  #temple-lava-canvas,
   .temple-spotlight,
   .temple-sunbeam,
   #forge-intro .door-light-beam,
@@ -1449,18 +1298,11 @@ body.is-temple-open #temple-hub {
     transform: none !important;
   }
 
-  .temple-eyebrow {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: rgba(10, 10, 14, 0.94);
-  }
-
   #forge-intro .door-scene,
   #forge-intro.is-entering .door-scene {
     will-change: auto !important;
   }
 
-  #forge-intro .gate-chain,
   #forge-intro .forge-ring-progress {
     filter: none !important;
   }
@@ -1496,7 +1338,6 @@ body.is-temple-open #temple-hub {
 @media (prefers-reduced-motion: reduce) {
   #intro-embers-canvas,
   #temple-dust-canvas,
-  #temple-lava-canvas,
   .temple-spotlight,
   .temple-station-pin::after {
     display: none !important;

@@ -51,10 +51,6 @@ body.is-temple-open .app-shell {
   flex-wrap: nowrap;
 }
 
-.brand-subtitle {
-  display: none;
-}
-
 .header-date,
 #header-today-label {
   margin-top: 0.16rem;
@@ -1096,18 +1092,6 @@ body.is-temple-open .app-shell {
 
 :is(#view-semana, #view-historial) :is(.room-eyebrow, .room-sub) {
   display: none;
-}
-
-:is(#view-semana, #view-historial) .room-banner-content {
-  display: flex;
-  align-items: center;
-  height: 100%;
-  padding-block: 0;
-}
-
-:is(#view-semana, #view-historial) .room-banner-content::before,
-:is(#view-semana, #view-historial) .room-banner-content::after {
-  content: none;
 }
 
 #view-historial > .section-head {

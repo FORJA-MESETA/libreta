@@ -14,17 +14,18 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=24">
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=24">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=24">
-  <link rel="preload" as="image" href="./assets/hoja.webp?v=24">
+  <link rel="preload" as="image" href="./assets/gym-puerta.webp?v=24" media="(min-aspect-ratio: 4/5)">
+  <link rel="preload" as="image" href="./assets/gym-puerta-v.webp?v=24" media="(max-aspect-ratio: 4/5)">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="./styles.css?v=24">
   <link rel="stylesheet" href="./temple.css?v=24">
   <link rel="stylesheet" href="./sanctuary.css?v=24">
   <link rel="stylesheet" href="./hoy.css?v=24">
-  <link rel="stylesheet" href="./piedra.css?v=24">
+  <link rel="stylesheet" href="./gimnasio.css?v=24">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
   <script src="./sync-core.js?v=24" defer></script>
   <script src="./series.js?v=24" defer></script>
@@ -62,9 +63,9 @@
 
     <nav class="tab-nav" aria-label="Navegación principal">
       <span id="tab-active-indicator" class="tab-active-indicator" aria-hidden="true"></span>
-      <button class="tab-btn tab-btn-temple" id="tab-btn-temple" type="button" aria-label="Volver al Templo interactivo">
+      <button class="tab-btn tab-btn-temple" id="tab-btn-temple" type="button" aria-label="Volver a la sala del gimnasio">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M6 20V10a6 6 0 0 1 12 0v10"/><path d="M9.5 20v-7.5a2.5 2.5 0 0 1 5 0V20"/></svg>
-        <span>Templo</span>
+        <span>Gimnasio</span>
       </button>
       <button class="tab-btn is-active" type="button" data-tab="hoy" aria-controls="view-hoy" aria-selected="true">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -105,7 +106,7 @@
       </button>
     </nav>
 
-    <section id="temple-hub" class="temple-hub" aria-label="Vista Templo — Navegación del gimnasio" hidden>
+    <section id="temple-hub" class="temple-hub" aria-label="Sala del gimnasio" hidden>
       <div class="temple-stage">
         <div class="temple-backdrop" aria-hidden="true"></div>
         <div class="temple-vignette" aria-hidden="true"></div>
@@ -114,10 +115,10 @@
         <canvas id="temple-dust-canvas" class="temple-dust-canvas" aria-hidden="true"></canvas>
 
         <div class="temple-stage-header">
-          <h2 class="temple-title">El Templo</h2>
+          <h2 class="temple-title">El gimnasio</h2>
         </div>
 
-        <div class="temple-stations" role="group" aria-label="Estaciones del Templo">
+        <div class="temple-stations" role="group" aria-label="Aparatos del gimnasio">
           <button type="button" class="temple-station" data-station="hoy">
             <span class="temple-station-pin" aria-hidden="true"></span>
             <span class="temple-station-card">
@@ -347,8 +348,8 @@
               <div class="form-field form-field-full">
                 <label for="ex-muscle" class="field-label">Músculo directo</label>
                 <select id="ex-muscle" class="select-input" required>
-                  <option value="espalda">Espalda ⭐</option>
-                  <option value="biceps">Bíceps ⭐</option>
+                  <option value="espalda">Espalda</option>
+                  <option value="biceps">Bíceps</option>
                   <option value="pecho">Pecho</option>
                   <option value="deltoide_lat">Deltoide lateral</option>
                   <option value="deltoide_post">Deltoide posterior</option>
@@ -932,7 +933,7 @@
     <div class="door-ui">
       <h2 id="forge-intro-title" class="forge-intro-wordmark">Forja Meseta</h2>
       <div class="door-actions">
-        <button type="button" id="btn-intro-enter" class="btn btn-primary door-btn-enter">Levantar la barra</button>
+        <button type="button" id="btn-intro-enter" class="btn btn-primary door-btn-enter">Subir la persiana</button>
         <button type="button" id="btn-intro-skip" class="btn btn-ghost door-btn-skip">Saltar</button>
       </div>
     </div>

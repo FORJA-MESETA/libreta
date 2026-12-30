@@ -26,10 +26,11 @@
   const DOOR_AUTH_DELAY_MS = 100;
   const INTRO_DECODE_RACE_MS = 180;
   const INTRO_PRELOAD_URLS = [
-    './assets/portico.webp?v=24',
-    './assets/portico-v.webp?v=24',
-    './assets/hoja.webp?v=24',
-    './assets/sala.webp?v=24',
+    './assets/gym-puerta.webp?v=24',
+    './assets/gym-puerta-v.webp?v=24',
+    './assets/gym-persiana.webp?v=24',
+    './assets/gym-persiana-v.webp?v=24',
+    './assets/gym-sala.webp?v=24',
   ];
 
   const NOISE_BUFFER_SEC = 0.8;
