@@ -1229,6 +1229,7 @@
   let introEntering = false;
   let introSequenceToken = 0;
   let introNeedsShowAfterAuth = false;
+  let introIsReplay = false;
   let pendingIntroOutcome = null; // 'entered' | 'skipped' | null
   let introHideTimer = 0;
   let introWatchdogTimer = 0;
@@ -1864,6 +1865,14 @@
     }
   }
 
+  // Con un entreno a medias no hay puerta ni sala: se entra directo a él.
+  function resumeWorkoutWithoutDoor() {
+    if (!window.FORJA_API?.resumeWorkout?.()) return false;
+    closeDoorIntro();
+    window.dispatchEvent(new CustomEvent('forja:workout-resumed'));
+    return true;
+  }
+
   function openDoorIntro(options) {
     if (!introEl) introEl = document.getElementById('forge-intro');
     if (!introEl) return;
@@ -1877,6 +1886,8 @@
     }
 
     if (!isReplay && introPhase !== 'closed') return;
+    if (!isReplay && resumeWorkoutWithoutDoor()) return;
+    introIsReplay = isReplay;
     if (isReplay) {
       bindIntroAuthWaiters();
     }
@@ -2098,6 +2109,10 @@
     if (!introEl) return;
 
     bindIntroAuthWaiters();
+    // El entreno a medias puede llegar de la nube con la puerta aún cerrada.
+    window.addEventListener('forja:cloud-loaded', () => {
+      if (introPhase === 'ready' && !introIsReplay && !isBlockedByAuthOrDialog()) resumeWorkoutWithoutDoor();
+    });
 
     if (!isBlockedByAuthOrDialog()) {
       openDoorIntro();

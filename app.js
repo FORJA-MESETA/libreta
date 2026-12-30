@@ -1235,6 +1235,7 @@
     saveBackup,
     flushPendingEdits,
     getStateSnapshot: () => state,
+    resumeWorkout,
   };
 
   // ---------------------------------------------------------------------------
@@ -1953,6 +1954,23 @@
       updateQuickCleanButton();
       updateSessionTotalSets();
     }
+  }
+
+  /* Al entrar con un entreno a medias (alguna serie hecha, sin guardar y tocado hace poco)
+     se abre ese entreno, aunque empezara ayer. Devuelve si lo había. */
+  function resumeWorkout() {
+    const setsDone = loadSetsDone();
+    const touched = (d) => window.FORJA_SYNC.ms(d.updatedAt);
+    const draft = Object.values(state.drafts || {})
+      .filter((d) => Date.now() - touched(d) < ACTIVE_SESSION_MS
+        && getSplits().some((s) => s.id === d.split)
+        && !state.sessions.some((s) => s.date === d.date && s.split === d.split)
+        && (d.exercises || []).some((ex) => countDone(withSeries(ex, setsDone[ex.id] || 0)) > 0))
+      .sort((a, b) => touched(b) - touched(a))[0];
+    if (!draft) return false;
+    loadSessionForContext(draft.date, draft.split);
+    switchTab('hoy');
+    return true;
   }
 
   function renderEditingBanner() {

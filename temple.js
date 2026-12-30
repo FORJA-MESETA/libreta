@@ -1749,6 +1749,7 @@
       if (isBlockedByAuthOrDialog()) return;
       openTemple({ focusFirst: true, deferBadges: true });
     });
+    window.addEventListener('forja:workout-resumed', () => closeTemple());
     window.addEventListener('forja:intro-skipped', () => {
       if (isBlockedByAuthOrDialog()) return;
       openTemple({ focusFirst: true, deferBadges: true });
