@@ -4,6 +4,7 @@
   const {
     MAX_SERIES, toNumber, toReps, lowReps, normalizeSeries, fromSummary, getSeries, countDone, updateSummary, estimate1RM, bestSet, suggestSet,
   } = window.FORJA_SERIES;
+  const MUSCULOS = window.FORJA_MUSCULOS;
 
   const STORAGE_KEY = 'libreta_meseta_v1';
   const BACKUPS_KEY = 'forja_backups_v1';
@@ -662,7 +663,7 @@
   function normalizeProfile(raw) {
     const defaultPriorities = ['espalda', 'biceps'];
     if (!raw || typeof raw !== 'object') {
-      return { onboardingDone: false, priorityIds: defaultPriorities, cycleDays: 4 };
+      return { onboardingDone: false, priorityIds: defaultPriorities, cycleDays: 4, sex: '', bodyWeight: null };
     }
     const priorityIds = Array.isArray(raw.priorityIds)
       ? raw.priorityIds.filter((id, idx, arr) => VALID_MUSCLE_IDS.has(id) && arr.indexOf(id) === idx).slice(0, 3)
@@ -671,6 +672,8 @@
       onboardingDone: Boolean(raw.onboardingDone),
       priorityIds,
       cycleDays: clampInt(raw.cycleDays, 2, 7, 4),
+      sex: raw.sex === 'm' || raw.sex === 'f' ? raw.sex : '',
+      bodyWeight: raw.bodyWeight >= 30 && raw.bodyWeight <= 300 ? Number(raw.bodyWeight) : null,
     };
   }
 
@@ -1362,6 +1365,7 @@
     const prevPriorities = new Set(state.profile?.priorityIds || []);
     const nextPriorities = onboardingDraftPriorities.slice(0, 3);
     state.profile = {
+      ...state.profile,
       onboardingDone: true,
       priorityIds: nextPriorities,
       cycleDays: clampInt(onboardingDraftCycleDays, 2, 7, 4),
@@ -2672,7 +2676,24 @@
       card.querySelector('[data-role="sets-count"]').textContent = ex.quickLog
         ? `${ex.sets} ${ex.sets === 1 ? 'serie' : 'series'}`
         : `${done}/${planned}`;
+      renderBarbell(card.querySelector('[data-role="barbell"]'), done, planned);
     }
+  }
+
+  /* Cada serie hecha mete un disco por lado; con todas, la barra queda cargada y cerrada. */
+  function renderBarbell(el, done, planned) {
+    const key = `${done}/${planned}`;
+    if (!el || el.dataset.sets === key) return;
+    const added = el.dataset.sets && done > Number(el.dataset.sets.split('/')[0]);
+    el.dataset.sets = key;
+    const step = Math.min(10, 70 / Math.max(1, planned));
+    const plates = Array.from({ length: planned }, (_, i) => {
+      const cls = i >= done ? 'plate is-empty' : i === done - 1 && added ? 'plate is-new' : 'plate';
+      return `<rect class="${cls}" x="${(37 + i * step).toFixed(1)}" y="2" width="${(step - 2).toFixed(1)}" height="24" rx="1.5"/>`;
+    }).join('');
+    const side = `<rect class="bar" x="32" y="12" width="${(9 + planned * step).toFixed(1)}" height="4"/><rect class="collar" x="32" y="8" width="3" height="12" rx="1"/>${plates}`;
+    const half = 44 + planned * step;
+    el.innerHTML = `<svg viewBox="${-half} 0 ${half * 2} 28" width="${half * 2}" height="28"><rect class="grip" x="-32" y="12.5" width="64" height="3"/><g>${side}</g><g transform="scale(-1 1)">${side}</g></svg>`;
   }
 
   function openExercise(id, scroll = false) {
@@ -2863,6 +2884,7 @@
                 <span class="exercise-name" role="heading" aria-level="3">${escapeHtml(ex.name)}</span>
                 <span class="exercise-sub">${isPriority ? ICON_STAR : ''}${escapeHtml(muscle.name)}${ex.superset ? ' · Biserie' : ''}${ex.quickLog ? ' · Rápido' : ''}${prevText ? `. ${prevText}` : ''}</span>
               </span>
+              ${ex.quickLog ? '' : '<span class="barbell" data-role="barbell" aria-hidden="true"></span>'}
               <span class="exercise-count mono" data-role="sets-count"></span>
             </button>
 
@@ -3494,6 +3516,141 @@
     `;
   }
 
+  // ---------------------------------------------------------------------------
+  // Tu cuerpo: fuerza y volumen de cada músculo sobre la figura
+  // ---------------------------------------------------------------------------
+  const VOLUME_LABELS = ['Sin series', 'Por debajo', 'En objetivo', 'Por encima'];
+  let bodyMode = ''; // vacío hasta que se elige: fuerza si hay peso corporal
+  let bodyMuscle = '';
+  let bodyFormOpen = false;
+  let bodyVolume = {};
+
+  function renderBody(byMuscle = bodyVolume) {
+    const card = $('#body-card');
+    if (!card) return;
+    bodyVolume = byMuscle;
+    const { bodyWeight, sex } = state.profile;
+    const known = Boolean(bodyWeight && sex);
+    const mode = bodyMode || (known ? 'fuerza' : 'volumen');
+    const strengthMode = mode === 'fuerza';
+    const figures = $('#body-figures');
+    if (!figures.childElementCount) figures.innerHTML = MUSCULOS.bodyHtml();
+
+    const strength = MUSCULOS.muscleStrength(
+      state.sessions,
+      { bodyWeight, sex, sinceISO: toLocalISO(addDays(new Date(), -MUSCULOS.RECENT_DAYS)) },
+      { getSeries, lowReps }
+    );
+    const rows = DEFAULT_MUSCLES.map((m) => {
+      const sets = byMuscle[m.id] || 0;
+      const target = getMuscleTarget(m.id);
+      const volume = MUSCULOS.volumeState(sets, target);
+      const s = strength[m.id];
+      return strengthMode
+        ? { m, sets, target, s, tone: s ? `f${s.level}` : 'none', text: s ? MUSCULOS.LEVELS[s.level] : 'Sin datos', order: s ? -s.score : 9 }
+        : { m, sets, target, s, tone: `v${volume}`, text: `${sets} de ${target.min}–${target.max}`, order: sets / Math.max(1, target.min) };
+    }).sort((a, b) => a.order - b.order);
+    if (!rows.some((r) => r.m.id === bodyMuscle)) bodyMuscle = '';
+
+    const showForm = strengthMode && (!known || bodyFormOpen);
+    const form = $('#body-form');
+    if (form.hidden === showForm) {
+      form.hidden = !showForm;
+      if (showForm) {
+        $('#body-weight').value = bodyWeight ? kgText(bodyWeight) : '';
+        $('#body-sex').value = sex;
+      }
+    }
+    card.classList.toggle('needs-weight', strengthMode && !known);
+    for (const btn of card.querySelectorAll('[data-body-mode]')) btn.setAttribute('aria-pressed', String(btn.dataset.bodyMode === mode));
+    const tones = Object.fromEntries(rows.map((r) => [r.m.id, r.tone]));
+    for (const path of figures.querySelectorAll('.body-muscle')) {
+      path.dataset.tone = tones[path.dataset.muscle];
+      path.classList.toggle('is-selected', path.dataset.muscle === bodyMuscle);
+    }
+    const legend = strengthMode ? MUSCULOS.LEVELS.map((t, i) => [`f${i}`, t]) : VOLUME_LABELS.map((t, i) => [`v${i}`, t]);
+    $('#body-legend').innerHTML = legend.map(([tone, text]) => `<li><i data-tone="${tone}"></i>${text}</li>`).join('');
+    $('#body-list').innerHTML = rows.map((r) => `
+      <button type="button" class="body-row" data-body-muscle="${r.m.id}" aria-pressed="${r.m.id === bodyMuscle}">
+        <i data-tone="${r.tone}" aria-hidden="true"></i><span>${escapeHtml(r.m.name)}</span><span class="body-row-value">${r.text}</span>
+      </button>`).join('');
+    $('#body-detail').innerHTML = bodyMuscle
+      ? bodyMuscleHtml(rows.find((r) => r.m.id === bodyMuscle), known)
+      : bodySummaryHtml(rows, strengthMode);
+    $('#body-note').innerHTML = strengthMode && known
+      ? `Comparado con ${sex === 'f' ? 'mujeres' : 'hombres'} de ${kgText(bodyWeight)} kg. Es orientativo: cada máquina pesa distinto. <button type="button" class="link-btn" data-body-edit>Cambiar peso</button>`
+      : '';
+  }
+
+  function bodySummaryHtml(rows, strengthMode) {
+    const names = (list) => list.map((r) => r.m.name.toLowerCase()).join(', ');
+    if (strengthMode) {
+      const rated = rows.filter((r) => r.s);
+      if (rated.length < 2) return '<p>Marca series con peso y aquí verás tus puntos fuertes y flojos.</p>';
+      const n = Math.min(3, Math.floor(rated.length / 2));
+      return `<p><strong>Más fuerte:</strong> ${names(rated.slice(0, n))}.</p><p><strong>Más flojo:</strong> ${names(rated.slice(-n).reverse())}.</p>`;
+    }
+    const low = rows.filter((r) => r.sets < r.target.min && !OPTIONAL_MUSCLE_IDS.has(r.m.id));
+    const high = rows.filter((r) => r.sets > r.target.max);
+    return `<p>${low.length ? `<strong>Te falta volumen en:</strong> ${names(low.slice(0, 4))}${low.length > 4 ? ` y ${low.length - 4} más` : ''}.` : '<strong>Todos los músculos principales llegan a su mínimo.</strong>'}</p>${high.length ? `<p><strong>Te pasas en:</strong> ${names(high)}.</p>` : ''}`;
+  }
+
+  function bodyMuscleHtml({ m, sets, target, s }, known) {
+    const week = `<p>En estos 7 días: ${sets} ${sets === 1 ? 'serie' : 'series'}, con objetivo de ${target.min} a ${target.max}.</p>`;
+    let text = '';
+    if (s) {
+      const load = s.body ? (s.kg ? `con ${kgText(s.kg)} kg de lastre` : 'con tu peso') : `con ${kgText(s.kg)} kg`;
+      text = `<p>Tu mejor marca: ${escapeHtml(s.name)}, ${s.reps} ${s.reps === 1 ? 'repetición' : 'repeticiones'} ${load} (${formatShortDate(s.date)}).</p>`
+        + (s.nextKg === null ? '' : `<p>Te faltan unos ${kgText(Math.max(0.5, roundHalf(s.nextKg - s.e1rm)))} kg en tu máximo a una repetición para ${MUSCULOS.LEVELS[s.level + 1]}.</p>`);
+    } else if (known) {
+      const options = (EXERCISE_LIBRARY[m.id] || []).filter((name) => MUSCULOS.findLift(name)).slice(0, 3);
+      text = options.length
+        ? `<p>Sin marcas en los últimos 6 meses. Cuentan, por ejemplo: ${options.map(escapeHtml).join(', ')}.</p>`
+        : '<p>Aún no hay con qué comparar este músculo.</p>';
+    }
+    return `<h3 class="body-detail-title">${escapeHtml(m.name)}${s ? `<span>${MUSCULOS.LEVELS[s.level]}</span>` : ''}</h3>${text}${week}`;
+  }
+
+  function bindBody() {
+    const card = $('#body-card');
+    if (!card) return;
+    card.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-body-mode], [data-body-muscle], [data-muscle], [data-body-edit]');
+      if (!target) return;
+      const id = target.dataset.bodyMuscle || target.dataset.muscle;
+      if (target.dataset.bodyMode) {
+        bodyMode = target.dataset.bodyMode;
+        bodyFormOpen = false;
+      } else if (id) bodyMuscle = bodyMuscle === id ? '' : id;
+      else bodyFormOpen = true;
+      renderBody();
+      // La lista se ha rehecho: el teclado sigue donde estaba.
+      if (target.dataset.bodyMuscle) card.querySelector(`[data-body-muscle="${id}"]`)?.focus({ preventScroll: true });
+      if (target.matches('[data-body-edit]')) $('#body-weight').focus();
+    });
+    $('#body-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const weight = toNumber($('#body-weight').value);
+      const sex = $('#body-sex').value;
+      if (!(weight >= 30 && weight <= 300)) {
+        showToast('Escribe tu peso en kilos, entre 30 y 300');
+        $('#body-weight').focus();
+        return;
+      }
+      if (!sex) {
+        showToast('Elige con quién comparar');
+        $('#body-sex').focus();
+        return;
+      }
+      state.profile = { ...state.profile, bodyWeight: weight, sex };
+      touchConfigTimestamp();
+      saveState();
+      bodyMode = 'fuerza';
+      bodyFormOpen = false;
+      renderBody();
+    });
+  }
+
   function renderWeekView() {
     for (const btn of els.windowModeBtns) {
       const active = btn.dataset.windowMode === state.windowMode;
@@ -3511,6 +3668,7 @@
     const stats = computeRangeStats(win.startDate, win.endDate);
     const cycleDaysGoal = clampInt(state.profile?.cycleDays, 2, 7, 4);
 
+    renderBody(stats.byMuscle);
     if (els.kpiTotalSets) els.kpiTotalSets.textContent = String(stats.totalSets);
     if (els.kpiSessions) els.kpiSessions.textContent = `${stats.sessionCount} / ${cycleDaysGoal}`;
     if (els.kpiPrioritySets) els.kpiPrioritySets.textContent = String(stats.prioritySets);
@@ -5722,6 +5880,7 @@
     renderPlateCalculator();
     renderRmEstimator();
     bindEvents();
+    bindBody();
 
     if (corruptDataFound) {
       showToast('La libreta de este dispositivo estaba dañada. Se ha apartado y se recuperará lo que haya en la nube.');

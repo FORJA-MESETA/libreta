@@ -29,6 +29,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
   <script src="./sync-core.js?v=24" defer></script>
   <script src="./series.js?v=24" defer></script>
+  <script src="./musculos.js?v=24" defer></script>
   <script src="./app.js?v=24" defer></script>
   <script src="./cloud.js?v=24" defer></script>
   <script src="./fx.js?v=24" defer></script>
@@ -448,6 +449,43 @@
 
         <p class="section-meta week-strip-hint">Toca cualquier día (L–D) para editar sus ejercicios o marcar descanso.</p>
         <div id="week-days-strip" class="days-strip" aria-label="Días entrenados en la semana"></div>
+
+        <section id="body-card" class="body-card" aria-labelledby="body-title">
+          <div class="body-head">
+            <h2 id="body-title" class="section-title">Tu cuerpo</h2>
+            <div class="body-modes" role="group" aria-label="Qué enseña la figura">
+              <button type="button" class="body-mode" data-body-mode="fuerza" aria-pressed="true">Fuerza</button>
+              <button type="button" class="body-mode" data-body-mode="volumen" aria-pressed="false">Volumen</button>
+            </div>
+          </div>
+          <form id="body-form" class="body-form" hidden novalidate>
+            <p>Para saber lo fuerte que estás hay que comparar tus marcas con tu peso.</p>
+            <div class="field">
+              <label for="body-weight">Tu peso (kg)</label>
+              <input type="text" id="body-weight" inputmode="decimal" autocomplete="off" maxlength="6">
+            </div>
+            <div class="field">
+              <label for="body-sex">Comparar con</label>
+              <select id="body-sex">
+                <option value="">Elige</option>
+                <option value="m">Hombres</option>
+                <option value="f">Mujeres</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Ver mi fuerza</button>
+          </form>
+          <div class="body-layout">
+            <div class="body-stage">
+              <div id="body-figures" class="body-figures"></div>
+              <ul id="body-legend" class="body-legend"></ul>
+            </div>
+            <div class="body-side">
+              <div id="body-detail" class="body-detail" aria-live="polite"></div>
+              <div id="body-list" class="body-list" role="group" aria-label="Músculos"></div>
+              <p class="body-note" id="body-note"></p>
+            </div>
+          </div>
+        </section>
 
         <section class="month-cal-card" aria-label="Calendario mensual">
           <div class="month-cal-head">
