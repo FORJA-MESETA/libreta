@@ -214,7 +214,7 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: #09080A url('./assets/gym-hall.webp?v=25') 50% 50% / 100% 100% no-repeat;
+  background: #09080A url('./assets/gym-hall.webp?v=26') 50% 50% / 100% 100% no-repeat;
   opacity: 1;
   pointer-events: none;
 }
@@ -427,7 +427,7 @@ body.is-temple-open #temple-hub {
   height: 129.5%;
   width: clamp(22px, 6.2%, 38px);
   z-index: 3;
-  background: url('./assets/iron-chain.webp?v=25') center bottom / 100% auto repeat-y;
+  background: url('./assets/iron-chain.webp?v=26') center bottom / 100% auto repeat-y;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.72));
   transform: translate3d(-50%, 0, 8px);
   pointer-events: none;
@@ -457,7 +457,7 @@ body.is-temple-open #temple-hub {
 #forge-intro .gate-face-front {
   position: absolute;
   inset: 0;
-  background: #141315 url('./assets/iron-gate.webp?v=25') center / 100% 100% no-repeat;
+  background: #141315 url('./assets/iron-gate.webp?v=26') center / 100% 100% no-repeat;
   transform: translateZ(0px);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -535,7 +535,7 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: url('./assets/door-surround.webp?v=25') center / 100% 100% no-repeat;
+  background: url('./assets/door-surround.webp?v=26') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 
@@ -733,7 +733,7 @@ body.is-temple-open #temple-hub {
   background-color: #0D0B0E;
   background-image:
     linear-gradient(180deg, rgba(8, 8, 12, 0.56) 0%, rgba(8, 8, 12, 0.14) 40%, rgba(8, 8, 12, 0.86) 100%),
-    url('./assets/gym-hall.webp?v=25');
+    url('./assets/gym-hall.webp?v=26');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;

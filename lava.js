@@ -9,10 +9,17 @@
   const intro = document.getElementById('forge-intro');
   if (!canvas || !window.IntersectionObserver) return;
 
-  const TEXTURE = './assets/showcase-lava-bg.jpg?v=25';
+  const TEXTURE = './assets/showcase-lava-bg.jpg?v=26';
   const IMG_RATIO = 1344 / 756;
   const MAX_WIDTH = 1280;
-  const MOBILE_FRAME_MS = 30; // unos 30 fotogramas por segundo en el móvil, para no gastar batería
+  // Móvil: 60 fotogramas por segundo (gap: ms mínimos entre dos; con pantallas de 120 Hz, uno de cada dos).
+  // Si la mitad tarda más que «slow», baja un escalón: 30 fotogramas igual de nítidos y, si no, menos resolución.
+  const MOBILE_STEPS = [
+    { gap: 10, slow: 25, scale: 1.5 },
+    { gap: 30, slow: 42, scale: 1.5 },
+    { gap: 30, slow: Infinity, scale: 1 },
+  ];
+  const STEP_FRAMES = 90;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = window.matchMedia('(hover: none), (pointer: coarse)');
 
@@ -22,12 +29,13 @@
     precision highp float;
     varying vec2 v;
     uniform sampler2D tex;
-    uniform sampler2D grain; // ruido de 64 × 64 que se repite: calcularlo aquí tardaba más de un segundo en compilar
+    uniform sampler2D grain; // ruido que se repite, de grainPixels(): r, tres capas sumadas; a, una sola
     uniform vec2 cover;
     uniform float t;
+    uniform vec2 beat; // parpadeo de la luz: izquierda y derecha
 
-    float noise(vec2 p) { return texture2D(grain, p / 64.).r; }
-    float fbm(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.3) * .3 + noise(p * 4.3 + 3.1) * .15; }
+    float noise(vec2 p) { return texture2D(grain, p / 64.).a; }
+    float fbm(vec2 p) { return texture2D(grain, p / 64.).r; }
     float heatOf(vec3 c) { return dot(c, vec3(.45, .45, .1)); }
     vec3 ramp(float h) {
       vec3 c = mix(vec3(.10, .012, .0), vec3(.95, .20, .015), smoothstep(.05, .42, h));
@@ -71,9 +79,8 @@
       vec3 base = texture2D(tex, uv).rgb;
 
       // Luz de la lava sobre lo que tiene cerca, más fuerte donde la foto refleja más.
-      float beat = .82 + .3 * (noise(vec2(t * 1.1, side * 7.)) - .5) + .16 * (noise(vec2(t * 3.7, side * 3.)) - .5);
       float light = glow(m, vec2(.25, .90), vec2(.17, .20)) * .9 + glow(m, vec2(.085, .56), vec2(.11, .20)) + glow(m, vec2(.42, .60), vec2(.13, .10)) * .8;
-      vec3 add = (base + .02) * vec3(1.5, .56, .16) * light * beat * 1.15;
+      vec3 add = (base + .02) * vec3(1.5, .56, .16) * light * mix(beat.x, beat.y, side) * 1.15;
 
       vec4 lava = trench(m, side, vec2(.305, .365), vec2(.141, .260), .757, 1., 1.);
       if (lava.a == 0.) lava = trench(m, side, vec2(.408, .438), vec2(.397, .421), .601, .634, .8);
@@ -101,7 +108,39 @@
   let onScreen = false;
   let rafId = 0;
   let lastFrame = 0;
+  let step = 0;
+  let frames = 0;
+  let slowFrames = 0;
   let warmUp = 0;
+
+  const GRAIN = Float32Array.from({ length: 4096 }, Math.random);
+
+  // Ruido de 64 × 64 que se repite, suavizado entre puntos como lo haría la gráfica.
+  function noise(x, y) {
+    const x0 = Math.floor(x - 0.5);
+    const y0 = Math.floor(y - 0.5);
+    const fx = x - 0.5 - x0;
+    const fy = y - 0.5 - y0;
+    const at = (i, j) => GRAIN[(j & 63) * 64 + (i & 63)];
+    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+  }
+
+  // Las capas se suman aquí una vez, y no en cada píxel de cada fotograma.
+  function grainPixels() {
+    const px = new Uint8Array(256 * 256 * 2);
+    for (let i = 0; i < 65536; i++) {
+      const x = ((i & 255) + 0.5) / 4;
+      const y = ((i >> 8) + 0.5) / 4;
+      const one = noise(x, y);
+      px[i * 2] = 255 * (one * 0.55 + noise(x * 2 + 7.3, y * 2 + 7.3) * 0.3 + noise(x * 4 + 3.1, y * 4 + 3.1) * 0.15);
+      px[i * 2 + 1] = 255 * one;
+    }
+    return px;
+  }
+
+  function beat(t, side) {
+    return 0.82 + 0.3 * (noise(t * 1.1, side * 7) - 0.5) + 0.16 * (noise(t * 3.7, side * 3) - 0.5);
+  }
 
   function shader(type, source) {
     const s = gl.createShader(type);
@@ -143,10 +182,10 @@
     const p = gl.getAttribLocation(program, 'p');
     gl.enableVertexAttribArray(p);
     gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-    uniforms = { cover: gl.getUniformLocation(program, 'cover'), t: gl.getUniformLocation(program, 't') };
+    uniforms = { cover: gl.getUniformLocation(program, 'cover'), t: gl.getUniformLocation(program, 't'), beat: gl.getUniformLocation(program, 'beat') };
     gl.uniform1i(gl.getUniformLocation(program, 'tex'), 0);
     gl.uniform1i(gl.getUniformLocation(program, 'grain'), 1);
-    texture(1, gl.REPEAT, gl.LUMINANCE, 64, 64, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, Uint8Array.from({ length: 4096 }, () => Math.random() * 256));
+    texture(1, gl.REPEAT, gl.LUMINANCE_ALPHA, 256, 256, 0, gl.LUMINANCE_ALPHA, gl.UNSIGNED_BYTE, grainPixels());
     const img = new Image();
     img.onload = () => {
       texture(0, gl.CLAMP_TO_EDGE, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
@@ -159,7 +198,7 @@
   function fit() {
     const cw = canvas.clientWidth;
     const ch = canvas.clientHeight;
-    const scale = Math.min(coarse.matches ? 1.5 : 1, window.devicePixelRatio || 1, MAX_WIDTH / cw);
+    const scale = Math.min(coarse.matches ? MOBILE_STEPS[step].scale : 1, window.devicePixelRatio || 1, MAX_WIDTH / cw);
     const w = Math.round(cw * scale);
     const h = Math.round(ch * scale);
     if (canvas.width !== w || canvas.height !== h) {
@@ -174,16 +213,24 @@
   function paint(now) {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
     fit();
-    gl.uniform1f(uniforms.t, (now / 1000) % 1000);
+    const t = (now / 1000) % 1000;
+    gl.uniform1f(uniforms.t, t);
+    gl.uniform2f(uniforms.beat, beat(t, 0), beat(t, 1));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     canvas.classList.add('is-live');
   }
 
   function frame(now) {
     rafId = window.requestAnimationFrame(frame);
-    if (coarse.matches && now - lastFrame < MOBILE_FRAME_MS) return;
+    const elapsed = now - lastFrame;
+    if (coarse.matches && elapsed < MOBILE_STEPS[step].gap) return;
     lastFrame = now;
     paint(now);
+    if (!coarse.matches) return;
+    if (elapsed > MOBILE_STEPS[step].slow) slowFrames++;
+    if (++frames < STEP_FRAMES) return;
+    if (slowFrames > STEP_FRAMES / 2) step++;
+    frames = slowFrames = 0;
   }
 
   // Solo corre con la sala a la vista: ni detrás de la puerta, ni en otra pestaña.

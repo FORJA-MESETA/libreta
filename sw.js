@@ -1,39 +1,39 @@
-/* Forja Meseta v25 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v26 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v25';
-const RUNTIME_CACHE = 'forja-runtime-v25';
+const CACHE_VERSION = 'forja-shell-v26';
+const RUNTIME_CACHE = 'forja-runtime-v26';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=25',
-  './temple.css?v=25',
-  './sanctuary.css?v=25',
-  './hoy.css?v=25',
-  './gimnasio.css?v=25',
-  './sync-core.js?v=25',
-  './series.js?v=25',
-  './musculos.js?v=25',
-  './ejercicios.js?v=25',
-  './progreso.js?v=25',
-  './app.js?v=25',
-  './cloud.js?v=25',
-  './fx.js?v=25',
-  './temple.js?v=25',
-  './lava.js?v=25',
-  './logo-showcase.js?v=25',
-  './manifest.json?v=25',
-  './icon.svg?v=25',
-  './assets/forja-crest.png?v=25',
-  './assets/icon-192.png?v=25',
-  './assets/icon-512.png?v=25',
-  './assets/apple-touch-icon.png?v=25',
-  './assets/door-surround.webp?v=25',
-  './assets/iron-gate.webp?v=25',
-  './assets/iron-chain.webp?v=25',
-  './assets/gym-hall.webp?v=25',
-  './assets/showcase-lava-bg.jpg?v=25',
+  './styles.css?v=26',
+  './temple.css?v=26',
+  './sanctuary.css?v=26',
+  './hoy.css?v=26',
+  './gimnasio.css?v=26',
+  './sync-core.js?v=26',
+  './series.js?v=26',
+  './musculos.js?v=26',
+  './ejercicios.js?v=26',
+  './progreso.js?v=26',
+  './app.js?v=26',
+  './cloud.js?v=26',
+  './fx.js?v=26',
+  './temple.js?v=26',
+  './lava.js?v=26',
+  './logo-showcase.js?v=26',
+  './manifest.json?v=26',
+  './icon.svg?v=26',
+  './assets/forja-crest.png?v=26',
+  './assets/icon-192.png?v=26',
+  './assets/icon-512.png?v=26',
+  './assets/apple-touch-icon.png?v=26',
+  './assets/door-surround.webp?v=26',
+  './assets/iron-gate.webp?v=26',
+  './assets/iron-chain.webp?v=26',
+  './assets/gym-hall.webp?v=26',
+  './assets/showcase-lava-bg.jpg?v=26',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
@@ -290,10 +290,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=25 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (JS y CSS con el ?v= de CACHE_VERSION): cache-first con fallback de red.
   if (
     relPath !== null &&
-    url.searchParams.get('v') === '24' &&
+    CACHE_VERSION.endsWith(`-v${url.searchParams.get('v')}`) &&
     /\.(css|js)$/i.test(url.pathname)
   ) {
     event.respondWith(cacheFirst(request, CACHE_VERSION));

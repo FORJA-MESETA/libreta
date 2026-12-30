@@ -232,16 +232,18 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
 #forge-intro .door-btn-skip { background: rgba(12, 11, 10, 0.55); border: 1px solid rgba(243, 237, 225, 0.45); color: #F3EDE1; }
 
 /* Luz de la lava sobre el marco y el suelo mojado: aviva los brillos del metal, y crece al subir el portón */
-#forge-intro .door-temple-reveal { background: linear-gradient(rgba(14, 8, 5, 0.3), rgba(14, 8, 5, 0.3)), #09080A url('./assets/gym-hall.webp?v=25') 50% 50% / 100% 100% no-repeat; }
+#forge-intro .door-temple-reveal { background: linear-gradient(rgba(14, 8, 5, 0.3), rgba(14, 8, 5, 0.3)), #09080A url('./assets/gym-hall.webp?v=26') 50% 50% / 100% 100% no-repeat; }
 #forge-intro .door-arch-stage::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0.4; mix-blend-mode: color-dodge; background: radial-gradient(ellipse 36% 58% at 50% 84%, rgba(255, 150, 80, 0.26), rgba(200, 96, 44, 0.17) 48%, transparent 78%); }
 #forge-intro.is-ready .door-arch-stage::after { animation: luz-lava 3.4s ease-in-out infinite alternate; }
 #forge-intro.is-entering .door-arch-stage::after { animation: luz-abre 1.6s ease-out forwards; }
 @keyframes luz-lava { from { opacity: 0.32; } to { opacity: 0.55; } }
 @keyframes luz-abre { from { opacity: 0.45; } 45%, 100% { opacity: 1; } }
 @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) { #forge-intro.is-ready:not(.is-entering) .door-arch-stage::after { animation: none; } }
+/* En el móvil, sin color-dodge: obligaba a recomponer la pantalla entera en cada fotograma y el portón subía a tirones */
+@media (hover: none), (pointer: coarse) { #forge-intro .door-arch-stage::after { mix-blend-mode: normal; } }
 
 /* ---------- Sala: cada aparato es una opción del menú ---------- */
-.temple-hub { --sala: url('./assets/gym-hall.webp?v=25'); --penumbra: linear-gradient(rgba(14, 8, 5, 0.42), rgba(14, 8, 5, 0.42)); }
+.temple-hub { --sala: url('./assets/gym-hall.webp?v=26'); --penumbra: linear-gradient(rgba(14, 8, 5, 0.42), rgba(14, 8, 5, 0.42)); }
 .temple-hub .temple-backdrop { background: var(--penumbra) center / cover, #0B0A0A var(--sala) center / cover no-repeat; }
 /* Lava de lava.js: calca la caja y el movimiento de .temple-backdrop */
 .temple-magma { position: absolute; inset: 0 0 auto; width: 100%; height: clamp(190px, 27vh, 300px); z-index: 1; pointer-events: none; opacity: 0; transform: scale(1.02); }
