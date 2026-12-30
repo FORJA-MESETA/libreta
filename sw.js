@@ -11,6 +11,7 @@ const SHELL_ASSETS = [
   './temple.css?v=24',
   './sanctuary.css?v=24',
   './hoy.css?v=24',
+  './piedra.css?v=24',
   './sync-core.js?v=24',
   './series.js?v=24',
   './app.js?v=24',
@@ -24,18 +25,18 @@ const SHELL_ASSETS = [
   './assets/icon-192.png?v=24',
   './assets/icon-512.png?v=24',
   './assets/apple-touch-icon.png?v=24',
-  './assets/door-surround.webp?v=24',
-  './assets/iron-gate.webp?v=24',
-  './assets/iron-chain.webp?v=24',
-  './assets/temple-hall.jpg?v=24',
+  './assets/portico.webp?v=24',
+  './assets/portico-v.webp?v=24',
+  './assets/hoja.webp?v=24',
+  './assets/sala.webp?v=24',
   './assets/showcase-lava-bg.jpg?v=24',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
-  'assets/door-surround.webp',
-  'assets/iron-gate.webp',
-  'assets/iron-chain.webp',
-  'assets/temple-hall.jpg',
+  'assets/portico.webp',
+  'assets/portico-v.webp',
+  'assets/hoja.webp',
+  'assets/sala.webp',
   'assets/showcase-lava-bg.jpg',
 ]);
 
@@ -46,6 +47,7 @@ const SHELL_EXTRA_FILES = new Set([
   'temple.css',
   'sanctuary.css',
   'hoy.css',
+  'piedra.css',
   'sync-core.js',
   'series.js',
   'app.js',

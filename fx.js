@@ -26,10 +26,10 @@
   const DOOR_AUTH_DELAY_MS = 100;
   const INTRO_DECODE_RACE_MS = 180;
   const INTRO_PRELOAD_URLS = [
-    './assets/door-surround.webp?v=24',
-    './assets/iron-gate.webp?v=24',
-    './assets/iron-chain.webp?v=24',
-    './assets/temple-hall.jpg?v=24',
+    './assets/portico.webp?v=24',
+    './assets/portico-v.webp?v=24',
+    './assets/hoja.webp?v=24',
+    './assets/sala.webp?v=24',
   ];
 
   const NOISE_BUFFER_SEC = 0.8;
@@ -198,11 +198,7 @@
   }
 
   function isKineticRevealsAllowed() {
-    return Boolean(
-      !reducedMotionMQ.matches &&
-        !touchDeviceMQ.matches &&
-        typeof IntersectionObserver === 'function'
-    );
+    return false; // el contenido se ve siempre, sin aparecer al hacer scroll
   }
 
   // ---------------------------------------------------------------------------

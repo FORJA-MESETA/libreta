@@ -3385,10 +3385,10 @@
 
     const alerts = [];
     if (consecutiveFatigue) {
-      alerts.push('⚠️ 2+ sesiones seguidas en «Tocado» o con molestia articular: valora recortar 1–2 series o descargar ligero.');
+      alerts.push('2+ sesiones seguidas en «Tocado» o con molestia articular: valora recortar 1–2 series o descargar ligero.');
     }
     if (rirFailHighMuscles.length > 0) {
-      alerts.push(`⚠️ Alto volumen a RIR 0/F en ${rirFailHighMuscles.join(', ')}: sube a RIR 1–2 para frenar fatiga.`);
+      alerts.push(`Alto volumen a RIR 0/F en ${rirFailHighMuscles.join(', ')}: sube a RIR 1–2 para frenar fatiga.`);
     }
 
     els.cycleSummaryBar.innerHTML = `
@@ -3412,7 +3412,7 @@
       const pills = group.points
         .map((pt) => {
           const hit = mEx.some((ex) => pt.re.test(ex.name) && (!pt.excludeRe || !pt.excludeRe.test(ex.name)));
-          return `<span class="cov-pill ${hit ? 'is-hit' : ''}">${hit ? '✓' : '○'} ${escapeHtml(pt.label)}</span>`;
+          return `<span class="cov-pill ${hit ? 'is-hit' : ''}">${escapeHtml(pt.label)}</span>`;
         })
         .join('');
       return `
@@ -3425,8 +3425,7 @@
 
     els.regionalCoverage.innerHTML = `
       <div class="section-head">
-        <h3 class="chart-title">Cobertura regional (7 días)</h3>
-        <span class="section-meta">Patrones básicos</span>
+        <h3 class="chart-title">Zonas trabajadas</h3>
       </div>
       <div class="cov-grid">${rowsHtml}</div>
     `;
@@ -3934,7 +3933,7 @@
         (s) => `
           <div class="split-edit-row" data-split-row-id="${escapeHtml(s.id)}">
             <div class="split-edit-info">
-              <strong>${escapeHtml(s.label)}</strong> <span class="mono muted">(${escapeHtml(s.id)})</span>
+              <strong>${escapeHtml(s.label)}</strong>
               <div class="muted">${escapeHtml(s.subtitle || 'Libre')} · ${s.exercises.length} ejercicio${s.exercises.length === 1 ? '' : 's'}</div>
             </div>
             <div class="split-edit-actions">
@@ -4057,7 +4056,7 @@
 
     const splits = getSplits();
     if (editingSplitDraft.isNew && splits.some((s) => s.id.toLowerCase() === rawId.toLowerCase())) {
-      showToast(`Ya existe un split con ID "${rawId}"`);
+      showToast(`Ya existe una rutina con ID "${rawId}"`);
       els.splitEdId?.focus();
       return;
     }
@@ -4250,12 +4249,12 @@
       return false;
     }
     if (getSplits().length >= MAX_SPLITS) {
-      showToast(`Ya tienes el máximo de ${MAX_SPLITS} splits. Elimina uno antes de importar.`);
+      showToast(`Ya tienes el máximo de ${MAX_SPLITS} rutinas. Elimina una antes de importar.`);
       return false;
     }
     const musclesSummary = Array.from(new Set(tpl.exercises.map((ex) => getMuscleById(ex.muscle).name))).join(', ');
     const ok = confirm(
-      `¿Importar la plantilla "${tpl.label}"?\n\n${tpl.exercises.length} ejercicios${musclesSummary ? ` (${musclesSummary})` : ''}.\nSe añadirá como un split nuevo sin tocar tus sesiones.`
+      `¿Importar la plantilla "${tpl.label}"?\n\n${tpl.exercises.length} ejercicios${musclesSummary ? ` (${musclesSummary})` : ''}.\nSe añadirá como una rutina nueva sin tocar tus sesiones.`
     );
     if (!ok) return false;
 
@@ -4297,7 +4296,7 @@
       return `
         <div class="target-row" data-muscle-id="${m.id}">
           <div class="target-label">
-            ${isPriorityMuscle(m.id) ? '<span class="priority-star">⭐</span>' : ''}
+            ${isPriorityMuscle(m.id) ? `<span class="priority-star" role="img" aria-label="Prioridad">${ICON_STAR}</span>` : ''}
             <span>${escapeHtml(m.name)}</span>
           </div>
           <div class="target-inputs">

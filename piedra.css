@@ -1,0 +1,258 @@
+/* Forja Meseta: piedra, bronce y brasa. Se carga la última y manda sobre las demás hojas.
+   Reglas: superficies planas de sillar, bronce para lo elegido, brasa solo para la acción principal. */
+
+/* ---------- Color ---------- */
+html[data-palette="hierro"] {
+  --bg: #0F0E0D;
+  --surface: #191715;
+  --surface-alt: #24211E;
+  --surface-sunken: #0B0A09;
+  --border: #2D2A26;
+  --border-strong: #4C463E;
+  --ink: #F1ECE2;
+  --ink-secondary: #B9B1A5;
+  --ink-muted: #9A9286;
+  --accent: #F0764A;
+  --accent-hover: #F58C65;
+  --accent-btn: #B8431D;
+  --accent-btn-hover: #C84C23;
+  --gold: #D0A462;
+  --amber: #D0A462;
+  --sage: #93B57E;
+  --focus-ring: #F0B98A;
+}
+
+html[data-palette="tiza"] {
+  --bg: #E7E2D8;
+  --ink: #1B1815;
+  --ink-secondary: #474139;
+  --ink-muted: #5C554B;
+  --surface: #F5F2EB;
+  --surface-alt: #EAE5DA;
+  --surface-sunken: #DDD7CA;
+  --border: #D2CABB;
+  --border-strong: #A89D8A;
+  --accent: #A33A17;
+  --accent-btn: #A33A17;
+  --accent-btn-hover: #8C300F;
+}
+
+:root {
+  --font-display: 'Marcellus', 'Optima', 'Palatino Linotype', serif;
+  --font-mono: var(--font-sans);
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  /* Greca: un solo dibujo para toda la app */
+  --greca: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12' fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M0 11.2h16.8V1H4v7h8V4.6H8'/%3E%3Cpath d='M16 11.2h4'/%3E%3C/svg%3E");
+}
+
+::selection { background: var(--gold); color: #14110D; }
+html { scrollbar-color: var(--border-strong) transparent; }
+input, textarea { caret-color: var(--accent); }
+
+body { background: var(--bg); }
+body::before,
+body::after { content: none !important; }
+
+/* ---------- Títulos ---------- */
+.page-title,
+.section-title,
+.chart-title,
+.dialog-title,
+.tool-title,
+.doctrine-title,
+.month-label,
+.week-range-label,
+.history-date,
+.brand-title,
+.rank-title,
+.legend-name,
+.auth-hero-title,
+.temple-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.5rem 0 1.25rem;
+  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.page-title::after {
+  content: "";
+  flex: 1;
+  height: 12px;
+  background: var(--gold);
+  opacity: 0.55;
+  -webkit-mask: var(--greca) left center / 20px 12px round;
+  mask: var(--greca) left center / 20px 12px round;
+}
+
+.section-title { font-size: 1.4rem; line-height: 1.2; }
+.chart-title, .tool-title, .month-label, .week-range-label { font-size: 1.12rem; line-height: 1.25; }
+.dialog-title { font-size: 1.6rem; }
+.brand-title { font-size: 1.3rem; }
+.history-date { font-size: 1.15rem; }
+.section-head { border: 0; padding-bottom: 0; }
+.section-meta { font-family: var(--font-sans); letter-spacing: 0; text-transform: none; font-size: 0.8125rem; }
+
+/* ---------- Superficies ---------- */
+main :is(
+  .exercise-card, .timer-bar, .hint-card, .session-footer, .legend-card, .kpi-card, .month-cal-card,
+  .chart-card, .muscle-card, .cycle-summary-bar, .regional-coverage, .pelland-ref-card, .history-card,
+  .days-strip, .week-nav, .history-pr-strip, .rank-card, .settings-block, .iron-tools-card, .doctrine-card,
+  .coach-banner, .drafts-bar, .editing-banner, .superset-bar, .rest-day-card, .quick-sets-panel
+) {
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+  color: var(--ink);
+}
+
+main :is(.exercise-card, .timer-bar, .session-footer, .legend-card, .kpi-card, .chart-card, .muscle-card,
+  .history-card, .rank-card, .settings-block, .iron-tools-card, .doctrine-card, .coach-banner)::before,
+main :is(.exercise-card, .timer-bar, .session-footer, .legend-card, .kpi-card, .chart-card, .muscle-card,
+  .history-card, .rank-card, .settings-block, .iron-tools-card, .doctrine-card, .coach-banner)::after {
+  content: none !important;
+}
+
+main .exercise-card.is-open,
+main .history-pick[aria-current="true"] { border-color: var(--gold) !important; }
+
+/* ---------- Botones y campos ---------- */
+.btn {
+  border-radius: 4px;
+  box-shadow: none;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.btn-primary { background: var(--accent-btn); border-color: transparent; color: #FFF; }
+.btn-primary:hover { background: var(--accent-btn-hover); box-shadow: none; }
+.btn-ghost { background: transparent; border: 1px solid var(--border-strong); color: var(--ink); }
+.btn-ghost:hover { background: var(--surface-alt); }
+.btn-danger { background: transparent; border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); }
+
+:is(.split-btn, .window-mode-btn, .filter-btn, .log-mode-btn, .fatigue-chip, .preset-btn).is-active,
+:is(.split-btn, .window-mode-btn, .filter-btn, .log-mode-btn, .fatigue-chip, .preset-btn)[aria-pressed="true"] {
+  background: var(--ink) !important;
+  border-color: var(--ink) !important;
+  color: var(--bg) !important;
+  box-shadow: none !important;
+}
+
+#view-hoy .split-switcher .split-btn.is-active :is(.split-code, .split-sub) { color: var(--bg) !important; }
+.split-btn { border-radius: 4px; background: var(--surface); border-color: var(--border); }
+.split-btn::after, .split-btn::before { content: none !important; }
+.split-code { font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; letter-spacing: 0; text-transform: none; }
+
+/* ---------- Cabecera y menú ---------- */
+.app-header, body:not(.is-temple-open) .app-header { background: var(--bg) !important; border: 0 !important; border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; box-shadow: none !important; }
+.app-header::before, .app-header::after { content: none !important; }
+.app-header :is(.forja-fire-aura, .forja-fire-sheen) { display: none; }
+.brand-mark { border: 0 !important; background: none !important; box-shadow: none !important; }
+.week-badge, .btn-account { border-radius: 4px !important; box-shadow: none !important; background: var(--surface) !important; border: 1px solid var(--border) !important; font-family: var(--font-sans); letter-spacing: 0; text-transform: none; }
+
+.tab-active-indicator { display: none; }
+.tab-nav .tab-btn, .tab-nav .tab-btn-temple { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-muted) !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.tab-nav .tab-btn:hover { color: var(--ink) !important; }
+.tab-nav .tab-btn.is-active { color: var(--ink) !important; box-shadow: inset 0 2px 0 var(--gold) !important; border-radius: 0 !important; }
+.tab-nav .tab-btn::before, .tab-nav .tab-btn::after { content: none !important; }
+
+/* ---------- Semana ---------- */
+#weekly-muscles, #weekly-optional-muscles .weekly-muscles { gap: 0 2rem !important; padding: 0.25rem 1rem; border-radius: 6px; background: var(--surface); }
+main .muscle-card { background: none !important; padding: 0.7rem 0 !important; border-radius: 0 !important; border-bottom: 1px solid var(--border) !important; }
+main .muscle-card:last-child { border-bottom-color: transparent !important; }
+main .muscle-card .muscle-title { font-family: var(--font-sans); font-weight: 600; font-size: 0.95rem; letter-spacing: 0; text-transform: none; }
+main .muscle-card .muscle-meta { flex-direction: row; align-items: center; gap: 0.6rem; }
+.progress-track { height: 8px; border: 0; border-radius: 2px; background: var(--surface-sunken); box-shadow: none; }
+.progress-fill { border-radius: 2px; box-shadow: none !important; }
+.progress-fill::before { content: none !important; }
+.cov-pill { border-radius: 3px; border: 1px solid var(--border-strong); background: none; color: var(--ink-muted); box-shadow: none; }
+.cov-pill.is-hit { border-color: transparent; background: color-mix(in srgb, var(--sage) 20%, transparent); color: var(--ink); }
+
+/* ---------- Ajustes ---------- */
+#view-ajustes .settings-block, #view-ajustes .iron-tools-card, #view-ajustes .doctrine-card { padding: 1.25rem; }
+#view-ajustes :is(.split-edit-row, .target-row, .tool-block) { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; padding-inline: 0; }
+#view-ajustes :is(.split-edit-row, .target-row, .tool-block):last-child { border-bottom: 0; }
+#view-ajustes .target-row .priority-star .ico { width: 1em; height: 1em; }
+.palette-grid { --tinta: var(--ink); }
+.palette-btn { border-radius: 4px !important; background: none !important; border: 1px solid var(--border-strong) !important; box-shadow: none !important; color: var(--tinta) !important; font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.palette-btn > span:last-child { color: var(--tinta) !important; font-family: var(--font-sans); }
+.palette-btn.is-active { border-color: var(--gold) !important; box-shadow: inset 0 0 0 1px var(--gold) !important; }
+
+/* ---------- Diálogos ---------- */
+.modal-dialog, .exercise-dialog { border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+.auth-hero { background: var(--surface-sunken) !important; border: 0; }
+
+/* ---------- Puerta: pórtico dórico, hoja de bronce y una barra cargada como tranca ---------- */
+#forge-intro {
+  --hx: 44.562%; --hy: 51.111%; --hw: 10.875%; --hh: 27.111%;
+  --portico: url('./assets/portico.webp?v=24');
+  --sala: url('./assets/sala.webp?v=24');
+}
+
+[data-palette="tiza"] #forge-intro { --portico: url('./assets/portico-dia.webp?v=24'); --sala: url('./assets/sala-dia.webp?v=24'); }
+
+#forge-intro .door-arch-stage { transform-origin: 50% 66%; }
+#forge-intro .door-temple-reveal { background: #0B0A0A var(--sala) 50% 74% / 40% auto no-repeat; }
+#forge-intro .door-temple-reveal > * { display: none; }
+#forge-intro .door-gate-shaft { left: var(--hx); top: var(--hy); width: var(--hw); height: var(--hh); background: linear-gradient(rgba(0, 0, 0, 0.35), transparent 30%); }
+#forge-intro .door-gate-shaft::before, #forge-intro .door-gate-shaft::after { content: none; }
+#forge-intro .gate-slab { bottom: 0; }
+#forge-intro .gate-face-front { background: #1A1410 url('./assets/hoja.webp?v=24') center / 100% 100% no-repeat; }
+#forge-intro .door-surround { background: var(--portico) center / 100% 100% no-repeat; }
+#forge-intro .forge-intro-sparks, #forge-intro .forge-intro-ring { display: none; }
+#forge-intro .door-crest-wrap { display: none; }
+
+#forge-intro .door-ui { background: linear-gradient(transparent, rgba(8, 7, 7, 0.82) 45%); }
+#forge-intro .forge-intro-wordmark { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.02em; text-transform: none; color: #F3EDE1; background: none; -webkit-text-fill-color: currentColor; font-size: clamp(2.4rem, 1.9rem + 2vw, 3.5rem); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+#forge-intro .door-actions .btn { font-size: 1rem; min-height: 50px; }
+#forge-intro .door-btn-enter { box-shadow: none; }
+#forge-intro .door-btn-skip { background: rgba(12, 11, 10, 0.55); border: 1px solid rgba(243, 237, 225, 0.45); color: #F3EDE1; }
+
+@media (max-aspect-ratio: 4/5) {
+  #forge-intro { --hx: 34.375%; --hy: 52.938%; --hw: 31.25%; --hh: 22%; --portico: url('./assets/portico-v.webp?v=24'); }
+  [data-palette="tiza"] #forge-intro { --portico: url('./assets/portico-v-dia.webp?v=24'); }
+  #forge-intro .door-arch-stage { width: max(100cqw, 50cqh); height: max(100cqh, 200cqw); }
+  #forge-intro .door-temple-reveal { background-size: 120% auto; background-position: 50% 66%; }
+}
+
+/* ---------- Templo: cinco salas entre las columnas ---------- */
+.temple-hub { --sala: url('./assets/sala.webp?v=24'); }
+[data-palette="tiza"] .temple-hub { --sala: url('./assets/sala-dia.webp?v=24'); }
+.temple-hub .temple-backdrop { background: #0B0A0A var(--sala) center / cover no-repeat; filter: none; }
+.temple-hub :is(.temple-sunbeam, .temple-spotlight) { display: none; }
+.temple-hub .temple-title { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); color: #F3EDE1; }
+.temple-hub .temple-station-card { border-radius: 5px; box-shadow: none; }
+.temple-hub .temple-station-top { order: 2; }
+.temple-hub .temple-station-badge { border: 0; background: none; padding: 0; font-family: var(--font-sans); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--gold); }
+.temple-hub .temple-station-name { font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; letter-spacing: 0; text-transform: none; }
+.temple-hub .temple-station { opacity: 1 !important; filter: none !important; }
+.temple-hub .temple-station-pin { background: var(--gold); border-color: #F3EDE1; box-shadow: none; }
+.temple-hub .temple-station-pin::after { content: none; }
+.temple-hub .temple-live-summary { font-family: var(--font-sans); letter-spacing: 0; }
+
+@media (min-width: 720px) and (hover: hover) and (pointer: fine) {
+  .temple-hub .temple-station[data-station="quick"] { --st-x: 12%; --st-y: 66%; }
+  .temple-hub .temple-station[data-station="semana"] { --st-x: 29%; --st-y: 44%; }
+  .temple-hub .temple-station[data-station="hoy"] { --st-x: 50%; --st-y: 74%; --st-shift-y: 0px; flex-direction: column; }
+  .temple-hub .temple-station[data-station="historial"] { --st-x: 71%; --st-y: 44%; --st-shift-y: 0px; flex-direction: column; }
+  .temple-hub .temple-station[data-station="ajustes"] { --st-x: 88%; --st-y: 66%; }
+  .temple-hub .temple-station-card { background: rgba(12, 11, 10, 0.86); border-color: rgba(243, 237, 225, 0.22); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .temple-hub .temple-station[data-station="hoy"] .temple-station-card { background: var(--accent-btn); border-color: transparent; }
+  .temple-hub .temple-station[data-station="hoy"] .temple-station-badge { color: #FFF; }
+}
