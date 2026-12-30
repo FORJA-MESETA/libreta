@@ -5,6 +5,7 @@
     MAX_SERIES, toNumber, toReps, lowReps, normalizeSeries, fromSummary, getSeries, countDone, updateSummary, estimate1RM, bestSet, suggestSet,
   } = window.FORJA_SERIES;
   const MUSCULOS = window.FORJA_MUSCULOS;
+  const PROGRESO = window.FORJA_PROGRESO;
   const { LIBRARY: EXERCISE_LIBRARY, searchExercises } = window.FORJA_EJERCICIOS;
 
   const STORAGE_KEY = 'libreta_meseta_v1';
@@ -334,6 +335,11 @@
   }
 
   // Pesos guardados como texto («62.5/72.5»): coma decimal al enseñarlos
+  // En el resumen, 0 es una serie sin repeticiones apuntadas.
+  function repsText(value) {
+    return escapeHtml(String(value ?? '').replace(/\b0\b/g, '—') || '—');
+  }
+
   function pesoText(value) {
     return escapeHtml(String(value ?? '').replace(/(\d)\.(\d)/g, '$1,$2'));
   }
@@ -2695,12 +2701,6 @@
       return;
     }
     fillSet(ex, i);
-    if (set.reps === null) {
-      refreshSetRows(card, ex);
-      card.querySelector(`[data-set-idx="${i}"] [data-field="reps"]`).focus();
-      showToast('Escribe las repeticiones de esta serie');
-      return;
-    }
     const win = getStatsWindowForDate(currentDate);
     const muscleTotal = () => computeRangeStats(win.startDate, win.endDate).byMuscle[ex.muscle] || 0;
     const totalBefore = muscleTotal();
@@ -2791,7 +2791,7 @@
         const prevMatch = ex.quickLog ? null : findPreviousExercise(ex.name, ex.muscle, currentDate);
         const prev = prevMatch?.ex;
         const prevText = prev && prev.weight
-          ? `Última vez: ${escapeHtml(prev.sets)} × ${escapeHtml(prev.reps || '—')} con ${pesoText(prev.weight)} kg`
+          ? `Última vez: ${escapeHtml(prev.sets)} × ${repsText(prev.reps)} con ${pesoText(prev.weight)} kg`
           : '';
 
         return `
@@ -3577,6 +3577,80 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Tu progreso: series y tonelaje de las últimas 8 semanas, en total y por músculo
+  // ---------------------------------------------------------------------------
+  let progressMetric = 'series';
+  let progressMuscle = ''; // vacío: todos
+  let progressEndISO = '';
+
+  function renderProgress(endISO = progressEndISO) {
+    const card = $('#progress-card');
+    if (!card) return;
+    progressEndISO = endISO;
+    const byKilos = progressMetric === 'kilos';
+    const all = PROGRESO.weekBlocks(state.sessions, endISO, { getSeries, lowReps, countDone });
+    const running = endISO > getTodayLocalISO(); // semana natural a medias: se ve, pero no se juzga
+    const valuesOf = (id) => all.map((b) => (id ? b.byMuscle[id] : b.total)?.[progressMetric] || 0);
+    const trendOf = (values) => PROGRESO.trend(running ? values.slice(0, -1) : values, byKilos ? 0 : 1);
+    const amount = (n) => (byKilos
+      ? n >= 1000 ? `${kgText(Math.round(n / 100) / 10)} t` : `${Math.round(n)} kg`
+      : `${n} ${n === 1 ? 'serie' : 'series'}`);
+    const heights = (values) => {
+      const max = Math.max(1, ...values);
+      return values.map((v) => (v > 0 ? Math.max(3, Math.round((v / max) * 100)) : 0));
+    };
+
+    const muscles = DEFAULT_MUSCLES.map((m) => ({ m, values: valuesOf(m.id) })).filter((x) => x.values.some(Boolean));
+    if (!muscles.some((x) => x.m.id === progressMuscle)) progressMuscle = '';
+    const values = valuesOf(progressMuscle);
+    const judgedOf = (v) => v.at(running ? -2 : -1);
+    const t = trendOf(values);
+    for (const btn of card.querySelectorAll('[data-progress-metric]')) btn.setAttribute('aria-pressed', String(btn.dataset.progressMetric === progressMetric));
+
+    const what = progressMuscle ? getMuscleById(progressMuscle).name : 'Todo el cuerpo';
+    const when = running ? 'la última semana completa' : 'estos 7 días';
+    const mean = t && (t.weeks === 1 ? 'la semana anterior' : `tu media de las ${t.weeks} semanas anteriores`);
+    $('#progress-verdict').innerHTML = `<span>${escapeHtml(what)}</span> ${t
+      ? `<strong>${{ up: 'Subes', eq: 'Te mantienes', down: 'Bajas' }[t.dir]}</strong> ${amount(judgedOf(values))} en ${when}, ${t.dir === 'eq' ? `parecido a ${mean}` : `un ${Math.abs(t.pct)} % ${t.dir === 'up' ? 'más' : 'menos'} que ${mean}`}.`
+      : 'Con dos semanas de entrenos verás aquí si subes, te mantienes o bajas.'}`;
+
+    const chart = $('#progress-chart');
+    const h = heights(values);
+    const day = (iso) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
+    chart.setAttribute('aria-label', `${what}, ${byKilos ? 'tonelaje' : 'series'} cada 7 días. ${all.map((b, i) => `Hasta el ${day(b.endISO)}: ${amount(values[i])}`).join('. ')}.`);
+    chart.innerHTML = all.map((b, i) => `
+      <div class="progress-col"><span class="progress-plot"><b>${values[i] ? (byKilos ? kgText(Math.round(values[i] / 100) / 10) : values[i]) : ''}</b><i style="--h:${h[i] / 100}"></i></span><small>${day(b.endISO)}</small></div>`).join('');
+
+    const missing = (progressMuscle ? all.at(-1).byMuscle[progressMuscle] : all.at(-1).total)?.sinDatos || 0;
+    $('#progress-note').textContent = byKilos
+      ? `En toneladas: kilos por repeticiones. ${missing ? `${missing === 1 ? 'Una serie sin kilos o repeticiones no suma' : `${missing} series sin kilos o repeticiones no suman`} en los últimos 7 días. ` : ''}Si cambias de ejercicio, el tonelaje cambia aunque rindas igual.`
+      : `Cada barra son 7 días, hasta la fecha de abajo.${running ? ' La última semana aún no ha acabado.' : ''}`;
+
+    $('#progress-muscles').innerHTML = muscles.map(({ m, values: v }) => {
+      const mt = trendOf(v);
+      const word = mt ? { up: `↑ ${mt.pct} %`, eq: '= Igual', down: `↓ ${Math.abs(mt.pct)} %` }[mt.dir] : '';
+      return `
+      <button type="button" class="progress-muscle" data-progress-muscle="${m.id}" aria-pressed="${m.id === progressMuscle}">
+        <span>${escapeHtml(m.name)}</span>
+        <span class="progress-mini" aria-hidden="true">${heights(v).map((x) => `<i style="height:${x}%"></i>`).join('')}</span>
+        <small>${amount(judgedOf(v))}</small><small>${word}</small>
+      </button>`;
+    }).join('');
+  }
+
+  function bindProgress() {
+    $('#progress-card')?.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-progress-metric], [data-progress-muscle]');
+      if (!target) return;
+      const id = target.dataset.progressMuscle;
+      if (id) progressMuscle = progressMuscle === id ? '' : id;
+      else progressMetric = target.dataset.progressMetric;
+      renderProgress();
+      if (id) $(`[data-progress-muscle="${id}"]`)?.focus({ preventScroll: true });
+    });
+  }
+
   function renderWeekView() {
     for (const btn of els.windowModeBtns) {
       const active = btn.dataset.windowMode === state.windowMode;
@@ -3595,6 +3669,7 @@
     const cycleDaysGoal = clampInt(state.profile?.cycleDays, 2, 7, 4);
 
     renderBody(stats.byMuscle);
+    renderProgress(win.endISO);
     if (els.kpiTotalSets) els.kpiTotalSets.textContent = String(stats.totalSets);
     if (els.kpiSessions) els.kpiSessions.textContent = `${stats.sessionCount} / ${cycleDaysGoal}`;
     if (els.kpiPrioritySets) els.kpiPrioritySets.textContent = String(stats.prioritySets);
@@ -3956,7 +4031,7 @@
           .filter((ex) => ex.sets > 0)
           .slice(0, 4)
           .map((ex) => {
-            const load = !ex.quickLog && ex.weight ? ` · ${pesoText(ex.weight)}×${escapeHtml(ex.reps || '—')}` : '';
+            const load = !ex.quickLog && ex.weight ? ` · ${pesoText(ex.weight)}×${repsText(ex.reps)}` : '';
             return `${escapeHtml(ex.name)} <span class="mono">${ex.sets}s${load}</span>`;
           })
           .join(' · ');
@@ -3967,7 +4042,7 @@
             const m = getMuscleById(ex.muscle);
             const loadStr = ex.quickLog
               ? 'Rápido'
-              : `${ex.weight ? `${pesoText(ex.weight)} kg` : '—'} × ${escapeHtml(ex.reps || '—')} · RIR ${escapeHtml(ex.rir)}`;
+              : `${ex.weight ? `${pesoText(ex.weight)} kg` : '—'} × ${repsText(ex.reps)} · RIR ${escapeHtml(ex.rir)}`;
             return `
               <li class="history-detail-row">
                 <div>
@@ -5811,6 +5886,7 @@
     renderRmEstimator();
     bindEvents();
     bindBody();
+    bindProgress();
 
     if (corruptDataFound) {
       showToast('La libreta de este dispositivo estaba dañada. Se ha apartado y se recuperará lo que haya en la nube.');

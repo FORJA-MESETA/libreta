@@ -31,6 +31,7 @@
   <script src="./series.js?v=25" defer></script>
   <script src="./musculos.js?v=25" defer></script>
   <script src="./ejercicios.js?v=25" defer></script>
+  <script src="./progreso.js?v=25" defer></script>
   <script src="./app.js?v=25" defer></script>
   <script src="./cloud.js?v=25" defer></script>
   <script src="./fx.js?v=25" defer></script>
@@ -482,6 +483,24 @@
               <div id="body-list" class="body-list" role="group" aria-label="Músculos"></div>
               <p class="body-note" id="body-note"></p>
             </div>
+          </div>
+        </section>
+
+        <section id="progress-card" class="body-card progress-card" aria-labelledby="progress-title">
+          <div class="body-head">
+            <h2 id="progress-title" class="section-title">Tu progreso</h2>
+            <div class="body-modes" role="group" aria-label="Qué enseña la gráfica">
+              <button type="button" class="body-mode" data-progress-metric="series" aria-pressed="true">Series</button>
+              <button type="button" class="body-mode" data-progress-metric="kilos" aria-pressed="false">Tonelaje</button>
+            </div>
+          </div>
+          <div class="progress-layout">
+            <div class="progress-main">
+              <p id="progress-verdict" class="progress-verdict" aria-live="polite"></p>
+              <div id="progress-chart" class="progress-chart" role="img"></div>
+              <p id="progress-note" class="body-note"></p>
+            </div>
+            <div id="progress-muscles" class="progress-muscles" role="group" aria-label="Ver un músculo en la gráfica"></div>
           </div>
         </section>
 

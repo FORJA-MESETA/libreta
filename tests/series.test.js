@@ -57,6 +57,13 @@ test('un entreno guardado solo resume las series hechas; un borrador, todas', ()
   assert.equal(S.updateSummary(ex(1, '60', '12', { series: [{ kg: null, reps: 12, done: true }] }), true).weight, '');
 });
 
+test('una serie hecha sin repeticiones se guarda sin inventarlas', () => {
+  const series = [{ kg: 60, reps: null, done: true }, { kg: 60, reps: null, done: true }];
+  const saved = S.updateSummary(ex(2, '60', '10', { series }), true);
+  assert.deepEqual([saved.sets, saved.weight, saved.reps, S.countDone(saved), S.bestSet(saved)], [2, '60', '', 2, null]);
+  assert.equal(S.updateSummary(ex(2, '60', '10', { series }), false).reps, '10');
+});
+
 test('en lo pendiente, el rango de la plantilla no se da por hecho', () => {
   assert.equal(text(S.fromSummary(ex(2, '', '8-12'), 0)), '_x_ _x_');
   assert.deepEqual(S.fromSummary(ex(2, '60', '10'), 1), [{ kg: 60, reps: 10, done: true }, { kg: 60, reps: 10, done: false }]);
