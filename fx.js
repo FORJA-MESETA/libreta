@@ -26,11 +26,10 @@
   const DOOR_AUTH_DELAY_MS = 100;
   const INTRO_DECODE_RACE_MS = 180;
   const INTRO_PRELOAD_URLS = [
-    './assets/gym-puerta.webp?v=24',
-    './assets/gym-puerta-v.webp?v=24',
-    './assets/gym-persiana.webp?v=24',
-    './assets/gym-persiana-v.webp?v=24',
-    './assets/gym-sala.webp?v=24',
+    './assets/door-surround.webp?v=24',
+    './assets/iron-gate.webp?v=24',
+    './assets/iron-chain.webp?v=24',
+    './assets/gym-hall.webp?v=24',
   ];
 
   const NOISE_BUFFER_SEC = 0.8;

@@ -25,20 +25,18 @@ const SHELL_ASSETS = [
   './assets/icon-192.png?v=24',
   './assets/icon-512.png?v=24',
   './assets/apple-touch-icon.png?v=24',
-  './assets/gym-puerta.webp?v=24',
-  './assets/gym-puerta-v.webp?v=24',
-  './assets/gym-persiana.webp?v=24',
-  './assets/gym-persiana-v.webp?v=24',
-  './assets/gym-sala.webp?v=24',
+  './assets/door-surround.webp?v=24',
+  './assets/iron-gate.webp?v=24',
+  './assets/iron-chain.webp?v=24',
+  './assets/gym-hall.webp?v=24',
   './assets/showcase-lava-bg.jpg?v=24',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
-  'assets/gym-puerta.webp',
-  'assets/gym-puerta-v.webp',
-  'assets/gym-persiana.webp',
-  'assets/gym-persiana-v.webp',
-  'assets/gym-sala.webp',
+  'assets/door-surround.webp',
+  'assets/iron-gate.webp',
+  'assets/iron-chain.webp',
+  'assets/gym-hall.webp',
   'assets/showcase-lava-bg.jpg',
 ]);
 

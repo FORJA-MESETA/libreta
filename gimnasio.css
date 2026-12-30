@@ -1,4 +1,4 @@
-/* Forja Meseta: gimnasio de ladrillo y hierro. Se carga la última y manda sobre las demás hojas.
+/* Forja Meseta: gimnasio de hierro, hormigón y lava. Se carga la última y manda sobre las demás hojas.
    Reglas: superficies lisas, luz de bombilla (--gold) para lo elegido, brasa solo para la acción principal. */
 
 /* ---------- Color ---------- */
@@ -224,41 +224,17 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
 .auth-hero *, dialog label, dialog .field-label, .dialog-title { letter-spacing: 0 !important; }
 .dialog-actions:has(> :nth-child(3)) > .btn-primary { flex: 1 1 100%; grid-column: 1 / -1; order: -1; }
 
-/* ---------- Puerta: persiana de hierro en una fachada de ladrillo ---------- */
-#forge-intro {
-  --hx: 34.01%; --hy: 19.63%; --hw: 31.927%; --hh: 63.981%;
-  --puerta: url('./assets/gym-puerta.webp?v=24');
-  --persiana: url('./assets/gym-persiana.webp?v=24');
-}
-
-#forge-intro .door-arch-stage { transform-origin: 50% 52%; }
-#forge-intro .door-temple-reveal { background: #0B0A0A url('./assets/gym-sala.webp?v=24') 50% 50% / 100% 100% no-repeat; }
-#forge-intro .door-interior-fx { display: none; }
-#forge-intro .door-gate-shaft { left: var(--hx); top: var(--hy); width: var(--hw); height: var(--hh); }
-#forge-intro .door-gate-shaft::before, #forge-intro .door-gate-shaft::after { content: none; }
-#forge-intro .gate-slab { bottom: 0; }
-#forge-intro .gate-face-front { background: #15110D var(--persiana) center / 100% 100% no-repeat; }
-#forge-intro .door-surround { background: var(--puerta) center / 100% 100% no-repeat; }
-#forge-intro .forge-intro-sparks, #forge-intro .forge-intro-ring { display: none; }
-#forge-intro .door-crest-wrap { display: none; }
-
+/* ---------- Puerta: el portón de hierro de temple.css, con la letra de la app ---------- */
 #forge-intro .door-ui { background: linear-gradient(transparent, rgba(8, 7, 7, 0.86) 45%); }
 #forge-intro .forge-intro-wordmark { font-family: var(--font-display); font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; color: #F3EDE1; background: none; -webkit-text-fill-color: currentColor; font-size: clamp(3rem, 2.2rem + 3vw, 4.75rem); line-height: 0.95; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
 #forge-intro .door-actions .btn { font-size: 1rem; min-height: 50px; }
 #forge-intro .door-btn-enter { box-shadow: none; }
 #forge-intro .door-btn-skip { background: rgba(12, 11, 10, 0.55); border: 1px solid rgba(243, 237, 225, 0.45); color: #F3EDE1; }
 
-@media (max-aspect-ratio: 4/5) {
-  #forge-intro { --hx: 18.704%; --hy: 21.615%; --hw: 62.315%; --hh: 52.188%; --puerta: url('./assets/gym-puerta-v.webp?v=24'); --persiana: url('./assets/gym-persiana-v.webp?v=24'); }
-  #forge-intro .door-arch-stage { width: max(100cqw, 56.25cqh); height: max(100cqh, 177.778cqw); }
-  #forge-intro .door-temple-reveal { background-size: auto 56%; background-position: 50% 46%; }
-}
-
 /* ---------- Sala: cada aparato es una opción del menú ---------- */
-.temple-hub { --sala: url('./assets/gym-sala.webp?v=24'); }
+.temple-hub { --sala: url('./assets/gym-hall.webp?v=24'); }
 .temple-hub .temple-backdrop { background: #0B0A0A var(--sala) center / cover no-repeat; }
-[data-palette="tiza"] .temple-hub .temple-backdrop { filter: brightness(1.12); }
-.temple-hub .temple-sunbeam { display: none; }
+.temple-hub .temple-vignette { background: linear-gradient(rgba(7, 7, 10, 0.5), transparent 24%, transparent 78%, rgba(7, 7, 10, 0.6)); }
 .temple-hub .temple-spotlight { background: radial-gradient(280px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255, 196, 120, 0.3), transparent 72%); mix-blend-mode: screen; }
 .temple-hub .temple-title { font-weight: 800; text-transform: uppercase; font-size: clamp(2.1rem, 1.5rem + 2.4vw, 3.5rem); line-height: 1; color: #F3EDE1; }
 .temple-hub .temple-station-top { order: 2; }
@@ -269,8 +245,10 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
 
 /* Táctil y ventanas estrechas: un azulejo con la foto de cada aparato */
 @media (max-width: 719.98px), (hover: none), (pointer: coarse) {
-  .temple-hub .temple-backdrop { aspect-ratio: auto; min-height: 0; height: clamp(150px, 24vh, 260px); background-position: 50% 12%; }
-  .temple-hub .temple-vignette { height: clamp(150px, 24vh, 260px); background: linear-gradient(rgba(10, 9, 8, 0.55), transparent 45%, #0D0C0B); }
+  .temple-hub .temple-backdrop { aspect-ratio: auto; min-height: 0; height: clamp(190px, 27vh, 300px); background-position: 50% 50%; }
+  .temple-hub .temple-vignette { height: clamp(190px, 27vh, 300px); background: linear-gradient(rgba(10, 9, 8, 0.6), transparent 40%, transparent 82%, #0D0C0B); }
+  /* Aquí no corre el lienzo de lava: un latido de luz, solo opacidad, sobre los fosos y las caídas */
+  .temple-hub .temple-stage::before { content: ""; position: absolute; inset: 0 0 auto; height: clamp(190px, 27vh, 300px); z-index: 2; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(22% 30% at 24% 92%, rgba(255, 110, 30, 0.6), transparent), radial-gradient(22% 30% at 76% 92%, rgba(255, 110, 30, 0.6), transparent), radial-gradient(12% 24% at 7% 56%, rgba(255, 140, 50, 0.6), transparent), radial-gradient(12% 24% at 93% 56%, rgba(255, 140, 50, 0.6), transparent), radial-gradient(20% 12% at 50% 58%, rgba(255, 110, 30, 0.45), transparent); animation: latido 3.6s ease-in-out infinite alternate; }
   .temple-hub .temple-stations { grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.5rem; background: #0D0C0B !important; border: 0 !important; }
   .temple-hub .temple-station {
     align-items: flex-end;
@@ -282,22 +260,25 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
     background: linear-gradient(transparent 20%, rgba(10, 9, 8, 0.88) 78%), var(--sala) var(--foto) no-repeat;
   }
   .temple-hub .temple-station[data-station="hoy"] { grid-column: 1 / -1; order: -1; min-height: clamp(140px, 21vh, 260px); }
-  .temple-hub .temple-station[data-station="quick"] { --foto: 0 87% / 384% auto; }
-  .temple-hub .temple-station[data-station="semana"] { --foto: 50% 40% / 369% auto; }
-  .temple-hub .temple-station[data-station="historial"] { --foto: 91% 48% / 343% auto; }
-  .temple-hub .temple-station[data-station="ajustes"] { --foto: 98% 98% / 320% auto; }
-  .temple-hub .temple-station[data-station="hoy"] { --foto: 22% 58% / 240% auto; }
+  .temple-hub .temple-station[data-station="quick"] { --foto: 0 88% / 350% auto; }
+  .temple-hub .temple-station[data-station="semana"] { --foto: 50% 38% / 300% auto; }
+  .temple-hub .temple-station[data-station="historial"] { --foto: 78% 58% / 420% auto; }
+  .temple-hub .temple-station[data-station="ajustes"] { --foto: 100% 88% / 350% auto; }
+  .temple-hub .temple-station[data-station="hoy"] { --foto: 19% 60% / 285% auto; }
   .temple-hub .temple-station-pin, .temple-hub .temple-station-desc { display: none; }
 }
+
+@keyframes latido { from { opacity: 0.25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .temple-hub .temple-stage::before { animation: none !important; } }
 
 /* Ratón: la sala entera, y cada aparato se ilumina y se pulsa */
 @media (min-width: 720px) and (hover: hover) and (pointer: fine) {
   .temple-hub .temple-station { --aw: 18vw; --ah: 24vh; }
-  .temple-hub .temple-station[data-station="quick"] { --st-x: 11%; --st-y: 66%; --st-shift-x: -50%; align-items: center; }
-  .temple-hub .temple-station[data-station="hoy"] { --st-x: 30.5%; --st-y: 53%; --aw: 15vw; }
-  .temple-hub .temple-station[data-station="semana"] { --st-x: 50%; --st-y: 44%; --aw: 14vw; --ah: 30vh; }
-  .temple-hub .temple-station[data-station="historial"] { --st-x: 72%; --st-y: 50%; --aw: 15vw; --ah: 30vh; }
-  .temple-hub .temple-station[data-station="ajustes"] { --st-x: 87%; --st-y: 74%; --st-shift-x: -50%; align-items: center; }
+  .temple-hub .temple-station[data-station="quick"] { --st-x: 11%; --st-y: 69%; --ah: 34vh; --st-shift-x: -50%; align-items: center; }
+  .temple-hub .temple-station[data-station="hoy"] { --st-x: 29%; --st-y: 52%; --aw: 15vw; }
+  .temple-hub .temple-station[data-station="semana"] { --st-x: 50%; --st-y: 50%; --aw: 14vw; --ah: 30vh; }
+  .temple-hub .temple-station[data-station="historial"] { --st-x: 72%; --st-y: 55%; --aw: 15vw; --ah: 30vh; }
+  .temple-hub .temple-station[data-station="ajustes"] { --st-x: 88%; --st-y: 68%; --st-shift-x: -50%; align-items: center; }
   .temple-hub .temple-station[data-station] { flex-direction: column; --st-shift-y: -8px; }
   .temple-hub .temple-station[data-station] .temple-station-pin { margin: 0; width: 16px; height: 16px; background: #E3BC80; border: 3px solid rgba(12, 11, 10, 0.85); box-shadow: 0 0 0 1.5px #E3BC80; }
   .temple-hub .temple-station-pin::after { content: none; }
