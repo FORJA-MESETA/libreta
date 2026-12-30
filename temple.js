@@ -15,7 +15,7 @@
   const STATION_ZOOM_MS = 260;
   const STATION_ZOOM_WATCHDOG_MS = 520;
   const DUST_COUNT = 40;
-  const LAVA_SPARK_COUNT = 18;
+  const LAVA_SPARK_COUNT = 48;
   const LAVA_BASIN_SPARK_COUNT = 8;
   const LAVA_IMG_RATIO = 1344 / 756;
   const MAX_DPR = 1.5;
@@ -228,6 +228,7 @@
   let templeDustCtx = null;
   let templeLavaCanvas = null;
   let templeLavaCtx = null;
+  const magmaCanvas = document.getElementById('temple-magma-canvas');
 
   let templeOpen = false;
   let isZooming = false;
@@ -351,21 +352,23 @@
     let ny = 0.8;
     let scale = 1.0;
 
-    if (index < 5) {
+    // Reparto de las chispas entre fosos, cuencas y rejilla: de 18 en 18
+    const zone = index % 18;
+    if (zone < 5) {
       const pt = quadPoint(LAVA_TRENCHES.leftFg, 0.14 + Math.random() * 0.72, 0.08 + Math.random() * 0.86);
       nx = pt[0];
       ny = pt[1];
       scale = 0.95 + Math.random() * 0.45;
-    } else if (index < 10) {
+    } else if (zone < 10) {
       const pt = quadPoint(LAVA_TRENCHES.rightFg, 0.14 + Math.random() * 0.72, 0.08 + Math.random() * 0.86);
       nx = pt[0];
       ny = pt[1];
       scale = 0.95 + Math.random() * 0.45;
-    } else if (index < 13) {
+    } else if (zone < 13) {
       nx = 0.092 + (Math.random() - 0.5) * 0.044;
       ny = 0.59 + (Math.random() - 0.5) * 0.012;
       scale = 0.72 + Math.random() * 0.3;
-    } else if (index < 16) {
+    } else if (zone < 16) {
       nx = 0.908 + (Math.random() - 0.5) * 0.044;
       ny = 0.59 + (Math.random() - 0.5) * 0.012;
       scale = 0.72 + Math.random() * 0.3;
@@ -886,13 +889,16 @@
     ctx.clearRect(0, 0, lavaW, lavaH);
     ctx.globalCompositeOperation = 'lighter';
 
-    renderAmbientBounce(ctx, lavaGeo, tSec);
-    renderRearGrate(ctx, lavaGeo, tSec);
-    renderFarGrate(ctx, lavaGeo.trenches.leftFar, lavaGeo, tSec, 0.0);
-    renderFarGrate(ctx, lavaGeo.trenches.rightFar, lavaGeo, tSec, 2.7);
-    renderForegroundRiver(ctx, lavaGeo.trenches.leftFg, lavaGeo, tSec, 0.0);
-    renderForegroundRiver(ctx, lavaGeo.trenches.rightFg, lavaGeo, tSec, 3.1);
-    renderCascades(ctx, lavaGeo, tSec);
+    // Con la lava de lava.js en marcha, aquí solo quedan las chispas.
+    if (!magmaCanvas?.classList.contains('is-live')) {
+      renderAmbientBounce(ctx, lavaGeo, tSec);
+      renderRearGrate(ctx, lavaGeo, tSec);
+      renderFarGrate(ctx, lavaGeo.trenches.leftFar, lavaGeo, tSec, 0.0);
+      renderFarGrate(ctx, lavaGeo.trenches.rightFar, lavaGeo, tSec, 2.7);
+      renderForegroundRiver(ctx, lavaGeo.trenches.leftFg, lavaGeo, tSec, 0.0);
+      renderForegroundRiver(ctx, lavaGeo.trenches.rightFg, lavaGeo, tSec, 3.1);
+      renderCascades(ctx, lavaGeo, tSec);
+    }
     renderLavaSparks(ctx, lavaGeo, dt, tSec);
 
     ctx.globalCompositeOperation = 'source-over';

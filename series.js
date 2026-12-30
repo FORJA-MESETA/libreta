@@ -84,6 +84,7 @@
     // Un texto como "corporal" no cabe en las series: se queda.
     else if (parseWeights(ex.weight).some((kg) => kg !== null)) ex.weight = '';
     if (list.some((s) => s.reps !== null)) ex.reps = joinValues(list.map((s) => s.reps), ',');
+    else if (saved) ex.reps = ''; // sin apuntar: el objetivo de la rutina no es lo hecho
     return ex;
   }
 

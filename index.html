@@ -10,32 +10,34 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=25">
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=25">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=25">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=25">
-  <link rel="preload" as="image" href="./assets/door-surround.webp?v=25">
-  <link rel="preload" as="image" href="./assets/iron-gate.webp?v=25">
+  <link rel="manifest" href="./manifest.json?v=26">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=26">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=26">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=26">
+  <link rel="preload" as="image" href="./assets/door-surround.webp?v=26">
+  <link rel="preload" as="image" href="./assets/iron-gate.webp?v=26">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=25">
-  <link rel="stylesheet" href="./temple.css?v=25">
-  <link rel="stylesheet" href="./sanctuary.css?v=25">
-  <link rel="stylesheet" href="./hoy.css?v=25">
-  <link rel="stylesheet" href="./gimnasio.css?v=25">
+  <link rel="stylesheet" href="./styles.css?v=26">
+  <link rel="stylesheet" href="./temple.css?v=26">
+  <link rel="stylesheet" href="./sanctuary.css?v=26">
+  <link rel="stylesheet" href="./hoy.css?v=26">
+  <link rel="stylesheet" href="./gimnasio.css?v=26">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./sync-core.js?v=25" defer></script>
-  <script src="./series.js?v=25" defer></script>
-  <script src="./musculos.js?v=25" defer></script>
-  <script src="./ejercicios.js?v=25" defer></script>
-  <script src="./app.js?v=25" defer></script>
-  <script src="./cloud.js?v=25" defer></script>
-  <script src="./fx.js?v=25" defer></script>
-  <script src="./temple.js?v=25" defer></script>
-  <script src="./logo-showcase.js?v=25" defer></script>
+  <script src="./sync-core.js?v=26" defer></script>
+  <script src="./series.js?v=26" defer></script>
+  <script src="./musculos.js?v=26" defer></script>
+  <script src="./ejercicios.js?v=26" defer></script>
+  <script src="./progreso.js?v=26" defer></script>
+  <script src="./app.js?v=26" defer></script>
+  <script src="./cloud.js?v=26" defer></script>
+  <script src="./fx.js?v=26" defer></script>
+  <script src="./temple.js?v=26" defer></script>
+  <script src="./lava.js?v=26" defer></script>
+  <script src="./logo-showcase.js?v=26" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -43,7 +45,7 @@
       <div class="brand-group">
         <button type="button" class="brand-mark forja-logo-anim forja-logo-crest forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img src="./assets/forja-crest.png?v=25" alt="" width="50" height="50" decoding="async">
+          <img src="./assets/forja-crest.png?v=26" alt="" width="50" height="50" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -111,6 +113,7 @@
     <section id="temple-hub" class="temple-hub" aria-label="Sala del gimnasio" hidden>
       <div class="temple-stage">
         <div class="temple-backdrop" aria-hidden="true"></div>
+        <canvas id="temple-magma-canvas" class="temple-magma" aria-hidden="true"></canvas>
         <canvas id="temple-lava-canvas" class="temple-lava-canvas" aria-hidden="true"></canvas>
         <div class="temple-vignette" aria-hidden="true"></div>
         <div class="temple-sunbeam" aria-hidden="true"></div>
@@ -485,6 +488,24 @@
           </div>
         </section>
 
+        <section id="progress-card" class="body-card progress-card" aria-labelledby="progress-title">
+          <div class="body-head">
+            <h2 id="progress-title" class="section-title">Tu progreso</h2>
+            <div class="body-modes" role="group" aria-label="Qué enseña la gráfica">
+              <button type="button" class="body-mode" data-progress-metric="series" aria-pressed="true">Series</button>
+              <button type="button" class="body-mode" data-progress-metric="kilos" aria-pressed="false">Tonelaje</button>
+            </div>
+          </div>
+          <div class="progress-layout">
+            <div class="progress-main">
+              <p id="progress-verdict" class="progress-verdict" aria-live="polite"></p>
+              <div id="progress-chart" class="progress-chart" role="img"></div>
+              <p id="progress-note" class="body-note"></p>
+            </div>
+            <div id="progress-muscles" class="progress-muscles" role="group" aria-label="Ver un músculo en la gráfica"></div>
+          </div>
+        </section>
+
         <section class="month-cal-card" aria-label="Calendario mensual">
           <div class="month-cal-head">
             <button type="button" id="btn-prev-month" class="icon-btn" aria-label="Mes anterior">
@@ -724,7 +745,7 @@
         <button type="button" id="auth-close-btn" class="icon-btn auth-close-btn" aria-label="Cerrar ventana de cuenta">×</button>
         <button type="button" class="auth-hero-logo-shell forja-logo-anim forja-logo-full forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=25" alt="Emblema Forja" width="112" height="112" decoding="async">
+          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=26" alt="Emblema Forja" width="112" height="112" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -952,7 +973,7 @@
         </svg>
         <button type="button" class="forge-intro-emblem-shell forja-logo-anim forja-logo-crest forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=25" alt="" width="176" height="176" aria-hidden="true" decoding="async">
+          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=26" alt="" width="176" height="176" aria-hidden="true" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -995,7 +1016,7 @@
       <div class="showcase-emblem-wrap">
         <div class="showcase-emblem-shell forja-logo-anim forja-logo-full">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="showcase-emblem-img" src="./assets/icon-512.png?v=25" alt="Emblema Forja — Yelmo de Hierro" width="512" height="512" decoding="async">
+          <img class="showcase-emblem-img" src="./assets/icon-512.png?v=26" alt="Emblema Forja — Yelmo de Hierro" width="512" height="512" decoding="async">
           <span class="showcase-metal-glint" aria-hidden="true"></span>
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
