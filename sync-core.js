@@ -36,6 +36,7 @@
   }
 
   function sameContent(a, b) {
+    if (JSON.stringify(a) === JSON.stringify(b)) return true; // lo normal, y mucho más rápido
     return canonical(a) === canonical(b);
   }
 

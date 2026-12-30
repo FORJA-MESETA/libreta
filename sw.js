@@ -1,41 +1,44 @@
-/* Forja Meseta v24 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
+/* Forja Meseta v25 — Service Worker offline real (GitHub Pages /libreta/, scope ./) */
 'use strict';
 
-const CACHE_VERSION = 'forja-shell-v24';
-const RUNTIME_CACHE = 'forja-runtime-v24';
+const CACHE_VERSION = 'forja-shell-v25';
+const RUNTIME_CACHE = 'forja-runtime-v25';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=24',
-  './temple.css?v=24',
-  './sanctuary.css?v=24',
-  './hoy.css?v=24',
-  './sync-core.js?v=24',
-  './series.js?v=24',
-  './app.js?v=24',
-  './cloud.js?v=24',
-  './fx.js?v=24',
-  './temple.js?v=24',
-  './logo-showcase.js?v=24',
-  './manifest.json?v=24',
-  './icon.svg?v=24',
-  './assets/forja-crest.png?v=24',
-  './assets/icon-192.png?v=24',
-  './assets/icon-512.png?v=24',
-  './assets/apple-touch-icon.png?v=24',
-  './assets/door-surround.webp?v=24',
-  './assets/iron-gate.webp?v=24',
-  './assets/iron-chain.webp?v=24',
-  './assets/temple-hall.jpg?v=24',
-  './assets/showcase-lava-bg.jpg?v=24',
+  './styles.css?v=25',
+  './temple.css?v=25',
+  './sanctuary.css?v=25',
+  './hoy.css?v=25',
+  './gimnasio.css?v=25',
+  './sync-core.js?v=25',
+  './series.js?v=25',
+  './musculos.js?v=25',
+  './ejercicios.js?v=25',
+  './app.js?v=25',
+  './cloud.js?v=25',
+  './fx.js?v=25',
+  './temple.js?v=25',
+  './logo-showcase.js?v=25',
+  './manifest.json?v=25',
+  './icon.svg?v=25',
+  './assets/forja-crest.png?v=25',
+  './assets/icon-192.png?v=25',
+  './assets/icon-512.png?v=25',
+  './assets/apple-touch-icon.png?v=25',
+  './assets/door-surround.webp?v=25',
+  './assets/iron-gate.webp?v=25',
+  './assets/iron-chain.webp?v=25',
+  './assets/gym-hall.webp?v=25',
+  './assets/showcase-lava-bg.jpg?v=25',
 ];
 
 const SHELL_HERO_ASSETS = new Set([
   'assets/door-surround.webp',
   'assets/iron-gate.webp',
   'assets/iron-chain.webp',
-  'assets/temple-hall.jpg',
+  'assets/gym-hall.webp',
   'assets/showcase-lava-bg.jpg',
 ]);
 
@@ -46,8 +49,11 @@ const SHELL_EXTRA_FILES = new Set([
   'temple.css',
   'sanctuary.css',
   'hoy.css',
+  'gimnasio.css',
   'sync-core.js',
   'series.js',
+  'musculos.js',
+  'ejercicios.js',
   'app.js',
   'cloud.js',
   'fx.js',
@@ -280,7 +286,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Shell versionado (?v=24 JS/CSS): cache-first con fallback de red.
+  // Shell versionado (?v=25 JS/CSS): cache-first con fallback de red.
   if (
     relPath !== null &&
     url.searchParams.get('v') === '24' &&

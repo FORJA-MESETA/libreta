@@ -74,18 +74,6 @@ body:not(.is-temple-open) .btn-temple-toggle {
     padding: 0;
     width: 40px;
   }
-
-  .temple-toggle-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
 }
 
 /* Barra .tab-nav con 5 botones (Templo + Hoy + Semana + Historial + Ajustes) */
@@ -226,7 +214,7 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: #09080A url('./assets/temple-hall.jpg?v=24') 50% 50% / 100% 100% no-repeat;
+  background: #09080A url('./assets/gym-hall.webp?v=25') 50% 50% / 100% 100% no-repeat;
   opacity: 1;
   pointer-events: none;
 }
@@ -439,7 +427,7 @@ body.is-temple-open #temple-hub {
   height: 129.5%;
   width: clamp(22px, 6.2%, 38px);
   z-index: 3;
-  background: url('./assets/iron-chain.webp?v=24') center bottom / 100% auto repeat-y;
+  background: url('./assets/iron-chain.webp?v=25') center bottom / 100% auto repeat-y;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.72));
   transform: translate3d(-50%, 0, 8px);
   pointer-events: none;
@@ -469,7 +457,7 @@ body.is-temple-open #temple-hub {
 #forge-intro .gate-face-front {
   position: absolute;
   inset: 0;
-  background: #141315 url('./assets/iron-gate.webp?v=24') center / 100% 100% no-repeat;
+  background: #141315 url('./assets/iron-gate.webp?v=25') center / 100% 100% no-repeat;
   transform: translateZ(0px);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -547,7 +535,7 @@ body.is-temple-open #temple-hub {
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: url('./assets/door-surround.webp?v=24') center / 100% 100% no-repeat;
+  background: url('./assets/door-surround.webp?v=25') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 
@@ -745,7 +733,7 @@ body.is-temple-open #temple-hub {
   background-color: #0D0B0E;
   background-image:
     linear-gradient(180deg, rgba(8, 8, 12, 0.56) 0%, rgba(8, 8, 12, 0.14) 40%, rgba(8, 8, 12, 0.86) 100%),
-    url('./assets/temple-hall.jpg?v=24');
+    url('./assets/gym-hall.webp?v=25');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;
@@ -837,22 +825,6 @@ body.is-temple-open #temple-hub {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.24rem;
-}
-
-.temple-eyebrow {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #F2C96B;
-  background: rgba(10, 10, 14, 0.8);
-  border-left: 2px solid #EF4B3E;
-  padding: 0.2rem 0.56rem;
-  border-radius: var(--radius-xs);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .temple-title {
@@ -972,24 +944,6 @@ body.is-temple-open #temple-hub {
   flex-wrap: wrap;
   gap: 0.16rem 0.42rem;
   min-width: 0;
-}
-
-.temple-station-kicker {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.18;
-  text-transform: uppercase;
-  color: #F0C45C;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-}
-
-[data-theme="light"] .temple-station-kicker,
-[data-palette="tiza"] .temple-station-kicker {
-  color: var(--gold);
 }
 
 .temple-station-badge {
@@ -1155,7 +1109,7 @@ body.is-temple-open #temple-hub {
     border-top: 0;
   }
 
-  /* Coordenadas exactas sobre temple-hall.jpg v15 (1344x756 HD lava) */
+  /* Coordenadas exactas sobre gym-hall.webp v15 (1344x756 HD lava) */
   .temple-station[data-station="quick"]     { --st-x: 12%; --st-y: 70%; }
   .temple-station[data-station="hoy"]       { --st-x: 28%; --st-y: 52%; }
   .temple-station[data-station="semana"]    { --st-x: 50%; --st-y: 46%; }
@@ -1256,11 +1210,6 @@ body.is-temple-open #temple-hub {
     background: rgba(12, 11, 15, 0.88);
     color: #F4F1EB;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  }
-
-  [data-theme="light"] .temple-station-kicker,
-  [data-palette="tiza"] .temple-station-kicker {
-    color: #F2C96B;
   }
 
   [data-theme="light"] .temple-station-badge,
@@ -1413,11 +1362,6 @@ body.is-temple-open #temple-hub {
     gap: 0.16rem;
   }
 
-  .temple-station-kicker {
-    font-size: 0.57rem;
-    letter-spacing: 0.06em;
-  }
-
   .temple-station-name {
     font-size: 0.84rem;
   }
@@ -1447,12 +1391,6 @@ body.is-temple-open #temple-hub {
   .temple-station-pin::after {
     animation: none !important;
     transform: none !important;
-  }
-
-  .temple-eyebrow {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: rgba(10, 10, 14, 0.94);
   }
 
   #forge-intro .door-scene,

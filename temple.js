@@ -1357,10 +1357,10 @@
 
     const hoyLabel =
       todaySets > 0
-        ? `${activeSplitLabel} · ${todaySets}s`
+        ? `${activeSplitLabel} · ${todaySets} series hoy`
         : activeSplitLabel;
 
-    const quickLabel = todaySets > 0 ? `Exprés · ${todaySets}s` : 'Exprés · 0s';
+    const quickLabel = 'Apunta series sueltas';
 
     const totalSessions = sessions.length;
     const rankText =
@@ -1388,7 +1388,7 @@
       if (rankText) {
         parts.push(rankTitle ? `Rango ${rankText} · ${rankTitle}` : `Rango ${rankText}`);
       }
-      parts.push(/\b7d\b/i.test(semanaLabel) ? semanaLabel : `${semanaLabel} (7d)`);
+      parts.push(semanaLabel);
       if (weekSessions > 0) {
         parts.push(`${weekSessions} ${weekSessions === 1 ? 'sesión' : 'sesiones'}`);
       }
@@ -1749,6 +1749,7 @@
       if (isBlockedByAuthOrDialog()) return;
       openTemple({ focusFirst: true, deferBadges: true });
     });
+    window.addEventListener('forja:workout-resumed', () => closeTemple());
     window.addEventListener('forja:intro-skipped', () => {
       if (isBlockedByAuthOrDialog()) return;
       openTemple({ focusFirst: true, deferBadges: true });
@@ -1759,7 +1760,7 @@
       if (templeOpen && !isIntroEntering()) {
         refreshTempleBadges();
       } else {
-        scheduleTempleBadgeRefresh();
+        badgesDirty = true; // se recalculan al abrir el Templo
       }
     });
     window.addEventListener('forja:cloud-loaded', scheduleTempleBadgeRefresh);

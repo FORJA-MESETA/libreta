@@ -751,8 +751,7 @@
 
   function handleLocalStateSaved() {
     if (applyingCloud) return;
-    const localState = readLocalState();
-    if (!isNonEmptyNotebookState(localState)) return;
+    if (!localStorage.getItem(STORAGE_KEY)) return;
 
     const meta = readSyncMeta();
     writeSyncMeta({
@@ -1238,7 +1237,19 @@
       const rememberSaved = localStorage.getItem(REMEMBER_KEY);
       const shouldRemember = rememberSaved !== '0';
       if (els.rememberInput) els.rememberInput.checked = shouldRemember;
-      authStorage = shouldRemember ? window.localStorage : window.sessionStorage;
+      authStorage = {
+        getItem: (key) => localStorage.getItem(key) ?? sessionStorage.getItem(key),
+        // Se mira la casilla al guardar: vale para este mismo inicio de sesión, no para el siguiente.
+        setItem: (key, value) => {
+          const remember = localStorage.getItem(REMEMBER_KEY) !== '0';
+          (remember ? sessionStorage : localStorage).removeItem(key);
+          (remember ? localStorage : sessionStorage).setItem(key, value);
+        },
+        removeItem: (key) => {
+          localStorage.removeItem(key);
+          sessionStorage.removeItem(key);
+        },
+      };
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
         auth: {
           persistSession: true,

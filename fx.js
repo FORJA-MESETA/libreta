@@ -26,10 +26,10 @@
   const DOOR_AUTH_DELAY_MS = 100;
   const INTRO_DECODE_RACE_MS = 180;
   const INTRO_PRELOAD_URLS = [
-    './assets/door-surround.webp?v=24',
-    './assets/iron-gate.webp?v=24',
-    './assets/iron-chain.webp?v=24',
-    './assets/temple-hall.jpg?v=24',
+    './assets/door-surround.webp?v=25',
+    './assets/iron-gate.webp?v=25',
+    './assets/iron-chain.webp?v=25',
+    './assets/gym-hall.webp?v=25',
   ];
 
   const NOISE_BUFFER_SEC = 0.8;
@@ -107,7 +107,7 @@
 
   function isSoundAllowed() {
     const toggle = document.getElementById('sound-toggle');
-    if (toggle && !toggle.checked) return false;
+    if (toggle) return toggle.checked;
 
     const headerBtn = document.getElementById('header-sound-btn');
     if (
@@ -198,11 +198,7 @@
   }
 
   function isKineticRevealsAllowed() {
-    return Boolean(
-      !reducedMotionMQ.matches &&
-        !touchDeviceMQ.matches &&
-        typeof IntersectionObserver === 'function'
-    );
+    return false; // el contenido se ve siempre, sin aparecer al hacer scroll
   }
 
   // ---------------------------------------------------------------------------
@@ -1233,6 +1229,7 @@
   let introEntering = false;
   let introSequenceToken = 0;
   let introNeedsShowAfterAuth = false;
+  let introIsReplay = false;
   let pendingIntroOutcome = null; // 'entered' | 'skipped' | null
   let introHideTimer = 0;
   let introWatchdogTimer = 0;
@@ -1868,6 +1865,14 @@
     }
   }
 
+  // Con un entreno a medias no hay puerta ni sala: se entra directo a él.
+  function resumeWorkoutWithoutDoor() {
+    if (!window.FORJA_API?.resumeWorkout?.()) return false;
+    closeDoorIntro();
+    window.dispatchEvent(new CustomEvent('forja:workout-resumed'));
+    return true;
+  }
+
   function openDoorIntro(options) {
     if (!introEl) introEl = document.getElementById('forge-intro');
     if (!introEl) return;
@@ -1881,6 +1886,8 @@
     }
 
     if (!isReplay && introPhase !== 'closed') return;
+    if (!isReplay && resumeWorkoutWithoutDoor()) return;
+    introIsReplay = isReplay;
     if (isReplay) {
       bindIntroAuthWaiters();
     }
@@ -2102,6 +2109,10 @@
     if (!introEl) return;
 
     bindIntroAuthWaiters();
+    // El entreno a medias puede llegar de la nube con la puerta aún cerrada.
+    window.addEventListener('forja:cloud-loaded', () => {
+      if (introPhase === 'ready' && !introIsReplay && !isBlockedByAuthOrDialog()) resumeWorkoutWithoutDoor();
+    });
 
     if (!isBlockedByAuthOrDialog()) {
       openDoorIntro();

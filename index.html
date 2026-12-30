@@ -5,59 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Forja Meseta</title>
   <meta name="description" content="Hierro, músculo y testosterona pura. Cuaderno de guerra y sobrecarga brutal · Forja Meseta.">
-  <meta name="theme-color" content="#09090B">
+  <meta name="theme-color" content="#0F0E0D">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Forja">
 
-  <link rel="manifest" href="./manifest.json?v=24">
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=24">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=24">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=24">
-  <link rel="preload" as="image" href="./assets/door-surround.webp?v=24">
-  <link rel="preload" as="image" href="./assets/iron-gate.webp?v=24">
+  <link rel="manifest" href="./manifest.json?v=25">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=25">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=25">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=25">
+  <link rel="preload" as="image" href="./assets/door-surround.webp?v=25">
+  <link rel="preload" as="image" href="./assets/iron-gate.webp?v=25">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./styles.css?v=24">
-  <link rel="stylesheet" href="./temple.css?v=24">
-  <link rel="stylesheet" href="./sanctuary.css?v=24">
-  <link rel="stylesheet" href="./hoy.css?v=24">
+  <link rel="stylesheet" href="./styles.css?v=25">
+  <link rel="stylesheet" href="./temple.css?v=25">
+  <link rel="stylesheet" href="./sanctuary.css?v=25">
+  <link rel="stylesheet" href="./hoy.css?v=25">
+  <link rel="stylesheet" href="./gimnasio.css?v=25">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" defer></script>
-  <script src="./sync-core.js?v=24" defer></script>
-  <script src="./series.js?v=24" defer></script>
-  <script src="./app.js?v=24" defer></script>
-  <script src="./cloud.js?v=24" defer></script>
-  <script src="./fx.js?v=24" defer></script>
-  <script src="./temple.js?v=24" defer></script>
-  <script src="./logo-showcase.js?v=24" defer></script>
+  <script src="./sync-core.js?v=25" defer></script>
+  <script src="./series.js?v=25" defer></script>
+  <script src="./musculos.js?v=25" defer></script>
+  <script src="./ejercicios.js?v=25" defer></script>
+  <script src="./app.js?v=25" defer></script>
+  <script src="./cloud.js?v=25" defer></script>
+  <script src="./fx.js?v=25" defer></script>
+  <script src="./temple.js?v=25" defer></script>
+  <script src="./logo-showcase.js?v=25" defer></script>
 </head>
 <body>
-  <div id="room-backdrop" class="room-backdrop" data-room="hoy" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0">
-    <div class="room-layer room-layer-hoy is-active"></div>
-    <div class="room-layer room-layer-semana"></div>
-    <div class="room-layer room-layer-historial"></div>
-    <div class="room-layer room-layer-ajustes"></div>
-    <div class="room-scrim"></div>
-    <div id="room-light-rays" class="room-light-rays"></div>
-  </div>
-  <div id="cursor-glow" class="cursor-glow" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></div>
-  <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2"></canvas>
   <div class="app-shell">
     <header class="app-header">
       <div class="brand-group">
         <button type="button" class="brand-mark forja-logo-anim forja-logo-crest forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img src="./assets/forja-crest.png?v=24" alt="" width="50" height="50" decoding="async">
+          <img src="./assets/forja-crest.png?v=25" alt="" width="50" height="50" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
         </button>
         <div>
           <h1 class="brand-title">Forja Meseta</h1>
-          <p class="brand-subtitle">HIERRO · MÚSCULO · TESTOSTERONA</p>
           <p id="header-today-label" class="header-date">Cargando…</p>
         </div>
       </div>
@@ -73,9 +65,9 @@
 
     <nav class="tab-nav" aria-label="Navegación principal">
       <span id="tab-active-indicator" class="tab-active-indicator" aria-hidden="true"></span>
-      <button class="tab-btn tab-btn-temple" id="tab-btn-temple" type="button" aria-label="Volver al Templo interactivo">
+      <button class="tab-btn tab-btn-temple" id="tab-btn-temple" type="button" aria-label="Volver a la sala del gimnasio">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M6 20V10a6 6 0 0 1 12 0v10"/><path d="M9.5 20v-7.5a2.5 2.5 0 0 1 5 0V20"/></svg>
-        <span>Templo</span>
+        <span>Gimnasio</span>
       </button>
       <button class="tab-btn is-active" type="button" data-tab="hoy" aria-controls="view-hoy" aria-selected="true">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -116,7 +108,7 @@
       </button>
     </nav>
 
-    <section id="temple-hub" class="temple-hub" aria-label="Vista Templo — Navegación del gimnasio" hidden>
+    <section id="temple-hub" class="temple-hub" aria-label="Sala del gimnasio" hidden>
       <div class="temple-stage">
         <div class="temple-backdrop" aria-hidden="true"></div>
         <canvas id="temple-lava-canvas" class="temple-lava-canvas" aria-hidden="true"></canvas>
@@ -126,16 +118,14 @@
         <canvas id="temple-dust-canvas" class="temple-dust-canvas" aria-hidden="true"></canvas>
 
         <div class="temple-stage-header">
-          <span class="temple-eyebrow">NAVE CENTRAL · ELIGE TU ESTACIÓN</span>
-          <h2 class="temple-title">Santuario del Hierro</h2>
+          <h2 class="temple-title">El gimnasio</h2>
         </div>
 
-        <div class="temple-stations" role="group" aria-label="Estaciones del Templo">
+        <div class="temple-stations" role="group" aria-label="Aparatos del gimnasio">
           <button type="button" class="temple-station" data-station="hoy">
             <span class="temple-station-pin" aria-hidden="true"></span>
             <span class="temple-station-card">
               <span class="temple-station-top">
-                <span class="temple-station-kicker">Press de Banca</span>
                 <span class="temple-station-badge" data-temple-badge="hoy">Listo</span>
               </span>
               <span class="temple-station-name">Hoy</span>
@@ -147,7 +137,6 @@
             <span class="temple-station-pin" aria-hidden="true"></span>
             <span class="temple-station-card">
               <span class="temple-station-top">
-                <span class="temple-station-kicker">Rack Express</span>
                 <span class="temple-station-badge" data-temple-badge="quick">Rápido</span>
               </span>
               <span class="temple-station-name">Modo rápido</span>
@@ -159,10 +148,9 @@
             <span class="temple-station-pin" aria-hidden="true"></span>
             <span class="temple-station-card">
               <span class="temple-station-top">
-                <span class="temple-station-kicker">Pizarra de Acero</span>
                 <span class="temple-station-badge" data-temple-badge="semana">0 series</span>
               </span>
-              <span class="temple-station-name">Semana (7d)</span>
+              <span class="temple-station-name">Semana</span>
               <span class="temple-station-desc">Balance, gráficos y calendario</span>
             </span>
           </button>
@@ -171,10 +159,9 @@
             <span class="temple-station-pin" aria-hidden="true"></span>
             <span class="temple-station-card">
               <span class="temple-station-top">
-                <span class="temple-station-kicker">Muro de Récords</span>
                 <span class="temple-station-badge" data-temple-badge="historial">0 ses.</span>
               </span>
-              <span class="temple-station-name">Historial y PRs</span>
+              <span class="temple-station-name">Historial</span>
               <span class="temple-station-desc">Diario completo y mejores 1RM</span>
             </span>
           </button>
@@ -183,10 +170,9 @@
             <span class="temple-station-pin" aria-hidden="true"></span>
             <span class="temple-station-card">
               <span class="temple-station-top">
-                <span class="temple-station-kicker">Armería</span>
                 <span class="temple-station-badge" data-temple-badge="ajustes">Config</span>
               </span>
-              <span class="temple-station-name">Ajustes y Splits</span>
+              <span class="temple-station-name">Ajustes</span>
               <span class="temple-station-desc">Rutinas, objetivos, paletas y copias</span>
             </span>
           </button>
@@ -197,7 +183,7 @@
         <p id="temple-live-summary" class="temple-live-summary" aria-live="polite">Cargando resumen de tu ciclo…</p>
         <div class="temple-dock-actions">
           <button type="button" id="btn-temple-replay-door" class="btn btn-ghost btn-sm temple-dock-btn">Repetir puerta</button>
-          <button type="button" id="btn-temple-enter-hoy" class="btn btn-primary btn-sm temple-dock-btn">Ir directo a Hoy →</button>
+          <button type="button" id="btn-temple-enter-hoy" class="btn btn-primary btn-sm temple-dock-btn">Ir a Hoy</button>
         </div>
       </footer>
     </section>
@@ -346,27 +332,24 @@
         <dialog id="add-exercise-dialog" class="exercise-dialog" aria-labelledby="dialog-title">
           <form method="dialog" id="exercise-form" class="dialog-form" novalidate>
             <div class="dialog-head">
-              <h3 id="dialog-title" class="dialog-title">Añadir ejercicio</h3>
+              <h3 id="dialog-title" class="dialog-title" tabindex="-1" autofocus>Añadir ejercicio</h3>
             </div>
 
             <div class="form-grid">
               <div class="form-field form-field-full">
-                <label for="ex-preset-select" class="field-label">Biblioteca rápida</label>
-                <select id="ex-preset-select" class="select-input">
-                  <option value="">— Elegir de la biblioteca (o escribe abajo) —</option>
-                </select>
-              </div>
-
-              <div class="form-field form-field-full">
-                <label for="ex-name" class="field-label">Nombre del ejercicio</label>
-                <input type="text" id="ex-name" class="text-input" placeholder="Ej. Jalón al pecho neutro" required>
+                <label for="ex-name" class="field-label">Ejercicio</label>
+                <input type="search" id="ex-name" class="text-input" placeholder="Busca o escribe el tuyo" autocomplete="off" enterkeyhint="done" required>
+                <div id="ex-finder" class="ex-finder">
+                  <div id="ex-filters" class="ex-filters" role="group" aria-label="Filtrar por músculo"></div>
+                  <div id="ex-results" class="ex-results" role="group" aria-label="Ejercicios"></div>
+                </div>
               </div>
 
               <div class="form-field form-field-full">
                 <label for="ex-muscle" class="field-label">Músculo directo</label>
                 <select id="ex-muscle" class="select-input" required>
-                  <option value="espalda">Espalda ⭐</option>
-                  <option value="biceps">Bíceps ⭐</option>
+                  <option value="espalda">Espalda</option>
+                  <option value="biceps">Bíceps</option>
                   <option value="pecho">Pecho</option>
                   <option value="deltoide_lat">Deltoide lateral</option>
                   <option value="deltoide_post">Deltoide posterior</option>
@@ -427,13 +410,7 @@
 
       <!-- ==================== SEMANA ==================== -->
       <section class="view" id="view-semana" aria-label="Resumen semanal">
-        <div class="room-banner room-banner-semana" aria-label="Sala de Guerra 7D">
-          <div class="room-banner-content">
-            <span class="room-eyebrow">ESTACIÓN 02 · PIZARRA DE ACERO</span>
-            <h2 class="room-title">SALA DE GUERRA 7D</h2>
-            <p class="room-sub">Volumen directo, calendario vivo y balance por grupo muscular</p>
-          </div>
-        </div>
+        <h2 class="page-title">Semana</h2>
         <div id="window-mode-tabs" class="window-mode-tabs" role="tablist" aria-label="Modo de ventana de 7 días">
           <button type="button" class="window-mode-btn is-active" data-window-mode="rolling" role="tab" aria-selected="true">Últimos 7 días</button>
           <button type="button" class="window-mode-btn" data-window-mode="calendar" role="tab" aria-selected="false">Semana L–D</button>
@@ -463,13 +440,50 @@
             <strong id="kpi-sessions" class="kpi-value">0</strong>
           </article>
           <article class="kpi-card kpi-card-priority">
-            <span class="kpi-label">Prioridades ⭐</span>
+            <span class="kpi-label">Prioridades</span>
             <strong id="kpi-priority-sets" class="kpi-value">0</strong>
           </article>
         </div>
 
         <p class="section-meta week-strip-hint">Toca cualquier día (L–D) para editar sus ejercicios o marcar descanso.</p>
         <div id="week-days-strip" class="days-strip" aria-label="Días entrenados en la semana"></div>
+
+        <section id="body-card" class="body-card" aria-labelledby="body-title">
+          <div class="body-head">
+            <h2 id="body-title" class="section-title">Tu cuerpo</h2>
+            <div class="body-modes" role="group" aria-label="Qué enseña la figura">
+              <button type="button" class="body-mode" data-body-mode="fuerza" aria-pressed="true">Fuerza</button>
+              <button type="button" class="body-mode" data-body-mode="volumen" aria-pressed="false">Volumen</button>
+            </div>
+          </div>
+          <form id="body-form" class="body-form" hidden novalidate>
+            <p>Para saber lo fuerte que estás hay que comparar tus marcas con tu peso.</p>
+            <div class="field">
+              <label for="body-weight">Tu peso (kg)</label>
+              <input type="text" id="body-weight" inputmode="decimal" autocomplete="off" maxlength="6">
+            </div>
+            <div class="field">
+              <label for="body-sex">Comparar con</label>
+              <select id="body-sex">
+                <option value="">Elige</option>
+                <option value="m">Hombres</option>
+                <option value="f">Mujeres</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Ver mi fuerza</button>
+          </form>
+          <div class="body-layout">
+            <div class="body-stage">
+              <div id="body-figures" class="body-figures"></div>
+              <ul id="body-legend" class="body-legend"></ul>
+            </div>
+            <div class="body-side">
+              <div id="body-detail" class="body-detail" aria-live="polite"></div>
+              <div id="body-list" class="body-list" role="group" aria-label="Músculos"></div>
+              <p class="body-note" id="body-note"></p>
+            </div>
+          </div>
+        </section>
 
         <section class="month-cal-card" aria-label="Calendario mensual">
           <div class="month-cal-head">
@@ -549,17 +563,7 @@
 
       <!-- ==================== HISTORIAL ==================== -->
       <section class="view" id="view-historial" aria-label="Historial de sesiones">
-        <div class="room-banner room-banner-historial" aria-label="Archivo del Hierro">
-          <div class="room-banner-content">
-            <span class="room-eyebrow">ESTACIÓN 03 · MURO DE RÉCORDS</span>
-            <h2 class="room-title">ARCHIVO DEL HIERRO</h2>
-            <p class="room-sub">Diario de sesiones, cargas históricas y tus mejores 1RM</p>
-          </div>
-        </div>
-        <div class="section-head">
-          <h2 class="section-title">Historial</h2>
-          <span class="section-meta">Entradas guardadas</span>
-        </div>
+        <h2 class="page-title">Historial</h2>
 
         <div id="history-filter-bar" class="filter-bar" role="group" aria-label="Filtrar sesiones por día">
           <button type="button" class="filter-btn is-active" data-history-filter="all">Todas</button>
@@ -575,17 +579,10 @@
 
       <!-- ==================== AJUSTES ==================== -->
       <section class="view" id="view-ajustes" aria-label="Ajustes y respaldo">
-        <div class="room-banner room-banner-ajustes" aria-label="Banco de Forja">
-          <div class="room-banner-content">
-            <span class="room-eyebrow">ESTACIÓN 04 · ARMERÍA</span>
-            <h2 class="room-title">BANCO DE FORJA</h2>
-            <p class="room-sub">Paletas férricas, splits editables, calculadoras y respaldos</p>
-          </div>
-        </div>
+        <h2 class="page-title">Ajustes</h2>
         <section class="settings-block">
           <div class="section-head">
-            <h2 class="section-title">Paleta Férrica</h2>
-            <span class="section-meta">Acabado y sonido</span>
+            <h2 class="section-title">Aspecto</h2>
           </div>
           <div class="palette-grid" role="group" aria-label="Elegir paleta férrica">
             <button type="button" class="palette-btn is-active" data-palette="hierro">
@@ -611,42 +608,40 @@
           </div>
           <label class="checkbox-row sound-toggle-row" for="sound-toggle">
             <input type="checkbox" id="sound-toggle" checked>
-            <span>Efectos de sonido metálico</span>
+            <span>Sonidos</span>
           </label>
         </section>
 
         <section class="settings-block">
           <div class="section-head">
-            <h2 class="section-title">Mis rutinas (Splits editables)</h2>
-            <span class="section-meta">Plantillas y códigos</span>
+            <h2 class="section-title">Mis rutinas</h2>
           </div>
           <div id="splits-editor" class="splits-editor"></div>
           <div class="data-actions split-editor-actions">
-            <button type="button" id="btn-add-split" class="btn btn-primary btn-sm">+ Nuevo split</button>
-            <button type="button" id="btn-share-split" class="btn btn-ghost btn-sm">Compartir split activo</button>
+            <button type="button" id="btn-add-split" class="btn btn-primary btn-sm">Nueva rutina</button>
+            <button type="button" id="btn-share-split" class="btn btn-ghost btn-sm">Compartir la rutina de hoy</button>
           </div>
           <div class="share-tpl-row">
-            <input type="text" id="input-import-tpl-code" class="text-input" placeholder="Código FM1:… o enlace #tpl=…" aria-label="Código o enlace de plantilla">
-            <button type="button" id="btn-import-tpl-code" class="btn btn-ghost btn-sm">Importar plantilla</button>
+            <input type="text" id="input-import-tpl-code" class="text-input" placeholder="Pega un código o enlace" aria-label="Código o enlace de plantilla">
+            <button type="button" id="btn-import-tpl-code" class="btn btn-ghost btn-sm">Importar</button>
           </div>
         </section>
 
         <section class="settings-block">
           <div class="section-head">
             <h2 class="section-title">Objetivos semanales</h2>
-            <span class="section-meta">Series directas (mín – máx)</span>
+            <span class="section-meta">Series por músculo, mínimo y máximo</span>
           </div>
           <div id="targets-editor" class="targets-editor"></div>
         </section>
 
         <section class="settings-block">
           <div class="section-head">
-            <h2 class="section-title">Copia y datos</h2>
-            <span class="section-meta">LocalStorage</span>
+            <h2 class="section-title">Copias y datos</h2>
           </div>
           <div class="data-actions">
             <button type="button" id="btn-open-onboarding" class="btn btn-ghost">Reconfigurar prioridades y ciclo</button>
-            <button type="button" id="btn-replay-intro" class="btn btn-ghost">Ver intro de la puerta</button>
+            <button type="button" id="btn-replay-intro" class="btn btn-ghost">Ver la puerta</button>
             <button type="button" id="btn-export-json" class="btn btn-ghost">Exportar JSON</button>
             <button type="button" id="btn-import-json" class="btn btn-ghost">Importar JSON</button>
             <input type="file" id="input-import-json" accept="application/json" hidden>
@@ -661,14 +656,14 @@
 
         <section class="settings-block">
           <div class="section-head">
-            <h2 class="section-title">Historial de copias automáticas</h2>
-            <span class="section-meta">Últimas 5 copias</span>
+            <h2 class="section-title">Copias automáticas</h2>
+            <span class="section-meta">Las 5 últimas</span>
           </div>
           <div id="backups-list" class="backups-list"></div>
         </section>
 
         <article class="iron-tools-card" aria-label="Utilidades de Hierro">
-          <h2 class="section-title">Utilidades de Hierro</h2>
+          <h2 class="section-title">Calculadoras</h2>
 
           <div class="tool-block">
             <h3 class="tool-title">Discos por lado</h3>
@@ -690,7 +685,7 @@
           </div>
 
           <div class="tool-block">
-            <h3 class="tool-title">Estimador 1RM (Epley)</h3>
+            <h3 class="tool-title">Máximo a una repetición</h3>
             <div class="tool-row">
               <label class="form-field">
                 <span class="field-label">Peso (kg)</span>
@@ -706,7 +701,7 @@
         </article>
 
         <article class="doctrine-card">
-          <h2 class="doctrine-title">Doctrina rápida · La Meseta</h2>
+          <h2 class="doctrine-title">Cómo se cuenta y se progresa</h2>
           <ul class="doctrine-list">
             <li><strong>Conteo estricto:</strong> <code>1,0</code> serie directa · <code>0,0</code> indirecta (sin contar medias series para no inflar volumen basura).</li>
             <li><strong>Principio de la Meseta (Pelland 2026):</strong> más volumen produce más hipertrofia, pero con <strong>rendimientos decrecientes</strong>; las primeras series generan el grueso del estímulo y el exceso dispara la fatiga antes que el crecimiento.</li>
@@ -729,13 +724,13 @@
         <button type="button" id="auth-close-btn" class="icon-btn auth-close-btn" aria-label="Cerrar ventana de cuenta">×</button>
         <button type="button" class="auth-hero-logo-shell forja-logo-anim forja-logo-full forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=24" alt="Emblema Forja" width="112" height="112" decoding="async">
+          <img class="auth-hero-plate auth-hero-logo" src="./assets/icon-512.png?v=25" alt="Emblema Forja" width="112" height="112" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
         </button>
-        <h3 id="auth-dialog-title" class="auth-hero-title">FORJA MESETA</h3>
-        <p class="auth-hero-sub">TEMPLO PRIVADO · HIERRO, MÚSCULO &amp; POTENCIA</p>
+        <h3 id="auth-dialog-title" class="auth-hero-title">Forja Meseta</h3>
+        <p class="auth-hero-sub">Tu libreta, en todos tus dispositivos</p>
       </div>
 
       <div id="auth-logged-out">
@@ -941,7 +936,7 @@
         </div>
         <div class="door-surround"></div>
       </div>
-      <video id="intro-video-slot" class="door-video-slot" hidden playsinline muted preload="none" poster="./assets/door-surround.webp?v=24" aria-hidden="true"></video>
+      <video id="intro-video-slot" class="door-video-slot" hidden playsinline muted preload="none" aria-hidden="true"></video>
       <canvas id="intro-embers-canvas" class="intro-embers-canvas" aria-hidden="true"></canvas>
       <div class="door-crest-wrap">
         <svg class="forge-intro-ring" width="236" height="236" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -957,7 +952,7 @@
         </svg>
         <button type="button" class="forge-intro-emblem-shell forja-logo-anim forja-logo-crest forja-logo-trigger" data-logo-showcase="true" aria-label="Activar cinemática del emblema Forja" title="Ver emblema Forja">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=24" alt="" width="176" height="176" aria-hidden="true" decoding="async">
+          <img class="forge-intro-plate forge-intro-emblem" src="./assets/forja-crest.png?v=25" alt="" width="176" height="176" aria-hidden="true" decoding="async">
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
@@ -979,14 +974,11 @@
       </div>
     </div>
     <div class="door-ui">
-      <span class="door-kicker">SANTUARIO DEL ACERO · SOLO HIERRO PESADO</span>
-      <h2 id="forge-intro-title" class="forge-intro-wordmark">FORJA MESETA</h2>
-      <p class="forge-intro-sub">HIERRO · MÚSCULO · TESTOSTERONA</p>
+      <h2 id="forge-intro-title" class="forge-intro-wordmark">Forja Meseta</h2>
       <div class="door-actions">
-        <button type="button" id="btn-intro-enter" class="btn btn-primary door-btn-enter">ENTRAR AL TEMPLO</button>
-        <button type="button" id="btn-intro-skip" class="btn btn-ghost door-btn-skip">SALTAR</button>
+        <button type="button" id="btn-intro-enter" class="btn btn-primary door-btn-enter">Subir el portón</button>
+        <button type="button" id="btn-intro-skip" class="btn btn-ghost door-btn-skip">Saltar</button>
       </div>
-      <p class="door-hint">Cruza el portón para cargar la barra o salta directo al hierro</p>
     </div>
   </div>
 
@@ -1003,15 +995,14 @@
       <div class="showcase-emblem-wrap">
         <div class="showcase-emblem-shell forja-logo-anim forja-logo-full">
           <span class="forja-fire-aura" aria-hidden="true"></span>
-          <img class="showcase-emblem-img" src="./assets/icon-512.png?v=24" alt="Emblema Forja — Yelmo de Hierro" width="512" height="512" decoding="async">
+          <img class="showcase-emblem-img" src="./assets/icon-512.png?v=25" alt="Emblema Forja — Yelmo de Hierro" width="512" height="512" decoding="async">
           <span class="showcase-metal-glint" aria-hidden="true"></span>
           <span class="forja-fire-sheen" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-l" aria-hidden="true"></span>
           <span class="forja-eye forja-eye-r" aria-hidden="true"></span>
         </div>
       </div>
-      <h2 id="logo-showcase-title" class="showcase-title">SANTUARIO DEL HIERRO</h2>
-      <p class="showcase-sub">HIERRO · MÚSCULO · TESTOSTERONA</p>
+      <h2 id="logo-showcase-title" class="showcase-title">Forja Meseta</h2>
       <p class="showcase-hint"><span class="hint-desktop">Pulsa en cualquier lugar o Esc para volver</span><span class="hint-touch">Toca en cualquier lugar para volver</span></p>
     </div>
   </dialog>

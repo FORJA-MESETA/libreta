@@ -181,99 +181,6 @@ body.is-temple-open #room-backdrop {
   opacity: 1;
 }
 
-.room-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(10, 10, 14, 0.62) 0%, rgba(8, 8, 12, 0.84) 100%),
-    linear-gradient(180deg, rgba(10, 10, 14, 0.70) 0%, rgba(10, 10, 14, 0.62) 42%, rgba(8, 8, 12, 0.84) 100%);
-  transition: background 0.32s var(--ease);
-}
-
-[data-palette="bronce"] .room-scrim {
-  background:
-    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(16, 11, 8, 0.62) 0%, rgba(10, 7, 5, 0.84) 100%),
-    linear-gradient(180deg, rgba(16, 11, 8, 0.70) 0%, rgba(14, 10, 7, 0.62) 42%, rgba(10, 7, 5, 0.84) 100%);
-}
-
-[data-palette="titanio"] .room-scrim {
-  background:
-    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(7, 12, 20, 0.62) 0%, rgba(5, 8, 14, 0.85) 100%),
-    linear-gradient(180deg, rgba(7, 12, 20, 0.70) 0%, rgba(6, 10, 17, 0.62) 42%, rgba(5, 8, 14, 0.85) 100%);
-}
-
-[data-palette="oro"] .room-scrim {
-  background:
-    radial-gradient(ellipse 84% 72% at 50% 24%, rgba(14, 11, 5, 0.62) 0%, rgba(9, 7, 3, 0.85) 100%),
-    linear-gradient(180deg, rgba(14, 11, 5, 0.70) 0%, rgba(12, 9, 4, 0.62) 42%, rgba(9, 7, 3, 0.85) 100%);
-}
-
-/* Paleta Tiza: velo arquitectónico cálido de piedra caliza y galería luminosa */
-[data-theme="light"] .room-scrim,
-[data-palette="tiza"] .room-scrim {
-  background:
-    radial-gradient(ellipse 86% 74% at 50% 20%, rgba(244, 239, 230, 0.84) 0%, rgba(237, 231, 220, 0.90) 100%),
-    linear-gradient(180deg, rgba(244, 239, 230, 0.86) 0%, rgba(241, 236, 226, 0.84) 44%, rgba(237, 231, 220, 0.90) 100%);
-}
-
-/* Haces diagonales cálidos del tragaluz sobre la cámara */
-.room-light-rays {
-  position: absolute;
-  inset: -12% -6%;
-  z-index: 2;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: 0.56;
-  background:
-    linear-gradient(
-      118deg,
-      transparent 16%,
-      rgba(245, 188, 92, 0.08) 28%,
-      rgba(255, 226, 162, 0.16) 36%,
-      rgba(235, 130, 52, 0.06) 44%,
-      transparent 56%,
-      rgba(245, 196, 110, 0.07) 66%,
-      rgba(255, 230, 174, 0.12) 72%,
-      transparent 82%
-    ),
-    radial-gradient(ellipse 52% 34% at 50% 0%, rgba(255, 220, 154, 0.16) 0%, transparent 72%);
-  will-change: opacity, transform;
-}
-
-[data-palette="titanio"] .room-light-rays {
-  background:
-    linear-gradient(
-      118deg,
-      transparent 16%,
-      rgba(40, 194, 216, 0.08) 28%,
-      rgba(176, 238, 255, 0.16) 36%,
-      rgba(40, 194, 216, 0.06) 44%,
-      transparent 56%,
-      rgba(138, 232, 248, 0.07) 66%,
-      rgba(194, 242, 255, 0.12) 72%,
-      transparent 82%
-    ),
-    radial-gradient(ellipse 52% 34% at 50% 0%, rgba(162, 232, 252, 0.16) 0%, transparent 72%);
-}
-
-[data-theme="light"] .room-light-rays,
-[data-palette="tiza"] .room-light-rays {
-  mix-blend-mode: soft-light;
-  opacity: 0.42;
-  background:
-    linear-gradient(
-      118deg,
-      transparent 18%,
-      rgba(255, 248, 232, 0.36) 32%,
-      rgba(255, 232, 182, 0.44) 38%,
-      transparent 52%,
-      rgba(255, 245, 220, 0.28) 68%,
-      transparent 80%
-    );
-}
-
 /* --------------------------------------------------------------------------
    4. Shell Esculpido, Cabecera y Barra de Pestañas en Vidrio Ahumado
    -------------------------------------------------------------------------- */
@@ -333,8 +240,7 @@ body:not(.is-temple-open) .tab-nav .tab-btn.is-active {
 /* --------------------------------------------------------------------------
    5. Banners Cinematográficos de Sala (.room-banner en las 4 pestañas)
    -------------------------------------------------------------------------- */
-.room-banner,
-.hero-banner.room-banner-hoy {
+.room-banner {
   position: relative;
   min-height: 134px;
   width: 100%;
@@ -363,153 +269,6 @@ body:not(.is-temple-open) .tab-nav .tab-btn.is-active {
   background-size: cover;
   background-repeat: no-repeat;
   transition: transform 0.65s cubic-bezier(0.22, 0.85, 0.3, 1);
-}
-
-.room-banner-hoy::before,
-[data-theme="light"] .room-banner-hoy::before,
-[data-palette="tiza"] .room-banner-hoy::before {
-  background:
-    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(230, 59, 46, 0.22) 100%),
-    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
-    url('./assets/room-hoy.jpg') center / cover no-repeat;
-}
-
-.room-banner-semana::before,
-[data-theme="light"] .room-banner-semana::before,
-[data-palette="tiza"] .room-banner-semana::before {
-  background:
-    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(84, 164, 234, 0.22) 100%),
-    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
-    url('./assets/room-semana.jpg') center / cover no-repeat;
-}
-
-.room-banner-historial::before,
-[data-theme="light"] .room-banner-historial::before,
-[data-palette="tiza"] .room-banner-historial::before {
-  background:
-    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(229, 175, 62, 0.24) 100%),
-    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
-    url('./assets/room-historial.jpg') center / cover no-repeat;
-}
-
-.room-banner-ajustes::before,
-[data-theme="light"] .room-banner-ajustes::before,
-[data-palette="tiza"] .room-banner-ajustes::before {
-  background:
-    linear-gradient(112deg, rgba(8, 8, 12, 0.92) 14%, rgba(8, 8, 12, 0.64) 54%, rgba(232, 118, 53, 0.22) 100%),
-    linear-gradient(180deg, rgba(8, 8, 12, 0.24) 0%, rgba(8, 8, 12, 0.80) 100%),
-    url('./assets/room-ajustes.jpg') center / cover no-repeat;
-}
-
-.room-banner-content,
-.hero-banner.room-banner-hoy .hero-banner-content {
-  position: static;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  padding: 16px 18px;
-}
-
-.room-banner-content > *,
-.hero-banner.room-banner-hoy .hero-banner-content > * {
-  position: relative;
-  z-index: 3;
-}
-
-/* Filamentos metálicos superior e inferior con destello (sanctuaryGlintSweep en desktop) */
-.room-banner-content::before,
-.hero-banner.room-banner-hoy .hero-banner-content::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 44%;
-  height: 2px;
-  z-index: 4;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--accent) 82%, #FFF2D6) 34%,
-    #FFF6DC 50%,
-    color-mix(in srgb, var(--gold) 86%, #FFF2D6) 66%,
-    transparent 100%
-  );
-  opacity: 0.72;
-  transform: translate3d(62%, 0, 0);
-}
-
-.room-banner-content::after,
-.hero-banner.room-banner-hoy .hero-banner-content::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 38%;
-  height: 1.5px;
-  z-index: 4;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--gold) 76%, #FFFFFF) 50%,
-    transparent 100%
-  );
-  opacity: 0.42;
-  transform: translate3d(80%, 0, 0);
-}
-
-.room-eyebrow,
-.hero-banner.room-banner-hoy .hero-eyebrow,
-[data-theme="light"] .room-eyebrow,
-[data-palette="tiza"] .room-eyebrow,
-[data-theme="light"] .hero-banner.room-banner-hoy .hero-eyebrow,
-[data-palette="tiza"] .hero-banner.room-banner-hoy .hero-eyebrow {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #F2C96B;
-  background: rgba(8, 8, 12, 0.84);
-  padding: 3px 9px;
-  border-radius: var(--radius-xs);
-  border-left: 2.5px solid #EF4B3E;
-  margin-bottom: 6px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-.room-title,
-.hero-banner.room-banner-hoy .hero-title,
-[data-theme="light"] .room-title,
-[data-palette="tiza"] .room-title,
-[data-theme="light"] .hero-banner.room-banner-hoy .hero-title,
-[data-palette="tiza"] .hero-banner.room-banner-hoy .hero-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.42rem, 4.8vw, 1.88rem);
-  font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #F7F4EE;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.90);
-}
-
-.room-sub,
-.hero-banner.room-banner-hoy .hero-sub,
-[data-theme="light"] .room-sub,
-[data-palette="tiza"] .room-sub,
-[data-theme="light"] .hero-banner.room-banner-hoy .hero-sub,
-[data-palette="tiza"] .hero-banner.room-banner-hoy .hero-sub {
-  margin: 5px 0 0;
-  font-size: 0.78rem;
-  font-weight: 500;
-  line-height: 1.35;
-  color: rgba(244, 241, 235, 0.90);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.90);
 }
 
 [data-theme="light"] .room-banner,
@@ -1063,17 +822,6 @@ body:not(.is-temple-open) .tab-nav .tab-btn.is-active {
   animation: sanctuaryKineticReveal 0.42s cubic-bezier(0.22, 0.85, 0.3, 1) var(--fx-delay, 0ms) backwards;
 }
 
-/* Contrato opt-in .fx-reveal-ready con red de seguridad: nunca queda invisible */
-html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
-  animation: sanctuaryKineticReveal 0.44s cubic-bezier(0.22, 0.85, 0.3, 1) 0.26s both;
-}
-
-.fx-reveal-ready.is-revealed {
-  opacity: 1;
-  transform: none;
-  animation: sanctuaryKineticReveal 0.4s cubic-bezier(0.22, 0.85, 0.3, 1) var(--fx-delay, 0ms) backwards;
-}
-
 @keyframes sanctuaryViewIn {
   0% {
     opacity: 0;
@@ -1192,14 +940,8 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
       inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
-  .room-banner,
-  .hero-banner.room-banner-hoy {
+  .room-banner {
     min-height: 152px;
-  }
-
-  .room-banner-content,
-  .hero-banner.room-banner-hoy .hero-banner-content {
-    padding: 20px 22px;
   }
 
   .kpi-grid {
@@ -1278,21 +1020,6 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
 
   .room-layer.is-active {
     animation-play-state: running;
-  }
-
-  .room-light-rays {
-    animation: sanctuaryRaysDrift 14s ease-in-out infinite;
-  }
-
-  /* Barrido metálico en los filamentos de los 4 banners de sala + zoom al hover */
-  .room-banner-content::before,
-  .hero-banner.room-banner-hoy .hero-banner-content::before {
-    animation: sanctuaryGlintSweep 7.6s cubic-bezier(0.22, 0.85, 0.3, 1) infinite;
-  }
-
-  .room-banner-content::after,
-  .hero-banner.room-banner-hoy .hero-banner-content::after {
-    animation: sanctuaryGlintSweep 9.2s cubic-bezier(0.22, 0.85, 0.3, 1) 3.4s infinite reverse;
   }
 
   .room-banner:hover::before {
@@ -1505,8 +1232,6 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
    11. Fallback Móvil / Táctil (0 Ken Burns, 0 parallax, 0 rayos/polvo, 60fps)
    -------------------------------------------------------------------------- */
 @media (hover: none), (pointer: coarse) {
-  #room-light-rays,
-  .room-light-rays,
   #ambient-canvas,
   #cursor-glow {
     display: none !important;
@@ -1521,10 +1246,6 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
     will-change: auto !important;
   }
 
-  .room-banner-content::before,
-  .room-banner-content::after,
-  .hero-banner.room-banner-hoy .hero-banner-content::before,
-  .hero-banner.room-banner-hoy .hero-banner-content::after,
   .pr-chip::before,
   .rank-badge::before,
   .legend-monogram::before,
@@ -1617,25 +1338,12 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
     -webkit-backdrop-filter: none;
     background: var(--sanctuary-glass-strong);
   }
-
-  .room-eyebrow,
-  .hero-banner.room-banner-hoy .hero-eyebrow,
-  [data-theme="light"] .room-eyebrow,
-  [data-palette="tiza"] .room-eyebrow,
-  [data-theme="light"] .hero-banner.room-banner-hoy .hero-eyebrow,
-  [data-palette="tiza"] .hero-banner.room-banner-hoy .hero-eyebrow {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: rgba(8, 8, 12, 0.94);
-  }
 }
 
 /* --------------------------------------------------------------------------
    12. Accesibilidad: prefers-reduced-motion (0 animaciones, 0 ocultos)
    -------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  #room-light-rays,
-  .room-light-rays,
   #ambient-canvas,
   #cursor-glow {
     display: none !important;
@@ -1645,10 +1353,6 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   .room-layer,
   .room-layer.is-active,
   .room-banner::before,
-  .room-banner-content::before,
-  .room-banner-content::after,
-  .hero-banner.room-banner-hoy .hero-banner-content::before,
-  .hero-banner.room-banner-hoy .hero-banner-content::after,
   .view.is-active,
   .progress-fill::after,
   .rank-progress-fill::after,
@@ -1667,10 +1371,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   }
 
   .fx-enter,
-  .fx-animate-in,
-  .fx-reveal-ready,
-  .fx-reveal-ready.is-revealed,
-  html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
+  .fx-animate-in {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
@@ -2132,7 +1833,7 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
 .showcase-bg-temple {
   position: absolute;
   inset: 0;
-  background-image: url('./assets/showcase-lava-bg.jpg?v=24');
+  background-image: url('./assets/showcase-lava-bg.jpg?v=25');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;
@@ -2513,25 +2214,6 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   animation: showcaseTextReveal 0.72s cubic-bezier(0.22, 0.85, 0.3, 1) 0.34s forwards;
 }
 
-.showcase-sub {
-  margin: 0;
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: clamp(0.68rem, 1.7vmin, 0.84rem);
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #F4C872;
-  text-shadow:
-    0 2px 14px rgba(0, 0, 0, 0.95),
-    0 0 24px rgba(0, 0, 0, 0.9);
-  opacity: 0;
-  transform: translate3d(0, 12px, 0);
-}
-
-#logo-showcase.is-active .showcase-sub {
-  animation: showcaseTextReveal 0.72s cubic-bezier(0.22, 0.85, 0.3, 1) 0.52s forwards;
-}
-
 .showcase-hint {
   margin: 0.36rem 0 0;
   font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
@@ -2700,11 +2382,6 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
     letter-spacing: 0.16em;
     padding-inline-start: 0.16em;
   }
-
-  .showcase-sub {
-    font-size: 0.68rem;
-    letter-spacing: 0.13em;
-  }
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -2822,7 +2499,6 @@ html.fx-reveal-armed .fx-reveal-ready:not(.is-revealed) {
   #logo-showcase .showcase-emblem-shell .forja-fire-aura,
   #logo-showcase .showcase-emblem-shell .forja-fire-sheen,
   #logo-showcase .showcase-title,
-  #logo-showcase .showcase-sub,
   #logo-showcase .showcase-hint {
     animation: none !important;
     transition: none !important;
