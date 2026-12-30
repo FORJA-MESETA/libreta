@@ -232,7 +232,7 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
 #forge-intro .door-btn-skip { background: rgba(12, 11, 10, 0.55); border: 1px solid rgba(243, 237, 225, 0.45); color: #F3EDE1; }
 
 /* ---------- Sala: cada aparato es una opción del menú ---------- */
-.temple-hub { --sala: url('./assets/gym-hall.webp?v=24'); }
+.temple-hub { --sala: url('./assets/gym-hall.webp?v=25'); }
 .temple-hub .temple-backdrop { background: #0B0A0A var(--sala) center / cover no-repeat; }
 .temple-hub .temple-vignette { background: linear-gradient(rgba(7, 7, 10, 0.5), transparent 24%, transparent 78%, rgba(7, 7, 10, 0.6)); }
 .temple-hub .temple-spotlight { background: radial-gradient(280px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255, 196, 120, 0.3), transparent 72%); mix-blend-mode: screen; }

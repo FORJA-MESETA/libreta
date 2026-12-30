@@ -1833,7 +1833,7 @@ body:not(.is-temple-open) .tab-nav .tab-btn.is-active {
 .showcase-bg-temple {
   position: absolute;
   inset: 0;
-  background-image: url('./assets/showcase-lava-bg.jpg?v=24');
+  background-image: url('./assets/showcase-lava-bg.jpg?v=25');
   background-position: 50% 50%;
   background-size: cover;
   background-repeat: no-repeat;
