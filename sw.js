@@ -21,6 +21,7 @@ const SHELL_ASSETS = [
   './cloud.js?v=25',
   './fx.js?v=25',
   './temple.js?v=25',
+  './lava.js?v=25',
   './logo-showcase.js?v=25',
   './manifest.json?v=25',
   './icon.svg?v=25',
@@ -60,6 +61,7 @@ const SHELL_EXTRA_FILES = new Set([
   'cloud.js',
   'fx.js',
   'temple.js',
+  'lava.js',
   'logo-showcase.js',
 ]);
 

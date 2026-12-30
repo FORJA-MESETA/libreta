@@ -231,9 +231,23 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
 #forge-intro .door-btn-enter { box-shadow: none; }
 #forge-intro .door-btn-skip { background: rgba(12, 11, 10, 0.55); border: 1px solid rgba(243, 237, 225, 0.45); color: #F3EDE1; }
 
+/* Luz de la lava sobre el marco y el suelo mojado: aviva los brillos del metal, y crece al subir el portón */
+#forge-intro .door-temple-reveal { background: linear-gradient(rgba(14, 8, 5, 0.3), rgba(14, 8, 5, 0.3)), #09080A url('./assets/gym-hall.webp?v=25') 50% 50% / 100% 100% no-repeat; }
+#forge-intro .door-arch-stage::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0.4; mix-blend-mode: color-dodge; background: radial-gradient(ellipse 36% 58% at 50% 84%, rgba(255, 150, 80, 0.26), rgba(200, 96, 44, 0.17) 48%, transparent 78%); }
+#forge-intro.is-ready .door-arch-stage::after { animation: luz-lava 3.4s ease-in-out infinite alternate; }
+#forge-intro.is-entering .door-arch-stage::after { animation: luz-abre 1.6s ease-out forwards; }
+@keyframes luz-lava { from { opacity: 0.32; } to { opacity: 0.55; } }
+@keyframes luz-abre { from { opacity: 0.45; } 45%, 100% { opacity: 1; } }
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) { #forge-intro.is-ready:not(.is-entering) .door-arch-stage::after { animation: none; } }
+
 /* ---------- Sala: cada aparato es una opción del menú ---------- */
-.temple-hub { --sala: url('./assets/gym-hall.webp?v=25'); }
-.temple-hub .temple-backdrop { background: #0B0A0A var(--sala) center / cover no-repeat; }
+.temple-hub { --sala: url('./assets/gym-hall.webp?v=25'); --penumbra: linear-gradient(rgba(14, 8, 5, 0.42), rgba(14, 8, 5, 0.42)); }
+.temple-hub .temple-backdrop { background: var(--penumbra) center / cover, #0B0A0A var(--sala) center / cover no-repeat; }
+/* Lava de lava.js: calca la caja y el movimiento de .temple-backdrop */
+.temple-magma { position: absolute; inset: 0 0 auto; width: 100%; height: clamp(190px, 27vh, 300px); z-index: 1; pointer-events: none; opacity: 0; transform: scale(1.02); }
+.temple-magma.is-live { opacity: 1; transition: opacity 0.4s ease-out, transform 0.28s ease-out; }
+@media (hover: none), (pointer: coarse) { .temple-magma { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .temple-magma { display: none; } }
 .temple-hub .temple-vignette { background: linear-gradient(rgba(7, 7, 10, 0.5), transparent 24%, transparent 78%, rgba(7, 7, 10, 0.6)); }
 .temple-hub .temple-spotlight { background: radial-gradient(280px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255, 196, 120, 0.3), transparent 72%); mix-blend-mode: screen; }
 .temple-hub .temple-title { font-weight: 800; text-transform: uppercase; font-size: clamp(2.1rem, 1.5rem + 2.4vw, 3.5rem); line-height: 1; color: #F3EDE1; }
@@ -247,8 +261,8 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
 @media (max-width: 719.98px), (hover: none), (pointer: coarse) {
   .temple-hub .temple-backdrop { aspect-ratio: auto; min-height: 0; height: clamp(190px, 27vh, 300px); background-position: 50% 50%; }
   .temple-hub .temple-vignette { height: clamp(190px, 27vh, 300px); background: linear-gradient(rgba(10, 9, 8, 0.6), transparent 40%, transparent 82%, #0D0C0B); }
-  /* Aquí no corre el lienzo de lava: un latido de luz, solo opacidad, sobre los fosos y las caídas */
-  .temple-hub .temple-stage::before { content: ""; position: absolute; inset: 0 0 auto; height: clamp(190px, 27vh, 300px); z-index: 2; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(22% 30% at 24% 92%, rgba(255, 110, 30, 0.6), transparent), radial-gradient(22% 30% at 76% 92%, rgba(255, 110, 30, 0.6), transparent), radial-gradient(12% 24% at 7% 56%, rgba(255, 140, 50, 0.6), transparent), radial-gradient(12% 24% at 93% 56%, rgba(255, 140, 50, 0.6), transparent), radial-gradient(20% 12% at 50% 58%, rgba(255, 110, 30, 0.45), transparent); animation: latido 3.6s ease-in-out infinite alternate; }
+  /* Mientras no corre la lava de lava.js: un latido de luz, solo opacidad, sobre los fosos y las caídas */
+  .temple-hub .temple-stage:not(:has(.temple-magma.is-live))::before { content: ""; position: absolute; inset: 0 0 auto; height: clamp(190px, 27vh, 300px); z-index: 2; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(22% 30% at 24% 92%, rgba(255, 110, 30, 0.6), transparent), radial-gradient(22% 30% at 76% 92%, rgba(255, 110, 30, 0.6), transparent), radial-gradient(12% 24% at 7% 56%, rgba(255, 140, 50, 0.6), transparent), radial-gradient(12% 24% at 93% 56%, rgba(255, 140, 50, 0.6), transparent), radial-gradient(20% 12% at 50% 58%, rgba(255, 110, 30, 0.45), transparent); animation: latido 3.6s ease-in-out infinite alternate; }
   .temple-hub .temple-stations { grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.5rem; background: #0D0C0B !important; border: 0 !important; }
   .temple-hub .temple-station {
     align-items: flex-end;
@@ -269,10 +283,11 @@ main .muscle-card.is-empty .status-pill.is-low { color: var(--ink-muted); }
 }
 
 @keyframes latido { from { opacity: 0.25; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .temple-hub .temple-stage::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .temple-hub .temple-stage:not(:has(.temple-magma.is-live))::before { animation: none !important; } }
 
 /* Ratón: la sala entera, y cada aparato se ilumina y se pulsa */
 @media (min-width: 720px) and (hover: hover) and (pointer: fine) {
+  .temple-magma { inset: -3%; width: 106%; height: 106%; transform: scale(1.025) translate3d(calc(var(--tx, 0) * -6px), calc(var(--ty, 0) * -3.5px), 0); }
   .temple-hub .temple-station { --aw: 18vw; --ah: 24vh; }
   .temple-hub .temple-station[data-station="quick"] { --st-x: 11%; --st-y: 69%; --ah: 34vh; --st-shift-x: -50%; align-items: center; }
   .temple-hub .temple-station[data-station="hoy"] { --st-x: 29%; --st-y: 52%; --aw: 15vw; }
