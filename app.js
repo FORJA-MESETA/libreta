@@ -5,6 +5,7 @@
     MAX_SERIES, toNumber, toReps, lowReps, normalizeSeries, fromSummary, getSeries, countDone, updateSummary, estimate1RM, bestSet, suggestSet,
   } = window.FORJA_SERIES;
   const MUSCULOS = window.FORJA_MUSCULOS;
+  const { LIBRARY: EXERCISE_LIBRARY, searchExercises } = window.FORJA_EJERCICIOS;
 
   const STORAGE_KEY = 'libreta_meseta_v1';
   const BACKUPS_KEY = 'forja_backups_v1';
@@ -255,91 +256,6 @@
     { badge: 'IV', title: 'Bestia Olímpica', min: 60, max: 84, nextMin: 85 },
     { badge: 'V', title: 'Leyenda del Hierro', min: 85, max: Infinity, nextMin: null },
   ];
-
-  const EXERCISE_LIBRARY = {
-    espalda: [
-      'Jalón al pecho',
-      'Jalón agarre neutro',
-      'Remo con apoyo de pecho',
-      'Remo con barra',
-      'Remo en polea baja',
-      'Pull-over en polea',
-      'Dominadas',
-    ],
-    biceps: [
-      'Curl en banco inclinado',
-      'Curl barra EZ',
-      'Curl predicador',
-      'Curl martillo',
-      'Curl en polea baja',
-    ],
-    pecho: [
-      'Press inclinado mancuernas',
-      'Press plano barra/máquina',
-      'Press inclinado máquina',
-      'Cruces en polea',
-      'Fondos en paralelas',
-    ],
-    deltoide_lat: [
-      'Elevaciones laterales polea',
-      'Elevaciones laterales mancuernas',
-      'Elevaciones laterales máquina',
-    ],
-    deltoide_post: [
-      'Pájaros / Face pull',
-      'Pájaros en máquina (peck deck inverso)',
-      'Pájaros con mancuernas',
-    ],
-    deltoide_ant: [
-      'Press militar mancuernas',
-      'Press militar barra/máquina',
-      'Elevaciones frontales',
-    ],
-    triceps: [
-      'Extensión tríceps polea',
-      'Extensión sobre la cabeza en polea',
-      'Press francés',
-      'Fondos en banco / máquina',
-    ],
-    cuadriceps: [
-      'Prensa o Sentadilla',
-      'Sentadilla hack',
-      'Extensiones de cuádriceps',
-      'Zancadas / Búlgaras',
-    ],
-    isquios: [
-      'Peso muerto rumano',
-      'Curl femoral tumbado',
-      'Curl femoral sentado',
-      'Hip thrust',
-    ],
-    gemelo: [
-      'Elevación de gemelos de pie',
-      'Elevación de gemelos sentado',
-      'Gemelos en prensa',
-    ],
-    abdomen: [
-      'Crunch en polea',
-      'Elevación de piernas colgado',
-      'Rueda abdominal',
-      'Crunch en máquina',
-    ],
-    antebrazos: [
-      'Curl de muñeca',
-      'Curl inverso barra/Z',
-      'Paseo del granjero',
-    ],
-    trapecio: [
-      'Encogimientos con mancuernas',
-      'Encogimientos en multipower',
-      'Remo al mentón ancho',
-    ],
-    aductores: [
-      'Aductores en máquina',
-      'Sentadilla sumo',
-      'Aducción en polea',
-    ],
-  };
 
   const PLATE_SPECS = [
     { weight: 25, cls: 'p-25', label: '25' },
@@ -1136,7 +1052,9 @@
     dialog: $('#add-exercise-dialog'),
     exerciseForm: $('#exercise-form'),
     dialogTitle: $('#dialog-title'),
-    exPresetSelect: $('#ex-preset-select'),
+    exFinder: $('#ex-finder'),
+    exFilters: $('#ex-filters'),
+    exResults: $('#ex-results'),
     exName: $('#ex-name'),
     exMuscle: $('#ex-muscle'),
     exSets: $('#ex-sets'),
@@ -1387,7 +1305,6 @@
     saveState();
     closeOnboardingDialog();
     populateMuscleSelect();
-    populateExercisePresetSelect();
     renderHeader();
     renderCoachBanner();
     renderExercises();
@@ -2959,24 +2876,30 @@
     ).join('');
   }
 
-  function populateExercisePresetSelect() {
-    if (!els.exPresetSelect) return;
-    const groups = DEFAULT_MUSCLES.map((m) => {
-      const items = EXERCISE_LIBRARY[m.id] || [];
-      if (items.length === 0) return '';
-      const opts = items
-        .map((name) => `<option value="${escapeHtml(m.id)}::${escapeHtml(name)}">${escapeHtml(name)}</option>`)
-        .join('');
-      return `<optgroup label="${escapeHtml(m.name)}${isPriorityMuscle(m.id) ? ' (prioridad)' : ''}">${opts}</optgroup>`;
-    }).join('');
-    els.exPresetSelect.innerHTML = `<option value="">— Elegir de la biblioteca (o escribe abajo) —</option>${groups}`;
+  let exerciseFilter = ''; // músculo elegido en el buscador; vacío = todos
+
+  function ownExercises() {
+    const saved = [...getExerciseIndex().values()].map((list) => list[0].ex);
+    return [...saved, ...getSplits().flatMap((s) => s.exercises)].map(({ name, muscle }) => ({ name, muscle }));
+  }
+
+  function renderExerciseResults(open = true) {
+    els.exFinder.hidden = !open;
+    if (!open) return;
+    const query = els.exName.value;
+    els.exFilters.innerHTML = [{ id: '', name: 'Todos' }, ...DEFAULT_MUSCLES].map((m) => `
+      <button type="button" class="ex-filter" data-ex-filter="${m.id}" aria-pressed="${m.id === exerciseFilter}">${escapeHtml(m.name)}</button>`).join('');
+    const found = searchExercises(query, { muscle: exerciseFilter, own: ownExercises() });
+    els.exResults.innerHTML = found.map((ex) => `
+      <button type="button" class="ex-result" data-ex-name="${escapeHtml(ex.name)}" data-ex-muscle="${escapeHtml(ex.muscle)}">
+        <span>${escapeHtml(ex.name)}</span><small>${ex.own ? 'Tuyo · ' : ''}${escapeHtml(getMuscleById(ex.muscle).name)}</small>
+      </button>`).join('') || `<p class="ex-empty">No está en la lista. Puedes guardarlo como «${escapeHtml(query.trim())}» y elegir su músculo abajo.</p>`;
+    els.exResults.scrollTop = 0;
   }
 
   function openExerciseDialog(exercise = null) {
     if (!els.dialog) return;
     populateMuscleSelect();
-    populateExercisePresetSelect();
-    if (els.exPresetSelect) els.exPresetSelect.value = '';
     // Al editar, las series, los kilos y las repeticiones se cambian en la propia tarjeta.
     for (const input of [els.exSets, els.exWeight, els.exReps]) {
       const field = input?.closest('.form-field');
@@ -3005,8 +2928,11 @@
       if (els.exNotes) els.exNotes.value = '';
     }
 
+    exerciseFilter = '';
+    renderExerciseResults(!exercise);
     openDialog(els.dialog);
-    setTimeout(() => els.exName?.focus(), 40);
+    // En el móvil, abrir el teclado taparía la lista.
+    if (window.matchMedia('(hover: hover)').matches) setTimeout(() => els.exName?.focus(), 40);
   }
 
   function closeExerciseDialog() {
@@ -4654,7 +4580,6 @@
     applyPalette(state.palette);
     renderSoundControls();
     populateMuscleSelect();
-    populateExercisePresetSelect();
     ensureValidCurrentSplit();
     setLogMode(state.logMode || 'exercises', false);
     loadSessionForContext(currentDate, currentSplit);
@@ -5294,17 +5219,23 @@
     });
     els.btnToggleRestDay?.addEventListener('click', toggleRestDay);
 
-    // Quick exercise preset library
-    els.exPresetSelect?.addEventListener('change', (e) => {
-      const raw = e.target.value;
-      if (!raw || !raw.includes('::')) return;
-      const [muscleId, ...nameParts] = raw.split('::');
-      const exName = nameParts.join('::');
-      if (els.exMuscle && VALID_MUSCLE_IDS.has(muscleId)) {
-        els.exMuscle.value = muscleId;
-      }
-      if (els.exName && exName) {
-        els.exName.value = exName;
+    // Buscador de ejercicios
+    els.exName?.addEventListener('input', () => renderExerciseResults());
+    els.exFinder?.addEventListener('click', (e) => {
+      const filter = e.target.closest('[data-ex-filter]');
+      const result = e.target.closest('[data-ex-name]');
+      if (filter) {
+        exerciseFilter = filter.dataset.exFilter;
+        const x = els.exFilters.scrollLeft;
+        renderExerciseResults();
+        els.exFilters.scrollLeft = x;
+        els.exFilters.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+        if (exerciseFilter) els.exMuscle.value = exerciseFilter;
+      } else if (result) {
+        els.exName.value = result.dataset.exName;
+        els.exMuscle.value = result.dataset.exMuscle;
+        renderExerciseResults(false);
+        els.exMuscle.focus({ preventScroll: true });
       }
     });
 
@@ -5865,7 +5796,6 @@
     applyPalette(state.palette);
     renderSoundControls();
     populateMuscleSelect();
-    populateExercisePresetSelect();
     renderLegend(false);
     renderHeader();
     renderTimer();

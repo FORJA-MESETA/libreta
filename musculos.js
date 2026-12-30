@@ -63,11 +63,12 @@
   /* Del nombre escrito al baremo: gana la primera que encaja. Un `null` es a propósito:
      no hay baremo comparable y es mejor no puntuar que puntuar mal. */
   const NAMES = [
-    [/asistid|goma|banda|a una (mano|pierna)|unilateral/, null],
+    [/asistid|goma|banda|a una (mano|pierna)|unilateral|nordico|de pie.*femoral|femoral de pie|bayesian|cosaca|zancada lateral|meadows/, null],
     [/curl.*muneca|muneca.*curl/, 'curlMuneca'],
+    [/inverso.*polea|predicador.*mancuerna|frances.*mancuerna|triceps.*maquina|gemelo.*mancuerna/, null],
     [/curl inverso|curl.*prono/, 'curlInverso'],
     [/(femoral|isquio).*sentad/, 'femoralSentado'],
-    [/femoral|curl nordico/, 'femoralTumbado'],
+    [/femoral/, 'femoralTumbado'],
     [/curl.*(predicador|scott)/, 'curlPredicador'],
     [/martillo.*polea|polea.*martillo|curl.*spider|curl arana/, null],
     [/martillo/, 'curlMartillo'],
@@ -84,7 +85,7 @@
     [/lateral.*maquina/, 'lateralMaquina'],
     [/elevacion.*lateral/, 'lateral'],
     [/frontal|landmine|arnold|kelso/, null],
-    [/remo.*(menton|mancuerna|invertido|serrucho)/, null],
+    [/remo.*(menton|mancuerna|invertido|serrucho|posterior|abierto)/, null],
     [/remo.*(polea|apoyo|maquina|gironda|sentad)/, 'remoPolea'],
     [/remo/, 'remoBarra'],
     [/jalon/, 'jalon'],
@@ -110,7 +111,7 @@
     [/prensa/, 'prensa'],
     [/hack/, 'hack'],
     [/bulgara|zancada/, 'bulgara'],
-    [/sumo|goblet|sissy|sentadilla.*(mancuerna|cinturon|frontal|multipower)/, null],
+    [/sumo|goblet|sissy|sentadilla.*(mancuerna|cinturon|belt|pendulo|maquina|frontal|multipower)/, null],
     [/sentadilla/, 'sentadilla'],
     [/extension.*(cuadriceps|rodilla|pierna)/, 'extension'],
     [/rumano.*mancuerna/, null],

@@ -30,6 +30,7 @@
   <script src="./sync-core.js?v=24" defer></script>
   <script src="./series.js?v=24" defer></script>
   <script src="./musculos.js?v=24" defer></script>
+  <script src="./ejercicios.js?v=24" defer></script>
   <script src="./app.js?v=24" defer></script>
   <script src="./cloud.js?v=24" defer></script>
   <script src="./fx.js?v=24" defer></script>
@@ -331,20 +332,17 @@
         <dialog id="add-exercise-dialog" class="exercise-dialog" aria-labelledby="dialog-title">
           <form method="dialog" id="exercise-form" class="dialog-form" novalidate>
             <div class="dialog-head">
-              <h3 id="dialog-title" class="dialog-title">Añadir ejercicio</h3>
+              <h3 id="dialog-title" class="dialog-title" tabindex="-1" autofocus>Añadir ejercicio</h3>
             </div>
 
             <div class="form-grid">
               <div class="form-field form-field-full">
-                <label for="ex-preset-select" class="field-label">Biblioteca rápida</label>
-                <select id="ex-preset-select" class="select-input">
-                  <option value="">— Elegir de la biblioteca (o escribe abajo) —</option>
-                </select>
-              </div>
-
-              <div class="form-field form-field-full">
-                <label for="ex-name" class="field-label">Nombre del ejercicio</label>
-                <input type="text" id="ex-name" class="text-input" placeholder="Ej. Jalón al pecho neutro" required>
+                <label for="ex-name" class="field-label">Ejercicio</label>
+                <input type="search" id="ex-name" class="text-input" placeholder="Busca o escribe el tuyo" autocomplete="off" enterkeyhint="done" required>
+                <div id="ex-finder" class="ex-finder">
+                  <div id="ex-filters" class="ex-filters" role="group" aria-label="Filtrar por músculo"></div>
+                  <div id="ex-results" class="ex-results" role="group" aria-label="Ejercicios"></div>
+                </div>
               </div>
 
               <div class="form-field form-field-full">
